@@ -3,13 +3,21 @@
 import numpy as np
 import pytest
 
-from errorbudget.appearance import Blur, Trace, across, fit_blur, follow, gap_width
+from errorbudget.appearance import Blur, Look, across, fit_look, follow, summed_darkness
 from errorbudget.cracks import Tile
-from errorbudget.implant import Optics, boundary_cost, draw, implant, tapered
-from errorbudget.place import CLEAR, Place, fits, new_crack, room_around, with_widths
+from errorbudget.implant import boundary_cost, draw, implant, tapered
+from errorbudget.place import (
+    CLEAR,
+    Place,
+    fits,
+    new_crack,
+    room_around,
+    rooted_crack,
+    with_widths,
+)
 from errorbudget.realism import auc, classify
 
-BLUR = Blur(1.0, 2.0, 0.3)
+LOOK = Look(Blur(0.9, 2.2, 0.4), -0.28)
 
 
 def grey(rng, shape=(300, 300), level=180.0, noise=4.0):
@@ -20,27 +28,29 @@ def drawn_gap(width, rng, degrees=20.0):
     t = np.deg2rad(degrees)
     points = np.array([150.0, 60.0]) + np.linspace(0, 170, 171)[:, None] * [np.sin(t), np.cos(t)]
     drawn = draw([tapered(points, width, 0)], (300, 300))
-    image = implant(grey(rng), drawn, Optics(BLUR), rng)
+    plain = grey(rng)
+    plain[0, :256] = np.arange(256)
+    image = implant(plain, drawn, LOOK, rng)
     return points[8:-8], image
 
 
 @pytest.mark.parametrize("width", [0.5, 1.0, 2.0, 4.0, 6.0])
-def test_gap_width_is_recovered_even_below_the_blur(width):
+def test_gap_width_is_recovered_below_the_blur_and_past_the_cut_off(width):
     points, image = drawn_gap(width, np.random.default_rng(0))
-    assert np.nanmedian(gap_width(across(image, points))) == pytest.approx(width, abs=0.2)
+    read = LOOK.width(summed_darkness(across(image, points)))
+    assert np.nanmedian(read) == pytest.approx(width, abs=0.25)
 
 
-def test_blur_is_recovered_from_cracks_of_many_widths():
+def test_look_is_recovered_from_cracks_of_many_widths():
     rng = np.random.default_rng(1)
-    found = []
-    for width in (0.6, 0.8, 1.2, 1.4, 1.9, 2.1, 2.8, 3.2, 4.5, 5.5):
+    read = []
+    for width in (0.4, 0.6, 0.8, 1.0, 1.2, 1.5, 1.8, 2.2, 2.6, 3.2, 4.5, 5.5):
         points, image = drawn_gap(width, rng)
-        read = across(image, points)
-        found.append(Trace(Tile("cycled", 0), "hairline", points, gap_width(read), read))
-    blur, misfit = fit_blur(found)
-    half = BLUR.profile(2.0)
-    assert misfit < 0.03
-    assert np.abs(blur.profile(2.0) - half).max() < 0.05
+        read.append(across(image, points))
+    look = fit_look(read)
+    assert look.misfit < 0.03
+    # Blur and black level trade off, so the darkness they give together is what must be right.
+    assert np.abs(look.darkness(2.0) - LOOK.darkness(2.0)).max() < 0.06
 
 
 def test_follow_splits_at_a_junction_and_keeps_order():
@@ -89,6 +99,22 @@ def test_new_cracks_have_the_asked_branches_and_stay_clear(kind, branches):
     assert drawn.area <= 2.0 * drawn.length + 4 * (branches + 1)
     assert all(fits(line.points, where.room) for line in drawn.lines)
     assert where.room[drawn.cover > 0].min() > CLEAR - 4
+
+
+@pytest.mark.parametrize("kind", ["in_grain", "open"])
+def test_rooted_cracks_run_between_dark_spots(kind):
+    rng = np.random.default_rng(6)
+    image = grey(rng, (1024, 1024))
+    image[:, ::90] = 10
+    room = room_around(image, np.zeros(image.shape, bool), 180)
+    where = Place(Tile("cycled", 0), image, room, boundary_cost(image))
+    for _ in range(5):
+        line = rooted_crack(kind, np.full(20, 2.0), where, rng).lines[0]
+        at = np.rint(line.points).astype(int)
+        ends = room[at[[0, -1], 0], at[[0, -1], 1]]
+        assert ends.min() <= 3
+        if kind == "open":
+            assert ends.max() <= 3
 
 
 def test_auc_known_answers():

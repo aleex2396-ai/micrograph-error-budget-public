@@ -17,19 +17,17 @@ def discharge(model: str, rate: str) -> dict:
     import pybamm
 
     kind = {"SPMe": pybamm.lithium_ion.SPMe, "DFN": pybamm.lithium_ion.DFN}[model]
-    values = pybamm.ParameterValues("Chen2020")
-    values.update({"Lower voltage cut-off [V]": 2.9})
     start = time.perf_counter()
     run = pybamm.Simulation(
         kind(),
-        parameter_values=values,
+        parameter_values=pybamm.ParameterValues("Chen2020"),
         experiment=pybamm.Experiment([WINDOW.format(rate=rate)], period="1 minute"),
     ).solve(initial_soc=1.0)
     return {
         "model": model,
         "rate": rate,
         "seconds": round(time.perf_counter() - start, 2),
-        "capacity_Ah": round(float(run["Discharge capacity [A.h]"].entries[-1]), 3),
+        "capacity_Ah": round(float(run["Discharge capacity [A.h]"].entries[-1]), 5),
         "end_V": round(float(run["Voltage [V]"].entries[-1]), 3),
     }
 

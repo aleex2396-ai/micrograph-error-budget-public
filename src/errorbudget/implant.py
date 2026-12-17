@@ -2,10 +2,9 @@
 
 A drawn crack is a set of centre lines with a width at every point. It is painted at eight
 times the pixel grid, so its area is known to a small fraction of a pixel, then blurred like
-the microscope blurs, darkened to the level of real crack floors and given noise taken from
-the image itself. What is known exactly is the drawn geometry: length along the centre lines,
-area, width, number of branches. What is *not* known is whether real cracks look the same;
-`realism.py` tests that.
+the microscope blurs, darkened to black and given noise taken from the image itself. What is
+known exactly is the drawn geometry: length along the centre lines, area, width, number of
+branches. What is *not* known is whether real cracks look the same; `realism.py` tests that.
 """
 
 from dataclasses import dataclass, field
@@ -14,9 +13,12 @@ import numpy as np
 from scipy import ndimage
 from skimage.graph import MCP_Geometric
 
-from errorbudget.appearance import Blur
+from errorbudget.appearance import Look
 
 SUPER = 8
+RAGGED = 0.25
+"""Random displacement of crack edges in pixels, set so that grey levels jump from pixel to
+pixel along drawn edges about as much as along real ones."""
 
 
 @dataclass(frozen=True)
@@ -56,15 +58,6 @@ class Drawn:
         return self.cover >= 0.5
 
 
-@dataclass(frozen=True)
-class Optics:
-    """How a crack of this section looks: the blur, and floor and noise in grey levels."""
-
-    blur: Blur
-    floor: float = 0.0
-    floor_noise: float = 2.0
-
-
 def tapered(points: np.ndarray, width: float, tip: float = 0.12) -> Line:
     """A line of constant width that narrows to a point over the last `tip` of each end."""
     steps = np.r_[0, np.hypot(*np.diff(points, axis=0).T).cumsum()]
@@ -75,15 +68,25 @@ def tapered(points: np.ndarray, width: float, tip: float = 0.12) -> Line:
 
 def paint(lines: list[Line] | tuple[Line, ...], shape: tuple[int, int]) -> np.ndarray:
     """Share of every pixel covered by the union of the lines."""
-    fine = np.zeros((shape[0] * SUPER, shape[1] * SUPER), dtype=np.float32)
+    cover = np.zeros(shape, dtype=np.float32)
+    reach = max(line.widths.max() for line in lines) / 2 + 2
+    every = np.concatenate([line.points for line in lines])
+    low = np.clip(np.floor(every.min(0) - reach).astype(int), 0, shape)
+    high = np.clip(np.ceil(every.max(0) + reach).astype(int) + 1, 0, shape)
+    size = high - low
+    if (size <= 0).any():
+        return cover
+    fine = np.zeros(size * SUPER, dtype=np.float32)
     for line in lines:
         # Pixel (r, c) has its centre at (r, c), so its first sub-pixel centre lies at
         # r - 0.5 + 0.5 / SUPER.
-        points = (line.points + 0.5) * SUPER - 0.5
+        points = (line.points - low + 0.5) * SUPER - 0.5
         half = line.widths * SUPER / 2
         for a, b, ra, rb in zip(points[:-1], points[1:], half[:-1], half[1:], strict=True):
             _capsule(fine, a, b, ra, rb)
-    return fine.reshape(shape[0], SUPER, shape[1], SUPER).mean((1, 3))
+    small = fine.reshape(size[0], SUPER, size[1], SUPER).mean((1, 3))
+    cover[low[0] : high[0], low[1] : high[1]] = small
+    return cover
 
 
 def _capsule(fine: np.ndarray, a: np.ndarray, b: np.ndarray, ra: float, rb: float) -> None:
@@ -109,22 +112,39 @@ def draw(lines: list[Line], shape: tuple[int, int]) -> Drawn:
 
 
 def implant(
-    image: np.ndarray, drawn: Drawn, optics: Optics, rng: np.random.Generator
+    image: np.ndarray,
+    drawn: Drawn,
+    look: Look,
+    rng: np.random.Generator,
+    ragged: float = RAGGED,
+    levels: np.ndarray | None = None,
 ) -> np.ndarray:
     """Blend a drawn crack into an image.
 
-    The image is already blurred and noisy, so only the crack's own share is blurred here. The
-    noise on the crack floor is the image's own noise, shifted elsewhere and scaled to the spread
-    measured on real crack floors, so its grain matches.
+    The image is split into smooth brightness and grain. The crack takes brightness away, down
+    to a black level that may lie below 0; the grain stays, as noise from the detector does.
+    The result is cut off at 0 and set to the grey levels the image already uses, since a
+    stretched image leaves many of the 256 unused and any other value would give the crack away.
     """
-    image = image.astype(np.float32)
-    share = optics.blur.spread(drawn.cover)
-    grain = image - ndimage.gaussian_filter(image, 2.0)
-    spread = 1.4826 * np.median(np.abs(grain - np.median(grain))) or 1.0
-    shift = rng.integers(16, np.array(image.shape) - 16)
-    noise = np.clip(np.roll(grain, shift, (0, 1)) / spread, -3, 3) * optics.floor_noise
-    mixed = image + share * (optics.floor + noise - image)
-    return np.clip(np.rint(mixed), 0, 255).astype(np.uint8)
+    out = image.copy()
+    rows, columns = np.nonzero(drawn.cover.any(1))[0], np.nonzero(drawn.cover.any(0))[0]
+    if not len(rows):
+        return out
+    pad = int(np.ceil(4 * look.blur.wide)) + 4
+    box = tuple(slice(max(i[0] - pad, 0), i[-1] + pad + 1) for i in (rows, columns))
+    here = image[box].astype(np.float32)
+    share = look.blur.spread(drawn.cover[box])
+    if ragged:
+        steps = ndimage.gaussian_filter(rng.normal(size=(2, *share.shape)), (0, 0.5, 0.5))
+        at = np.indices(share.shape) + steps * ragged / steps.std()
+        share = ndimage.map_coordinates(share, at, order=1, mode="nearest")
+    smooth = ndimage.gaussian_filter(here, 1.5)
+    made = smooth * (1 - (1 - look.black) * share) + here - smooth
+    levels = (np.unique(image) if levels is None else levels).astype(np.float32)
+    nearest = np.searchsorted((levels[1:] + levels[:-1]) / 2, np.clip(made, 0, 255))
+    touched = share > 0.002
+    out[box] = np.where(touched, levels[nearest], here).astype(np.uint8)
+    return out
 
 
 # --- centre lines -------------------------------------------------------------------------

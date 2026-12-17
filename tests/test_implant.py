@@ -3,10 +3,9 @@
 import numpy as np
 import pytest
 
-from errorbudget.appearance import Blur
+from errorbudget.appearance import Blur, Look
 from errorbudget.implant import (
     Line,
-    Optics,
     boundary_cost,
     boundary_line,
     draw,
@@ -60,26 +59,35 @@ def test_measuring_a_wide_drawn_crack_returns_what_was_drawn():
     assert found.length == pytest.approx(drawn.length, rel=0.08)
 
 
-def test_implant_reaches_the_floor_and_leaves_the_rest_alone():
+def test_implant_reaches_black_and_leaves_the_rest_alone():
     rng = np.random.default_rng(2)
     image = np.clip(rng.normal(170, 6, SHAPE), 0, 255).astype(np.uint8)
+    image[:10] = 0
     drawn = draw([level(width=12)], SHAPE)
-    out = implant(image, drawn, Optics(SHARP, floor=40, floor_noise=3), rng)
+    out = implant(image, drawn, Look(SHARP, -0.3), rng)
     core = drawn.cover == 1
     inner = core & np.roll(core, 4, 0) & np.roll(core, -4, 0)
-    assert out[inner].mean() == pytest.approx(40, abs=1.5)
-    assert out[inner].std() == pytest.approx(3, abs=1)
+    assert out[inner].max() == 0
     far = np.ones(SHAPE, bool)
     far[110:146] = False
     assert np.array_equal(out[far], image[far])
 
 
+def test_implant_uses_only_grey_levels_the_image_has():
+    rng = np.random.default_rng(7)
+    image = (rng.integers(0, 60, SHAPE) * 3).astype(np.uint8)
+    out = implant(image, draw([level(width=4)], SHAPE), Look(SHARP, 0.0), rng)
+    assert set(np.unique(out)) <= set(np.unique(image))
+    assert not np.array_equal(out, image)
+
+
 def test_blur_keeps_the_total_darkness():
     """A hairline narrower than the blur goes pale but removes the same total brightness."""
     image = np.full(SHAPE, 200, np.uint8)
+    image[:20, :256] = np.arange(256)
     drawn = draw([level(width=1.5)], SHAPE)
     rng = np.random.default_rng(3)
-    out = implant(image, drawn, Optics(Blur(1.0, 2.0, 0.3), floor=50, floor_noise=0), rng)
+    out = implant(image, drawn, Look(Blur(1.0, 2.0, 0.3), 0.25), rng, ragged=0)[20:]
     assert out.min() > 80
     assert (200.0 - out).sum() == pytest.approx(150 * drawn.area, rel=0.03)
 
