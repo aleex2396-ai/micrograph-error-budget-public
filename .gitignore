@@ -1,0 +1,29 @@
+# Data, trained weights and run outputs are fetched or rebuilt from scripts, never committed.
+data/
+results/
+weights/
+*.pt
+*.pth
+
+# Credentials: never committed.
+.env
+*.token
+*api_key*
+
+# Python and tools
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Editors, local tool configuration and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.*/
+!.github/
