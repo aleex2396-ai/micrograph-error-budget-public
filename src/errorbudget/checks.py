@@ -302,6 +302,20 @@ def evenness() -> dict:
     return result
 
 
+def grey_levels() -> dict:
+    """How many of the 256 grey levels are used, and how much of the image is cut off at 0."""
+    out = {}
+    for name in SECTIONS:
+        counted = np.bincount(cracks.panorama(name)[::2, ::2].ravel(), minlength=256)
+        often = counted > counted.sum() * 1e-5
+        out[name] = {
+            "levels_used": int(often.sum()),
+            "highest_used": int(np.flatnonzero(often).max()),
+            "share_at_0": round(float(counted[0] / counted.sum()), 3),
+        }
+    return out
+
+
 def solid_and_thin(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Bright solid, and dark features narrower than about nine pixels inside it."""
     smooth = ndimage.gaussian_filter(image.astype(np.float32), 1.0)
@@ -324,6 +338,7 @@ def run() -> dict:
         depth,
         shared_pixels,
         evenness,
+        grey_levels,
     ):
         report[check.__name__] = check()
         print(f"== {check.__name__}: {check.__doc__.splitlines()[0] if check.__doc__ else ''}")

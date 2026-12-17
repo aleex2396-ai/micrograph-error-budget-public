@@ -41,16 +41,18 @@ def test_gap_width_is_recovered_below_the_blur_and_past_the_cut_off(width):
     assert np.nanmedian(read) == pytest.approx(width, abs=0.25)
 
 
-def test_look_is_recovered_from_cracks_of_many_widths():
+def test_widths_read_with_a_fitted_look_are_within_a_fifth():
+    """Blur and black level trade off in the fit, so widths come out up to 15% too large here."""
     rng = np.random.default_rng(1)
-    read = []
+    read = {}
     for width in (0.4, 0.6, 0.8, 1.0, 1.2, 1.5, 1.8, 2.2, 2.6, 3.2, 4.5, 5.5):
         points, image = drawn_gap(width, rng)
-        read.append(across(image, points))
-    look = fit_look(read)
+        read[width] = across(image, points)
+    look = fit_look(list(read.values()))
     assert look.misfit < 0.03
-    # Blur and black level trade off, so the darkness they give together is what must be right.
-    assert np.abs(look.darkness(2.0) - LOOK.darkness(2.0)).max() < 0.06
+    for width, profiles in read.items():
+        found = np.nanmedian(look.width(summed_darkness(profiles)))
+        assert found == pytest.approx(width, rel=0.2)
 
 
 def test_follow_splits_at_a_junction_and_keeps_order():

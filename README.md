@@ -9,11 +9,13 @@ real, any difference is smaller than you care about, or the images cannot tell y
 collect next.
 
 **Status: foundations.** The data are fetched and checked, the labels traced to who made them, and
-cracks of known geometry can be drawn into real images. No result about the three questions above has
-been produced yet.
+cracks of known geometry can be drawn into real images. Those drawn cracks can still be told from real
+ones, which limits what they may be used for. None of the three answers above has been given for any pair of
+sections yet.
 
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
+- [`docs/drawn-cracks.md`](docs/drawn-cracks.md): how test cracks are drawn, and how far they can be trusted.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 
 ## How to run
@@ -28,6 +30,17 @@ uv run errorbudget check    # every number in docs/data.md
 ```
 
 Tests that read the images are skipped until they are downloaded.
+
+Training needs an NVIDIA card with 4 GB of free memory. One run took 86 minutes on a laptop RTX 4060
+that was also doing other work.
+
+```bash
+uv sync --all-groups
+uv run errorbudget realism stored    # can drawn cracks be told from real ones?
+uv run errorbudget train stored      # train with the stored section held out
+uv run errorbudget detect stored     # does that model find drawn and real cracks alike?
+uv run errorbudget cell-timing       # time a cell model at two discharge rates
+```
 
 ## Licence
 

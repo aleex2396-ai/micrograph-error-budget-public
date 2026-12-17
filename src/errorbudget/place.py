@@ -217,7 +217,9 @@ def match_look(found: list[Trace], look: Look, seed: int = 0, most: int = 200) -
 
     def even(read):
         read = read[6:-6]
-        return (read / ((read[:, :10].mean(1) + read[:, -10:].mean(1)) / 2)[:, None]).mean(0)
+        # A few points may cross a pore, where both sides are black.
+        level = np.maximum((read[:, :10].mean(1) + read[:, -10:].mean(1)) / 2, 1)
+        return (read / level[:, None]).mean(0)
 
     real = np.array([even(t.profiles) for t, *_ in jobs])
     group = np.argsort(np.argsort(real.min(1))) * 4 // len(jobs)
@@ -240,6 +242,8 @@ def match_look(found: list[Trace], look: Look, seed: int = 0, most: int = 200) -
 
     start = [look.blur.narrow, look.blur.wide, look.blur.tail, look.black]
     best = optimize.minimize(miss, start, method="Nelder-Mead", options={"maxfev": 120})
+    if not np.isfinite(best.fun):
+        raise ValueError("the look could not be matched to this section")
     return replace(painted(best.x)[0], misfit=float(best.fun))
 
 

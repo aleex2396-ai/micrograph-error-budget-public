@@ -24,7 +24,7 @@ unpacks them under `data/`, which is never committed. `errorbudget verify` repea
 
 ## What the checks found
 
-All numbers come from `errorbudget check`, which takes about two minutes and needs no model. The facts the
+All numbers come from `errorbudget check`, which takes a few minutes and needs no model. The facts the
 project depends on are also tests (`tests/test_real_data.py`).
 
 **The files are as described, with one exception.** 403 labelled tiles (162 initial, 160 cycled, 81
@@ -85,6 +85,10 @@ of that gap is what any relabelling would produce. Open-crack area grew by 19%, 
 **The published score table counts 79 tiles twice.** `validation_metrics.csv` has 482 rows for 403
 images. The earlier copy of each repeated tile is scored against its hand label and the later one against
 its corrected label. Totals taken from the table must drop one copy.
+
+**The images are contrast-stretched.** Only 63 to 72 of the 256 grey levels are in real use, and 28% to 30%
+of each panorama, pores and surroundings included, sits at exactly 0. Differences among the darkest parts
+are lost, and anything added to the images must use the same grey levels.
 
 **Few pixels carry two classes:** 0.26% of crack pixels.
 
