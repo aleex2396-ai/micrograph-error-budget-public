@@ -3,8 +3,10 @@
 Study 3 corrects a section's crack total with a few crops labelled by hand. The crops are picked at
 random, more often where a model sees cracks, and labelled without knowing which section they come
 from. This page says how the picking, the hiding and the weighting back work. **The numbers that
-drive it (crop size, where the groups are cut, how many crops each section gets) are not chosen yet,
-and no result is reported here.** Only the code is written, and it is tested on built examples.
+drive it (where the groups are cut, how many crops each section and group gets) are chosen by a
+fixed rule, described under "How the plan is chosen"; that rule has not yet been run on the real
+map files, and no result is reported here.** Only the code is written, and it is tested on built
+examples.
 
 ## The frame
 
@@ -57,21 +59,87 @@ as blind as that.
 
 ## Labels
 
-For `crop-0001.png`, the label is `crop-0001-label.png`: an RGB picture of the same size as the crop,
-black (0 in all three channels) wherever there is no crack, in the same folder. Red above 0 marks
-an in-grain crack, green a hairline crack, blue an open crack, the order of the classes elsewhere in
-this repository. A label of another size, or not in colour, is refused. A crop with no label file is reported as missing, and totals are not computed until every
-crop has one, because a total from some of the crops would be too small.
+For `crop-0001.png`, the label is `crop-0001-label.png` in the same folder: **the crop itself, in
+colour, with the cracks painted over in pure colour**, which is what ImageJ writes when the macro
+`tools/label-crops.ijm` is used (steps in [`labelling-protocol.md`](labelling-protocol.md)). There is
+one form only. A pixel is painted if one channel is at 200 or more and the other two at 60 or less:
+red is an in-grain crack, green a hairline crack, blue an open crack, the order of the classes
+elsewhere in this repository. Every other pixel must be grey (three equal channels) and within 2 of
+the crop's own value, so the reader needs the crop picture beside its label. A pixel carries one
+class; there is no way to give it two. A label identical to its crop, in grey or in colour, means no
+crack in that crop.
+
+Anything else is refused. A picture of the wrong size or type (a crop that is not 8-bit greyscale, a
+label that is not RGB or greyscale) is refused with the file and the size or type it has. A wrong
+pixel (a smoothed edge, another colour, or a label painted on a different crop) is refused with the
+file, how many pixels are wrong and the first one (`x`, `y`, counted from 0 at the top left). A crop
+with no label file is reported as missing, and totals are not computed until every crop has one,
+because a total from some of the crops would be too small.
 
 Each label is measured as the model's marks are, converted with the section's pixel size, multiplied by
 the crop's weight and added up. The result is the estimated total crack area (nm squared) and length
 (nm) over the whole frame, per section and class, with the number of crops behind it.
 
+## How the plan is chosen
+
+`errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored` chooses the cut
+points and the crops per group by a rule fixed before any hand label exists (issue 12), and writes
+`results/plan.json`: a plan in the form `pick` reads, with the table behind the choice.
+
+**What stands in for the hand label.** The share of each crop the model marks as any class, read from
+the map files. It exists for every crop of every section and coating; the published labels do not,
+so the design never uses them to choose.
+
+**Candidates.** A cell is one coating of one section, a group is a score range and a stratum is one
+group of one cell. Groups are made by the share marked: crops marked nowhere are one group, and the
+marked ones are cut at one quantile (0.5, 0.7, 0.8 or 0.9) or at two (0.5 and 0.8, 0.5 and 0.9, 0.7
+and 0.9) of the section's marked crops (both coatings together). Crops per group are given in
+proportion to the group's size, equally, or in proportion to size times the spread (standard
+deviation) of the stand-in in the group (Neyman). In every way each group that holds crops gets at
+least 2 (all of them if it holds fewer) and at most as many as it holds, and a cell's numbers add up
+to the cell's share. That makes 7 x 3 = 21 candidates; a candidate whose groups need more crops than
+a cell has is set aside, with the reason in the table.
+
+**How the total is divided.** The total number of crops is divided equally between the sections (the
+sections named first get the odd crop), and each section's share between its coatings in proportion
+to the crops each coating holds in the frame (largest remainder, ties to the top coating); this is
+the same for every candidate.
+
+**The rule.** For each candidate and section, the predicted relative standard error of the total
+any-class area is the square root of the sum over strata of N (N - n) / n times the variance of the
+values in the stratum (N crops, n taken; the formula for a sample without replacement), over the
+stand-in's total. The candidate with the smallest value at its worst section is chosen. A tie (equal
+to 9 digits) goes to the candidate with fewer groups, and then to the one that comes first in the
+order above: cut choices as listed, within them proportional, equal, Neyman. The formula is checked
+by 2,000 draws through `crops.draw` and `crops.estimate`, per section, for the chosen plan; if the
+standard error of the draws differs from the formula's by more than 10%, the command fails and the
+reason is recorded.
+
+**Reported beside every candidate, never used to choose.** The same figure for the open-crack
+stand-in (the share the model marks as open); plain random sampling of the same number of crops with
+no groups, for the any-class and the open stand-in (so "groups against plain random, for open
+cracks, per section" can be read from this one file); and, for the top coating of the initial and the
+cycled sections only, the figure for the published labels over the crops those labels cover whole,
+with each group keeping its odds, next to the model's figure for the same crops. The published labels
+of the stored section are never read.
+
+**Where the issue left a choice open, this is the reading taken.** A crop is covered by the published
+labels if one labelled tile holds it whole. The cut points are numbers: the smallest score above
+zero (which parts the unmarked crops) and the quantiles (linear interpolation) of the scores above
+zero; cuts that coincide count once, and a group that is then empty takes no crops. The "groups" of a
+tie are the groups that hold crops, summed over sections. Plan seeds: `--seed` (default 0) is the
+plan's seed for `pick` and the seed of the simulated draws.
+
+**The form `pick` reads.** `take` may be one list for the section (all coatings drawn together) or,
+as `plan` writes it, one list for each coating, so a coating is drawn on its own with the section's
+cut points. `pick` also accepts the results file `plan.json` itself as the plan.
+
 ## Commands
 
 ```bash
 uv run errorbudget map initial                          # needs a trained model and the graphics card
-uv run errorbudget pick --plan plan.json --out results/blind    # draw, export, record
+uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored
+uv run errorbudget pick --plan results/plan.json --out results/blind    # draw, export, record
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
@@ -97,7 +165,9 @@ crops in and taken from each group in `results/pick.json`, but not the key. The 
 
 ## What is tested, and what is not
 
-The picking, the odds and weights, the estimate, the scoring of crops from windows, the export, the
+The plan's formula (against the exact variance from listing every possible sample), counts, rule, tie
+rule and written plan are tested on built populations (`tests/test_plan.py`); `plan` has not been run
+on the real map files. The picking, the odds and weights, the estimate, the scoring of crops from windows, the export, the
 reading of labels and the weighted totals are tested on built images and built populations with answers
 worked by hand (`tests/test_crops.py`). With the images present, the frame of a real section has the
 predicted number of crops and an exported real crop equals the same cut of the section. The `map`
