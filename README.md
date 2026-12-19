@@ -21,6 +21,7 @@ no crack type passed, and two of three were needed. The tables are in
 - [`docs/image-quality.md`](docs/image-quality.md): how pixels are made coarser, and the choices fixed in advance.
 - [`docs/blind-labels.md`](docs/blind-labels.md): how crops are picked at random with known odds, hidden for labelling by hand, and weighted back.
 - [`docs/labelling-protocol.md`](docs/labelling-protocol.md): the one page for whoever paints the cracks on the crops in ImageJ; the macro is `tools/label-crops.ijm`.
+- [`docs/failed-cell.md`](docs/failed-cell.md): a cell model with a charge, a rest and one added resistance, its assumed values, and what is not known about the stored cell.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 - [`docs/checks.md`](docs/checks.md): how the work is checked, and the numbers fixed before the results.
 
@@ -35,6 +36,7 @@ uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never
 uv run errorbudget check    # every number in docs/data.md
 uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
 uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: each section's held-out model reads coarsened images
+uv run errorbudget read-conditions initial cycled stored --seed 0    # each held-out model reads its section under the fixed list of image conditions (blur, noise, low contrast, streaks, stripes, pairs); ratios to full sharpness, no limit; seed has no default
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md

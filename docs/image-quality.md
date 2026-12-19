@@ -125,7 +125,7 @@ milling stripe cannot be read off them either, so no measured value of any of th
 
 On a textured image every small step between neighbouring pixels leaves a small trail, and the trails add: at each pixel the change
 is the strength times the pixel's grey level less a weighted mean of the grey levels before it in the row (weights dying away over
-32 pixels), as a share of 255. On a steady slope of g grey levels per pixel this comes to about 32.5 times the strength times g / 255.
+32 pixels), as a share of 255. On a steady slope of g grey levels per pixel this comes to 32.5 × (1 − exp(−k/32)) times the strength times g / 255 at the k-th pixel, about 32.5 × from 100 pixels on.
 
 ### Rounding, keeping within range, and what is cut off
 
@@ -167,6 +167,8 @@ charge builds in the specimen before the detector reads it; this order is a choi
 result smaller and not rounded), and the second step works on the coarsened grid, in coarsened pixels. So `blur-1` after coarsening to 45 nm
 is a blur of one 45 nm pixel, about two pixels of the original grid (22.3 nm each), not one. Coarsening to a size needs the image's own
 pixel size, passed as `nm_per_px`.
+
+A section is read under these conditions by `uv run errorbudget read-conditions <section> [<section> ...] --seed <n>` (written, not run: the command has not been run on any section, and no model has read a degraded image). Each named section is read by its own held-out model, the same file and the same 0.5 cut-off as above, on the same tiles that do not overlap. Every tile is read once at full sharpness and once under each of the 18 conditions of the list, made by `degrade.apply`; a condition that makes the pixels larger (the first two pairs) is enlarged back to the tile's own grid, by the enlarging fixed above, before the model reads it, and count, length and area of each crack class are measured as for Prediction 2, in nanometres of the section's own pixel. The noise and the stripes of a tile are drawn from a seed made from the command's seed and the tile's section and number alone, so the same seed gives the same result whichever other tiles or sections are read with it; the seed has no default and is written into the result. For each condition, class and measure the result holds the total over the tiles, its ratio to full sharpness and whether that ratio lies within 0.75 to 1.25 (a ratio on the edge holds, nothing is rounded, and a zero total at full sharpness gives no ratio and does not hold), also for the named sections added together, and for each section the share of pixels each step cut off at black or white, taken from `degrade`'s own count. It derives no limit, ranks no condition, and no result of it is reported on this page. It writes `results/conditions-read.json` through the results-file writer.
 
 ### What this does and does not show
 

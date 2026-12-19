@@ -18,6 +18,7 @@ from errorbudget import cli, coarse_reading, cracks, paths
 from errorbudget.coarse_reading import at_pixel_size, enlarge, limit, score, score_both, score_type
 from errorbudget.degrade import coarsen
 from errorbudget.measure import measure
+from errorbudget.record import output_hash
 
 FULL = [100] * 7
 OUT_AT = {  # the first size at which a total of 100 at full sharpness has left the band
@@ -486,6 +487,37 @@ def test_a_missing_model_file_stops_the_run(monkeypatch, tmp_path):
 
 def test_the_model_file_name_carries_the_section_and_seed_zero(tmp_path):
     assert coarse_reading.model_file("stored", tmp_path) == tmp_path / "models" / "stored-seed0.pt"
+
+
+# ---------------------------------------------------------------- the reading is not changed
+
+
+def pinned_image(n: int) -> np.ndarray:
+    """A strip of length n on a ramp that crosses the stand-in model's cut-offs (60 and 200)."""
+    ramp = np.add.outer(np.arange(64) * 3, np.arange(64) * 5) % 256
+    return np.maximum(ramp.astype(np.uint8), strip_image(n))
+
+
+PINNED_RESULT_HASH = "d77c420015634d0a865dfdd73db94b94db57444c24cb69137a22cf360679a747"
+PINNED_TABLE_HASH = "705ad9e4ff338e138d07244b3a0f59ba8897d80c5e2c004e9817fb2bb78ab22e"
+
+
+def test_the_prediction_2_reading_gives_the_result_it_gave_before_conditions_were_added(
+    monkeypatch, tmp_path
+):
+    """The hashes were computed on `main` (commit ecf71b7) by the same fixture, before any change.
+
+    They fix every field of the result of `run` on a stand-in reader (grid, the three sections'
+    totals at full sharpness and at each size, both ways, the score) and the printed table.
+    """
+    monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
+    lay_models(tmp_path / "results")
+    lengths = {"initial": 20, "cycled": 30, "stored": 40}
+    built(monkeypatch, {s: pinned_image(n) for s, n in lengths.items()}, numbers=(0, 1, 2, 32, 66))
+    result = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in)
+    assert result["sections"]["initial"]["tiles_used"] == 3  # tiles 0, 2 and 66
+    assert output_hash(result) == PINNED_RESULT_HASH
+    assert output_hash(coarse_reading.table(result)) == PINNED_TABLE_HASH
 
 
 # ---------------------------------------------------------------- the command and the table
