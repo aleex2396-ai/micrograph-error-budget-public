@@ -34,16 +34,38 @@ An image classifier sees windows with a real or a drawn crack and says which, in
 never saw. 0.5 is guessing and 1.0 is always right. The limits were fixed and committed before the first
 run: below 0.7 use freely; 0.7 to 0.9 only with a matching detection rate; **above 0.9 unfair**.
 
-| Section | Unblurred crack (must be spotted) | Real path, painted elsewhere, ends hidden | New path, full view |
-|---|---|---|---|
-| Stored (see the note below) | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
-| Initial, used for tuning | 1.00 | 0.88 (0.85 to 0.90) | **0.92 (0.90 to 0.94)** |
-| Cycled, used for tuning | 1.00 | 0.99 (0.98 to 0.99) | **0.99 (0.99 to 1.00)** |
+| Section | Run | Unblurred crack (must be spotted) | Real path, painted elsewhere, ends hidden | New path, full view |
+|---|---|---|---|---|
+| Stored (see the note below) | 19 Dec 2026, recorded at f2a8c13 | 1.00 | 0.88 (0.84 to 0.92) | **0.94 (0.91 to 0.96)** |
+| | 18 Dec 2026, unrecorded | 1.00 | 0.90 (0.86 to 0.93) | 0.93 (0.91 to 0.96) |
+| Initial, used for tuning | 19 Dec 2026, recorded at f2a8c13 | 1.00 | 0.87 (0.85 to 0.90) | **0.92 (0.90 to 0.94)** |
+| | 18 Dec 2026, unrecorded | 1.00 | 0.88 (0.85 to 0.90) | 0.92 (0.90 to 0.94) |
+| Cycled, used for tuning | 19 Dec 2026, recorded at f2a8c13 | 1.00 | 0.99 (0.98 to 0.99) | **1.00 (0.99 to 1.00)** |
+| | 18 Dec 2026, unrecorded | 1.00 | 0.99 (0.98 to 0.99) | 0.99 (0.99 to 1.00) |
+
+Each section is shown twice. The row of 19 Dec 2026 is the recorded one and the one cited below; the row of 18 Dec
+2026 is kept beside it, unchanged, and no longer cited. All figures are rounded to two decimals, with the range the
+file gives in brackets. The unblurred crack scores 0.998 or more in every row. The 1.00 for the new path in the cycled
+section on 19 Dec is 0.995 before rounding.
+
+The verdict is read in the last column, and the recorded figure is above 0.9 in all three sections (stored 0.94,
+initial 0.92, cycled 1.00), so by the limit they fail. Two recorded figures in the middle column are at or below 0.9:
+stored 0.88 and initial 0.87. Neither is a pass. Read in the middle column, the verdict sits at the limit, and it moved
+between the two runs: the stored figure was 0.90 on 18 Dec (0.8996 before rounding, so not above 0.9) and 0.88 on 19 Dec.
+
+The figures moved between the two runs in every section. To three decimals, in the initial section the middle column
+went from 0.876 on 18 Dec to 0.874 on 19 Dec, and the last column from 0.925 to 0.923. In the stored section the
+middle column went from 0.900 to 0.882 and the last from 0.933 to 0.939. In the cycled section the middle column went
+from 0.986 to 0.987, and the last was 0.995 on both days. The cause of these moves is not established.
 
 The blur and black level of the drawn cracks are fitted to the labelled cracks of the section being tested, the stored
-one included. What was not done on the stored section is improving the drawing method by looking at it: that was done on the
-initial and cycled sections only. No record ties the stored row to a commit: its file was written on
-18 Dec 2026, before the drawing code was committed in its present form, so that statement rests on the working notes.
+one included. What was not done on the stored section is improving the drawing method by looking at it: that was done
+on the initial and cycled sections only. Since 19 Dec 2026 the three recorded rows are tied to a commit: the stored
+one by `results/runs/realism-stored.run.json` and the initial and cycled ones by
+`results/runs/realism-initial-cycled.run.json`. Each record says status finished, exit code 0, commit f2a8c13, a clean
+tree, and gives the command, the start, the end and a hash of the output file. The 18 Dec figures themselves still
+trace to no commit: their files were written on 18 Dec 2026, before the drawing code was committed in its present
+form, so that statement rests on the working notes.
 
 To the eye the painting is close. The classifier still finds it, most easily in the cycled section, which
 has the least noise. Some of this is paint. Some is place: a real grain-boundary crack usually separates
@@ -60,8 +82,22 @@ at their middle. Branched drawn cracks are tested for geometry only.
 
 ## Does a segmentation model treat them alike?
 
-A model trained on the other two sections was run on the stored section, on real cracks and on drawn ones
-with the same widths. The table gives the share of each crack's middle that it marked.
+Three models were used, one for each section. Each is the seed-0 model trained on the other two sections, so every
+section is read by a model that never saw it (`results/models/<section>-seed0.pt`, each trained at commit f2a8c13).
+Each was run on its section, on real cracks and on drawn ones with the same widths. The tables give the share of each
+crack's middle that it marked, in whole points, with the error as the file gives it. A gap is the difference between
+two figures shown in the same row.
+
+**Stored section, 19 Dec 2026, recorded at f2a8c13** (`results/detect-stored.json`)
+
+| Gap width | Cracks | Real | Real path, painted elsewhere | New path | Same places, nothing drawn |
+|---|---|---|---|---|---|
+| Below 1.5 px | 73 | 83% ± 4 | 83% ± 4 | 72% ± 5 | 0 to 1% |
+| 1.5 to 2.5 px | 69 | 83% ± 5 | 97% ± 2 | 94% ± 3 | 1% |
+| 2.5 to 4 px | 16 | 81% ± 10 | 100% | 88% ± 8 | 0 to 4% |
+| All, with 4 wider ones | 162 | 83% ± 3 | 90% ± 2 | 83% ± 3 | 0 to 1% |
+
+**Stored section, 18 Dec 2026, unrecorded**
 
 | Gap width | Cracks | Real | Real path, painted elsewhere | New path | Same places, nothing drawn |
 |---|---|---|---|---|---|
@@ -70,11 +106,54 @@ with the same widths. The table gives the share of each crack's middle that it m
 | 2.5 to 4 px | 16 | 79% ± 10 | 100% | 93% ± 6 | 0 to 5% |
 | All, with 4 wider ones | 162 | 86% ± 3 | 92% ± 2 | 84% ± 3 | 0 to 1% |
 
-Overall the rates agree within about 6 points. By width, the largest difference between real and drawn cracks in a
-row is 13 points among the 73 cracks below 1.5 px (86% real, 73% for a new path), 11 points among the 69 of 1.5 to
-2.5 px (89% real, 100% for the real path painted elsewhere), and 21 points among the 16 of 2.5 to 4 px (79% real,
-100% for the real path painted elsewhere), a group whose own error is ± 10. Drawn cracks are somewhat harder than real ones when very thin and somewhat
-easier when wider. The real cracks are all labelled ones, so they lean towards the easy side. One model and one section.
+**Initial section, 19 Dec 2026, recorded at f2a8c13** (`results/detect-initial.json`)
+
+| Gap width | Cracks | Real | Real path, painted elsewhere | New path | Same places, nothing drawn |
+|---|---|---|---|---|---|
+| Below 1.5 px | 152 | 74% ± 3 | 65% ± 4 | 53% ± 4 | 0% |
+| 1.5 to 2.5 px | 101 | 92% ± 3 | 98% ± 1 | 85% ± 3 | 0 to 1% |
+| 2.5 to 4 px | 47 | 72% ± 6 | 96% ± 3 | 72% ± 6 | 0 to 2% |
+| 4 px or wider | 24 | 71% ± 9 | 86% ± 7 | 64% ± 9 | 1% |
+| All | 324 | 79% ± 2 | 81% ± 2 | 67% ± 2 | 0 to 1% |
+
+**Cycled section, 19 Dec 2026, recorded at f2a8c13** (`results/detect-cycled.json`)
+
+| Gap width | Cracks | Real | Real path, painted elsewhere | New path | Same places, nothing drawn |
+|---|---|---|---|---|---|
+| Below 1.5 px | 116 | 81% ± 3 | 83% ± 3 | 57% ± 4 | 0 to 1% |
+| 1.5 to 2.5 px | 179 | 81% ± 3 | 100% ± 0 | 85% ± 3 | 0% |
+| 2.5 to 4 px | 140 | 78% ± 3 | 99% ± 1 | 84% ± 3 | 0 to 1% |
+| 4 px or wider | 53 | 81% ± 5 | 91% ± 4 | 79% ± 5 | 0% |
+| All | 488 | 80% ± 2 | 95% ± 1 | 77% ± 2 | 0 to 1% |
+
+The 18 Dec table exists for the stored section only. Its figures were read by an earlier stored-section model, trained
+with the same encoder, number of steps, batch, crop size and seed and written on 18 Dec 2026. The 19 Dec figures were
+read by the model trained on 19 Dec. The records of the three detection runs and of the three models are in
+`results/runs/` (`detect-<section>-seed0.run.json`, `train-<section>-seed0.run.json`); each says status finished, exit
+code 0, commit f2a8c13 and a clean tree. Between the two stored tables the figures moved by up to 6 points (real
+cracks of 1.5 to 2.5 px, 89% to 83%). The cause is not established. A 0% in the last column means under half a point.
+
+The recorded tables do not show one pattern across the sections.
+
+- **The control.** Where nothing was drawn the model marks at most 4% of the places in any recorded table, so it is
+  not marking the background.
+- **Overall, real against new path.** The gap is 0 points in the stored section (83% and 83%), 3 in the cycled
+  section (80% and 77%) and 12 in the initial section (79% and 67%). The initial section's gap is the largest, and
+  the rates by width below show that even where the overall rates are close, the widths differ.
+- **Thin cracks.** Below 1.5 px, new-path cracks are found less often than real ones in all three sections: by 11
+  points in the stored section (83% and 72%), 21 in the initial (74% and 53%) and 24 in the cycled (81% and 57%).
+- **1.5 px and wider, new path.** The direction depends on the section. In the stored section new-path cracks are
+  found more often than real ones (by 11 and 7 points in the 1.5 to 2.5 and 2.5 to 4 px groups). In the cycled section
+  they are found more often by 4 and 6 points in those groups and less often by 2 points at 4 px or wider. In the
+  initial section they are found less often by 7 points at 1.5 to 2.5 px, as often at 2.5 to 4 px (72% and 72%) and
+  less often by 7 points at 4 px or wider. So drawn cracks are harder than real ones when very thin in all three
+  sections, but easier at 1.5 to 4 px in the stored and cycled sections only.
+- **1.5 px and wider, real path painted elsewhere.** In every group of 1.5 px and wider that is shown, in all three
+  sections, it is found more often than the real crack it was copied from, by 6 to 24 points (stored 14 and 19, initial 6, 24 and 15,
+  cycled 19, 21 and 10). Below 1.5 px it is found about as often (stored 83% and 83%, cycled 83% and 81%) or less
+  often (initial, 65% and 74%).
+
+The real cracks are all labelled ones, so they lean towards the easy side. One model for each section, one seed (0).
 
 ## What they may be used for
 
@@ -83,4 +162,5 @@ easier when wider. The real cracks are all labelled ones, so they lean towards t
 - **Yes, for relative statements,** such as how a detection rate falls as pixels get coarser, shown beside the same
   curve for real labelled cracks.
 - **No:** as the only evidence for how many real cracks of a given width a model finds. The gaps above, up
-  to 13, 11 and 21 points in the three width groups, have to be quoted with any such number.
+  to 24 points below 1.5 px, 19 at 1.5 to 2.5 px, 24 at 2.5 to 4 px and 15 at 4 px or wider (the initial and cycled
+  sections; the stored one has 4 cracks that wide, too few to read a gap), have to be quoted with any such number.
