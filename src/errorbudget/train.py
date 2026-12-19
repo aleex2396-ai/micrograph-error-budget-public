@@ -9,6 +9,7 @@ import json
 import time
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import timm
@@ -17,7 +18,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from errorbudget import cracks
-from errorbudget.paths import RESULTS
+from errorbudget.degrade import coarsen, coarsen_mask
+from errorbudget.paths import RESULTS, check_retrained, model_name
 from errorbudget.place import particle_level
 
 ENCODER = "resnet50.a1_in1k"
@@ -71,17 +73,111 @@ def loss(out: torch.Tensor, truth: torch.Tensor) -> torch.Tensor:
     return flat + 1 - ((2 * both + 1) / (p.sum((0, 2, 3)) + truth.sum((0, 2, 3)) + 1)).mean()
 
 
-def batches(sections: list[str], size: int, seed: int):
-    """Endless random crops, turned, mirrored and with brightness and contrast varied."""
-    rng = np.random.default_rng(seed)
+def _coarse_tile(tile: cracks.Tile, pixel_nm: float) -> tuple[np.ndarray, np.ndarray]:
+    """The tile's image and labels at pixels of `pixel_nm`: the image averaged (not rounded), each
+    class's label averaged and marked where at least half is (`degrade.coarsen_mask`)."""
+    factor = pixel_nm / cracks.SECTIONS[tile.section].nm_per_px
+    return coarsen(cracks.tile_image(tile), factor, "average"), coarsen_mask(
+        cracks.tile_mask(tile), factor, "average"
+    )
+
+
+def training_tile(
+    tile: cracks.Tile, pixel_nm: float | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """The image and the labels the trainer sees for one labelled tile.
+
+    At full sharpness (`pixel_nm` None) the image with the section's grey levels shifted to the
+    standard (`standard`) and the labels as published. At a coarser pixel size both are made coarser
+    first, so the trainer is fed images and labels of the same smaller side.
+    """
+    if pixel_nm is None:
+        return standard(cracks.tile_image(tile), tile.section), cracks.tile_mask(tile)
+    image, mask = _coarse_tile(tile, pixel_nm)
+    return standard(image, tile.section), mask
+
+
+class Prepared(NamedTuple):
+    """Every training tile as the trainer sees it, and what was done to it."""
+
+    images: list[np.ndarray]
+    masks: list[np.ndarray]
+    crop: int
+    """The side, in pixels, of the crops drawn: `CROP`, unless a tile is smaller."""
+    about: dict
+    """For a coarser pixel size: what the labels lost (see `_loss`); empty at full sharpness."""
+
+
+def _loss(sections: list[str], pixel_nm: float, tiles: list[cracks.Tile], masks: list) -> dict:
+    """How many labelled pixels of each class the coarse labels hold against the sharp ones.
+
+    Counted over every training tile, which the trainer draws from. A coarse pixel stands for
+    `factor` squared sharp ones, so the share kept is the coarse count times that over the sharp
+    count; a crack narrower than half a coarse pixel is not in the coarse labels and lowers it.
+    """
+    sharp = dict.fromkeys(cracks.CLASSES, 0)
+    coarse = dict.fromkeys(cracks.CLASSES, 0)
+    as_sharp = dict.fromkeys(cracks.CLASSES, 0.0)
+    for tile, mask in zip(tiles, masks, strict=True):
+        factor = pixel_nm / cracks.SECTIONS[tile.section].nm_per_px
+        for name, whole, here in zip(
+            cracks.CLASSES, cracks.tile_mask(tile).sum((1, 2)), mask.sum((1, 2)), strict=True
+        ):
+            sharp[name] += int(whole)
+            coarse[name] += int(here)
+            as_sharp[name] += int(here) * factor**2
+    return {
+        "pixel_nm": float(pixel_nm),
+        "factor": {s: pixel_nm / cracks.SECTIONS[s].nm_per_px for s in sections},
+        "labelled_pixels": {
+            "full_sharpness": sharp,
+            "coarse": coarse,
+            "coarse_as_full_sharpness_pixels": as_sharp,
+            "share_kept": {
+                n: round(as_sharp[n] / sharp[n], 4) if sharp[n] else None for n in cracks.CLASSES
+            },
+        },
+    }
+
+
+def prepare(sections: list[str], pixel_nm: float | None = None) -> Prepared:
+    """Load every labelled tile of the sections as the trainer sees it (`training_tile`).
+
+    The crop is `CROP` pixels square, or the side of the smallest tile if that is less: a tile
+    coarsened to 45 nm has 506 to 509 pixels a side and one coarsened to 90 nm 253 or 254, so a
+    crop of 512 does not fit and the crop is the whole of the smallest tile. A crop then covers
+    twice (at 45 nm) or four times (at 90 nm) the width of sample of one at full sharpness.
+    """
     every = [t for s in sections for t in cracks.tiles(s)]
-    images = [standard(cracks.tile_image(t), t.section) for t in every]
-    masks = [cracks.tile_mask(t) for t in every]
+    seen = [training_tile(t, pixel_nm) for t in every]
+    images = [image for image, _ in seen]
+    masks = [mask for _, mask in seen]
+    crop = min([CROP, *(image.shape[0] for image in images)])
+    about = {} if pixel_nm is None else _loss(sections, pixel_nm, every, masks)
+    return Prepared(images, masks, crop, about)
+
+
+def batches(
+    sections: list[str],
+    size: int,
+    seed: int,
+    pixel_nm: float | None = None,
+    prepared: Prepared | None = None,
+):
+    """Endless random crops, turned, mirrored and with brightness and contrast varied.
+
+    At a coarser pixel size (`pixel_nm`) the tiles and their labels are first made coarser.
+    `prepared` is the result of `prepare` for these sections, if the caller already has it.
+    """
+    rng = np.random.default_rng(seed)
+    if prepared is None:
+        prepared = prepare(sections, pixel_nm)
+    images, masks, crop, _ = prepared
     while True:
         x, y = [], []
-        for i in rng.integers(len(every), size=size):
-            r, c = rng.integers(cracks.TILE - CROP + 1, size=2)
-            box = (slice(r, r + CROP), slice(c, c + CROP))
+        for i in rng.integers(len(images), size=size):
+            r, c = rng.integers(images[i].shape[0] - crop + 1, size=2)
+            box = (slice(r, r + crop), slice(c, c + crop))
             turn, flip = int(rng.integers(4)), bool(rng.integers(2))
             a = np.rot90(images[i][box], turn)
             b = np.rot90(masks[i][(slice(None), *box)], turn, (1, 2))
@@ -106,14 +202,21 @@ def predict(net: nn.Module, image: np.ndarray, section: str) -> np.ndarray:
     return torch.sigmoid(out.float())[0].cpu().numpy()
 
 
-def score(net: nn.Module, section: str) -> dict:
-    """Dice and area ratio on the section's tiles that do not overlap."""
+def score(net: nn.Module, section: str, pixel_nm: float | None = None) -> dict:
+    """Dice and area ratio on the section's tiles that do not overlap.
+
+    A model trained at a coarser pixel size (`pixel_nm`) is scored on the section's tiles made
+    coarser to that size, against the labels made coarser as in training.
+    """
     both, ours, theirs = np.zeros(4), np.zeros(4), np.zeros(4)
     for tile in cracks.tiles(section):
         if tile.row % 2 or tile.col % 2:
             continue
-        guess = predict(net, cracks.tile_image(tile), section) > 0.5
-        truth = cracks.tile_mask(tile)
+        if pixel_nm is None:
+            image, truth = cracks.tile_image(tile), cracks.tile_mask(tile)
+        else:
+            image, truth = _coarse_tile(tile, pixel_nm)
+        guess = predict(net, image, section) > 0.5
         guess = np.concatenate([guess, guess.any(0)[None]])
         truth = np.concatenate([truth, truth.any(0)[None]])
         both += (guess & truth).sum((1, 2))
@@ -127,8 +230,20 @@ def score(net: nn.Module, section: str) -> dict:
 
 
 def train(
-    held_out: str, steps: int = 6000, batch: int = 6, seed: int = 0, looks: int = 6
+    held_out: str,
+    steps: int = 6000,
+    batch: int = 6,
+    seed: int = 0,
+    looks: int = 6,
+    pixel_nm: float | None = None,
 ) -> tuple[nn.Module, dict]:
+    """Train with `held_out` held out. With `pixel_nm`, on images and labels made coarser to it.
+
+    Only the four models fixed in advance may be trained at a coarser pixel size (see
+    `paths.check_retrained`). Everything else is as at full sharpness, the crop aside: a crop is
+    `CROP` pixels, or the whole of the smallest coarse tile where that is less (see `prepare`).
+    """
+    check_retrained(held_out, seed, pixel_nm)
     if not torch.cuda.is_available():
         raise RuntimeError("no graphics card found; training on the processor would take days")
     torch.manual_seed(seed)
@@ -137,7 +252,9 @@ def train(
     tune = torch.optim.AdamW(net.parameters(), 4e-4, weight_decay=1e-2)
     plan = torch.optim.lr_scheduler.OneCycleLR(tune, 4e-4, total_steps=steps, pct_start=0.1)
     scaler = torch.amp.GradScaler()
-    source = batches([s for s in cracks.SECTIONS if s != held_out], batch, seed)
+    sections = [s for s in cracks.SECTIONS if s != held_out]
+    prepared = prepare(sections, pixel_nm)
+    source = batches(sections, batch, seed, prepared=prepared)
     log, training = [], 0.0
     start = time.perf_counter()
     for step in range(1, steps + 1):
@@ -159,7 +276,7 @@ def train(
                 "minutes": round(training / 60, 1),
                 "loss": round(wrong.item(), 3),
             }
-            line.update(score(net, held_out))
+            line.update(score(net, held_out, pixel_nm))
             log.append(line)
             print(json.dumps(line), flush=True)
             start = time.perf_counter()
@@ -168,22 +285,24 @@ def train(
         "encoder": ENCODER,
         "steps": steps,
         "batch": batch,
-        "crop": CROP,
+        "crop": prepared.crop,
         "seed": seed,
         "card": torch.cuda.get_device_name(),
         "seconds_per_step": round(training / steps, 3),
         "training_minutes": round(training / 60, 1),
         "peak_memory_GB": round(torch.cuda.max_memory_reserved() / 2**30, 2),
+        **prepared.about,
         "log": log,
     }
     return net, about
 
 
-def run(held_out: str, steps: int, batch: int, seed: int) -> dict:
-    net, about = train(held_out, steps, batch, seed)
+def run(held_out: str, steps: int, batch: int, seed: int, pixel_nm: float | None = None) -> dict:
+    check_retrained(held_out, seed, pixel_nm)
+    net, about = train(held_out, steps, batch, seed, pixel_nm=pixel_nm)
     out = Path(RESULTS) / "models"
     out.mkdir(parents=True, exist_ok=True)
-    name = f"{held_out}-seed{seed}"
+    name = model_name(held_out, seed, pixel_nm)
     torch.save(net.state_dict(), out / f"{name}.pt")
     (out / f"{name}.json").write_text(json.dumps(about, indent=2), encoding="utf-8")
     return about

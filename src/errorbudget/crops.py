@@ -363,8 +363,7 @@ def map_section(section: str, seed: int = 0, size: int = 256, results: Path | No
 
     from errorbudget.train import UNet, predict
 
-    folder = paths.RESULTS if results is None else Path(results)
-    model = folder / "models" / f"{section}-seed{seed}.pt"
+    model = paths.model_file(section, seed, results=results)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = UNet(pretrained=False).to(device)
     net.load_state_dict(torch.load(model, device))

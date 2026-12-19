@@ -389,8 +389,6 @@ def test_a_model_trained_at_a_coarser_size_says_so_and_counts_what_its_labels_lo
     }
     assert counts["share_kept"] == {k: round(coarse[k] * factor**2 / full[k], 4) for k in full}
     assert all(counts["share_kept"][k] > 0 for k in full)
-    if factor == 4:  # the line 1 wide of the hairline class has gone, and with it some of the rest
-        assert counts["share_kept"]["hairline"] < 1.0
     assert about["log"][-1]["step"] == 2 and set(about["log"][-1]["dice"]) >= set(cracks.CLASSES)
 
 

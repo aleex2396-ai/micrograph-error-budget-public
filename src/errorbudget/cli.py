@@ -37,11 +37,13 @@ def _add_length(command: argparse.ArgumentParser) -> None:
     )
 
 
-def _file_name(base: str, length: str) -> str:
+def _file_name(base: str, length: str, retrained: bool = False) -> str:
     """The results file of a command that measures length: its own name for the length of
     2026-12-18, which the earlier results files carry, and the name with the length for any
-    other, so that a file never comes to mean a different measurement."""
-    return base if length == LENGTHS[0] else f"{base}-length-{length}"
+    other, so that a file never comes to mean a different measurement. A run that also reads with
+    the retrained models adds `-retrained`, so it never takes the name of one that did not."""
+    name = base if length == LENGTHS[0] else f"{base}-length-{length}"
+    return f"{name}-retrained" if retrained else name
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,6 +59,14 @@ def main(argv: list[str] | None = None) -> int:
     learn.add_argument("--steps", type=int, default=6000)
     learn.add_argument("--batch", type=int, default=6)
     learn.add_argument("--seed", type=int, default=0)
+    learn.add_argument(
+        "--pixel-nm",
+        type=float,
+        default=None,
+        help="train on images and labels made coarser to this pixel size by averaging; only 45 and "
+        "90 nm, for the initial and the cycled section held out, seed 0, are fixed (four models); "
+        "the model's name and description carry the size. Without it, as before",
+    )
     detect = commands.add_parser("detect", help="detection rate of drawn and of real cracks")
     detect.add_argument("held_out", choices=["initial", "cycled", "stored"])
     coarse = commands.add_parser(
@@ -70,6 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     read.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     _add_length(read)
+    read.add_argument(
+        "--retrained",
+        action="store_true",
+        help="also read each section with its models retrained at 45 and 90 nm (those that exist) "
+        "on the coarse grid itself, and show the ratios beside the scored table, not scoring it; "
+        "the result file's name gains -retrained",
+    )
     conditions = commands.add_parser(
         "read-conditions",
         help="each section's held-out model reads it under every fixed image condition",
@@ -178,9 +195,16 @@ def main(argv: list[str] | None = None) -> int:
 
         run(args.sections)
     elif args.command == "train":
+        from errorbudget.paths import check_retrained
+
+        try:
+            check_retrained(args.held_out, args.seed, args.pixel_nm)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
         from errorbudget.train import run
 
-        run(args.held_out, args.steps, args.batch, args.seed)
+        run(args.held_out, args.steps, args.batch, args.seed, args.pixel_nm)
     elif args.command == "detect":
         from errorbudget.detect import run
 
@@ -200,15 +224,35 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(table(done["result"]))
     elif args.command == "coarsen-read":
-        from errorbudget.coarse_reading import run, table
+        from errorbudget import coarse_reading
         from errorbudget.record import recorded
 
+        def read_and_set_beside() -> dict:
+            if args.retrained:  # a model that cannot be taken stops the run before the long reading
+                coarse_reading.retrained_models(args.sections)
+            found = coarse_reading.run(args.sections, length=args.length)
+            result = {**found, "length": args.length}
+            if args.retrained:
+                result["retrained"] = coarse_reading.run_retrained(
+                    args.sections, found, length=args.length
+                )
+            return result
+
         done = recorded(
-            _file_name("coarsen-read", args.length),
-            ["errorbudget", "coarsen-read", *args.sections, "--length", args.length],
-            lambda: {**run(args.sections, length=args.length), "length": args.length},
+            _file_name("coarsen-read", args.length, args.retrained),
+            [
+                "errorbudget",
+                "coarsen-read",
+                *args.sections,
+                "--length",
+                args.length,
+                *(["--retrained"] if args.retrained else []),
+            ],
+            read_and_set_beside,
         )
-        print(table(done["result"]))
+        print(coarse_reading.table(done["result"]))
+        if args.retrained:
+            print(coarse_reading.retrained_table(done["result"]["retrained"]))
     elif args.command == "read-conditions":
         from errorbudget.coarse_reading import conditions_table, run_conditions
         from errorbudget.record import recorded
