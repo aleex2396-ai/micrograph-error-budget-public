@@ -627,6 +627,17 @@ def test_a_crop_saved_as_an_rgb_picture_is_refused(tmp_path):
     assert "crop-0001.png is RGB" in str(why.value)
 
 
+def test_a_crop_saved_at_16_bits_is_refused_by_the_picture_type_alone(tmp_path):
+    """The size is right, so only the check on the crop's picture type can refuse it."""
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    label(tmp_path, "crop-0001.png", red=(slice(0, 3), slice(0, 100)))
+    Image.fromarray(grey_of().astype(np.uint16)).save(tmp_path / "crop-0001.png")
+    with Image.open(tmp_path / "crop-0001.png") as saved:
+        assert saved.mode == "I;16"
+    with pytest.raises(ValueError, match="crop-0001.png is I;16"):
+        crops.read_labels(tmp_path, key)
+
+
 FIXTURE = Path(__file__).parent / "imagej_fixture"
 
 

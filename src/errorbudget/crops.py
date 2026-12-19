@@ -272,9 +272,11 @@ def read_labels(folder: Path, key: dict) -> dict:
     crack in it. A pixel carries one class here, never two.
 
     Returns {"labels": name -> bool array (3, size, size), "missing": names with no label file}.
-    A label that is not an RGB or greyscale picture, is the wrong size, or holds any other pixel
-    (a smoothed edge, another colour, a picture painted on a different crop) raises, naming the
-    file, how many pixels are wrong and the first of them. A crop file that is missing raises too.
+    A wrong size or picture type raises, naming the file and the size or type it has: a label
+    that is not an RGB or greyscale picture, a label or a crop of the wrong size, a crop that is
+    not an 8-bit greyscale picture. Any other pixel (a smoothed edge, another colour, a picture
+    painted on a different crop) raises too, naming the file, how many pixels are wrong and the
+    first of them. A crop file that is missing raises as well.
     """
     labels, missing = {}, []
     for name, about in key.items():

@@ -46,6 +46,7 @@ from one class to the other. The rules in the next section stand in for that.
 5. `n` and `p` save the label next to the crop without asking. Do not close the window by hand.
 6. Stop at any time with `q`. Start labelling later continues at the first crop with no label. If you
    stop with `q` before a crop is finished, press `p` after starting again to go back to it.
+   If that was the last crop, starting again opens crop 1 instead: tell whoever runs the labelling.
 7. Press only the keys listed here. Do not use Brightness/Contrast or anything in the Image menu: a
    changed grey makes the label unreadable to the reader.
 
