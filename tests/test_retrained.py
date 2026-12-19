@@ -124,7 +124,7 @@ def test_a_thin_label_vanishes_at_90_nm_and_the_thick_ones_stay(tiles):
         assert not mask[
             1, (400 + number) // 4
         ].any()  # the line one pixel wide: a quarter of a block
-        assert mask[1, (300 + number) // 4 + 1].all() or mask[1].any()  # the band 3 wide stays
+        assert mask[1, (300 + number) // 4, :175].all()  # the band 3 wide stays: 700 / 4 blocks
         assert mask[0].any() and mask[2].any()
         assert mask[1].sum() == (blocks(built_mask(number), 4)[1] >= 0.5).sum() > 0
 

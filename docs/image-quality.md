@@ -57,7 +57,7 @@ fixed here, before any exists: 45 nm and 90 nm, for the initial section held out
 held out, seed 0; the stored section is not used, and no other size, section or seed is trained without a new
 decision. The images are made coarser by averaging, as above, and each class's label by averaging and marking
 where at least half is covered, so a crack narrower than half a coarse pixel is not in the labels the model
-learns from (a line one pixel wide is gone at 90 nm); the description written beside each model counts the
+learns from (at the real pixel sizes, 22.28 to 22.38 nm, a line one pixel wide is already gone at 45 nm and one two pixels wide at 90 nm); the description written beside each model counts the
 labelled pixels of each class that the coarse labels hold against the full-sharpness ones. Steps, batch and seed
 are as at full sharpness. The crop is not: a tile is 1,024 pixels and has 506 to 509 at 45 nm and 253 or 254 at
 90 nm, fewer than the 512 of a full-sharpness crop, so the crop is the largest multiple of 32 (the network's total
