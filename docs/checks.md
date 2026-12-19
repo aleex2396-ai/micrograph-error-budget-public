@@ -1,0 +1,54 @@
+# How the work is checked
+
+What shows that a change is right, and the numbers the project has fixed in advance.
+
+## The one command
+
+```bash
+uv run ruff check . && uv run pytest -q
+```
+
+Run from the top folder. Exit 0 means lint and every test passed; any other exit is not a pass.
+Tests that read the images are skipped until the data are downloaded, so a run with skipped tests has not checked the data: read the summary line.
+It took 123 seconds on a laptop with the data present.
+
+## What each check proves
+
+| Check | Proves | Does not prove |
+| --- | --- | --- |
+| `ruff check .` | The code meets the lint rules in `pyproject.toml`. | That it is right. |
+| Tests with known answers (`test_cracks`, `test_measure`, `test_implant`, `test_place`) | Measuring and drawing code gives the known answer on built cases. | That real images behave like the built cases. |
+| `test_real_data` | The downloaded data match what was published: grid, labels, repeats, coverage. | Anything about a model's results. |
+| A recorded run (training, detection, the final run) | What it printed, at that commit, as written to its results file. | Any other commit, or a run cut short. |
+
+Every reported number comes from a results file that records the commit, the command, the start, the end, the exit code and a hash of the output.
+A run cut short is recorded as cut, never as a result.
+
+## The numbers this project must meet
+
+These were written before the results they judge. A failed prediction is a result and is reported as one.
+
+| Quality | Number | Measured by |
+| --- | --- | --- |
+| Prediction 1: the corrected range is honest | contains the truth in 92% to 98% of repeats at each of 3 crack rarities; uncorrected below 80% | not measured: the correction code is not written yet |
+| Prediction 2: crack length outlasts crack area as pixels coarsen | length within 25% at pixels at least 1.5 times coarser than area, for at least 2 of 3 crack types | not measured: the pixel-coarsening code is not written yet |
+| Prediction 3: choosing crops where the model sees cracks helps | a narrower range with the same number of labels in at least 2 of 3 sections, for large cracks | not measured: scored in the final run |
+| Prediction 4: the stored cell's result depends on how it was charged | without a voltage hold, some single added resistance lands within 5 points of both 74% and 4%; with a hold, none does | not measured: the cell simulation is not written yet |
+| Drawn cracks pass for real | an image classifier tells them apart at 0.9 or below (0.93 measured: failed, so real labelled cracks carry the image-quality limits) | `uv run errorbudget realism stored`, see [`drawn-cracks.md`](drawn-cracks.md) |
+| The front page is short | at most 250 words before the first figure | not measured: the final front page is not written yet |
+
+## The deciding check for a change
+
+Check out the change's exact commit, with the data present, and run the one command.
+A pass is exit 0 with no test skipped for missing data.
+For a change that produces numbers, each number must trace to a results file from that commit.
+
+## What no command can prove
+
+That a figure or the front page says what it claims. The author reads both before anything is published.
+
+## Keeping the checks honest
+
+- A mistake becomes a test, not a paragraph.
+- A new check is broken once on purpose and seen to fail before it is trusted.
+- One runner: a check is added to the one command, never to a second script.
