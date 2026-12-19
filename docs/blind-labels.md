@@ -137,11 +137,12 @@ cut points. `pick` also accepts the results file `plan.json` itself as the plan.
 
 ## Correcting the total with the labels
 
-`errorbudget correct initial --k 1 --labels results/blind/crops --key results/blind/key.json` reads
-the labels, the key and `results/map-initial.json`, and writes `results/correct-initial.json`.
-Nothing here says which `k` the final run uses: it has to be given, and both 0 and 1 work. The
-command has not been run on the real labels; it is tested on built populations and built label
-folders only (`tests/test_correct.py`).
+`errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json`
+reads the labels, the key and `results/map-initial.json`, and writes `results/correct-initial.json`.
+Nothing here says which `k` or which range method the final run uses: both have to be given
+(`--method` is `t`, `log-t` or `rescaled-bootstrap`; `--seed` and `--draws` matter to the last only),
+and both 0 and 1 work for `k`. The command has not been run on the real labels; it is tested on
+built populations and built label folders only (`tests/test_correct.py`).
 
 **The estimate.** For one coating of a section and one class (in-grain, hairline, open, or any of
 them):
@@ -157,7 +158,9 @@ section's pixel size squared); the map holds no length, so no length is correcte
 model and is the weighted total of the labels that `weighted_totals` gives. `k = 1` takes the model's
 total and adds the weighted difference between label and model, so a model that marks a steady share
 of every label is brought back to the truth while the model alone stays off. A section's total is the
-sum of its coatings'; so is its model total.
+sum of its coatings'; so is its model total. A key that holds only some of the coatings the map
+holds (one coating, say) gives the totals of those coatings and no section total: the section's
+entries then carry no estimate, and their status begins "no section total" and names the coatings.
 
 **The variance.** Worked group by group, as the crops were drawn (each coating on its own, without
 replacement), and never pooled across groups. A group of N crops in the frame, of which n are
@@ -168,14 +171,44 @@ picks in the key over their odds; the command refuses a key whose odds do not ma
 add up to the number of crops of that coating in the map file. A draw made over both coatings
 together is not supported, and such a key is normally refused by this test.
 
-**The range.** `estimate +/- t x standard error`, Student's t at 95%. The degrees of freedom are those
-of Satterthwaite's approximation over the groups: (the sum of the group terms) squared over the sum of
-(term squared over n - 1), and the output says so. A group labelled whole adds no variance and no
-degrees of freedom, whatever its size; when the variance is zero (the model equals the labels) the
-range has no width and there is no degrees-of-freedom figure. **This first range is not held at
-zero:** with few labels it can reach below it. A later piece replaces the range, for small skewed
-samples, without touching the estimate; the check of how often a range holds the truth is also
-later and is not made here.
+**The range.** It is made by one of three methods, named with `--method`, which has no default. This
+page describes them and recommends none: which one the analysis uses is fixed in the analysis plan
+before Prediction 1 (see [`checks.md`](checks.md)) is scored, and the count under "How often a range
+holds the truth" is what it is scored with. The estimate, the variance and the groups are the same
+under all three; only the range around the estimate differs.
+
+- **`t`.** `estimate +/- t x standard error`, Student's t at 95%. The degrees of freedom are those of
+  Satterthwaite's approximation over the groups: (the sum of the group terms) squared over the sum of
+  (term squared over n - 1), and the output says so. It is not held at zero: with few labels the lower
+  end can be below it.
+- **`log-t`.** Student's t on the logarithm of the estimate, with the same degrees of freedom. The
+  standard error of the logarithm is the standard error over the estimate (the delta method), so the
+  range is `estimate x exp(-/+ t x standard error / estimate)`: the lower end is always above zero, the
+  range is lopsided to the upper side, and the estimate sits at its geometric middle. An estimate at or
+  below zero has no logarithm: it gives no range, and the status says why.
+- **`rescaled-bootstrap`** (Rao and Wu). In each group of N crops in the frame of which n are labelled,
+  n - 1 of the labelled crops are drawn with replacement; the group's mean in that replicate is the
+  labelled mean plus sqrt(1 - n/N) times the drawn mean's distance from it. Drawing n - 1 makes the
+  variance of the drawn mean s squared over n, and the factor sqrt(1 - n/N) squares to the
+  finite-population factor, so a group's replicate total has the variance N squared x (1 - n/N) x s
+  squared / n, the term used above. A replicate of a total is `k` x the model's total plus its groups'
+  replicate totals, and the range is the 2.5th and 97.5th percentiles of 2,000 replicates (`--draws`
+  changes the number). It is seeded (`--seed`, default 0): the same seed gives the same range, and each
+  total of a run (every coating and class, and the section) has a seed of its own made from it. With 2
+  or 3 labelled crops in a group a replicate takes only a few distinct values, so the ends of the range
+  are then the same for many seeds.
+
+A group labelled whole adds no variance and no degrees of freedom, whatever its size. **When every
+group is labelled whole the range has no width** and the status is "ok". **When the variance is zero
+while some group is not labelled whole there is no range:** the labelled crops show no spread, and that
+is not known to be a width of zero. The status reads
+`no spread among the labelled crops: the width is not known to be zero`. It happens when:
+
+- the model equals the labels on the labelled crops (for the `k` given); or
+- `k` = 0 and no labelled crop shows that class (every label is 0);
+
+and, more generally, whenever label - `k` x model is the same on every labelled crop of each group.
+In the count below it is a repeat with no range.
 
 **Missing labels.** The crops were shuffled before labelling, so the labelled part of a group is still
 a random part of it. A group is worked from the crops that are labelled, as if they were the sample:
@@ -185,13 +218,57 @@ A group with one labelled crop (and more in the frame) still gives a total, but 
 does any total that holds it: the range reads "not enough labels", never a width of zero. A group with
 no labelled crop gives no total either, and neither does any total that holds it.
 
+## How often a range holds the truth
+
+`errorbudget coverage <population> --crops 60 --k 1 --method t --repeats 2000 --seed 0` counts how
+often each range holds the true total, on a population where the truth is known for every crop. It
+scores nothing and chooses nothing: `--crops`, `--k`, `--method`, `--repeats` and `--seed` have no
+default (`--draws`, for the bootstrap, defaults to 2,000; `--coating` names one coating when the file
+holds both), and the result is written through the results file to `results/coverage-<file>-<method>-...json`.
+
+**The population** is either a `draw-map` results file ([`drawn-cracks.md`](drawn-cracks.md)) or a
+plain table: a JSON file `{"crops": [{"truth": ..., "model": ..., "score": ...}, ...]}`, one row for
+each crop. From a `draw-map` file, for each crop: the truth is the area of the drawn cracks in it
+(`truth_area_px`), the model's value is the area the model marks after the drawing minus before
+(`marked_difference_px`), and the score the groups are cut on is the area the model marks after the
+drawing (`marked_after_px`), all in pixels. The stored section is not read.
+
+**One repeat.** The groups and the crops taken from each are made as `errorbudget plan` makes them
+for one coating, by the same functions: the crops with a score above zero are cut at their smallest
+score and at their 0.7 and 0.9 quantiles, the crops with a score of zero are a group of their own,
+and the crops asked are shared by Neyman's rule with at least 2 in a group (when the groups that have
+a spread cannot hold all the crops asked, the plan's own rule shares them by group size instead).
+The groups depend on the scores only, so they are made once. Then the crops are drawn from each group
+without replacement, the truth of the drawn crops stands for their labels, and the corrected estimate
+and range are worked out as `correct` does, for the `k` and the method given. Repeat `i` is drawn with
+the seed made from `--seed` and `i`.
+
+**Uncorrected** is the model's values standing in for the labels: the same weighted estimate and
+range of the same drawn crops, with the model's value of each where the label would be, and `k` = 0.
+It is what one reports when the model is trusted and only the sampling is counted. (With `k` = 1 the
+model's values would leave nothing to estimate, since each difference between "label" and model would
+be zero.)
+
+**What is counted**, for corrected and for uncorrected:
+
+- the share of repeats whose range holds the true total (lower end at or below it, upper end at or
+  above it), with the Monte Carlo error sqrt(p (1 - p) / R) of that share over R repeats;
+- the share of repeats that gave no range, and the reasons, counted apart: a repeat with no range
+  counts as **not** holding the truth, so the share above is out of all R repeats;
+- the median and the 90th percentile of the width of the range (upper minus lower) as a ratio to the
+  true total, over the repeats that gave a range.
+
+The command has not been run on any `draw-map` file of a real section. It is tested on built
+populations (`tests/test_coverage.py`).
+
 ## Commands
 
 ```bash
 uv run errorbudget map initial                          # needs a trained model and the graphics card
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored
 uv run errorbudget pick --plan results/plan.json --out results/blind    # draw, export, record
-uv run errorbudget correct initial --k 1 --labels results/blind/crops --key results/blind/key.json
+uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json
+uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
@@ -224,4 +301,10 @@ reading of labels and the weighted totals are tested on built images and built p
 worked by hand (`tests/test_crops.py`). With the images present, the frame of a real section has the
 predicted number of crops and an exported real crop equals the same cut of the section. The `map`
 command, which needs the model and the graphics card, has not been run. The correction (`tests/test_correct.py`) is tested on
-built populations and built label folders, and has not been run on any real label.
+built populations and built label folders, and has not been run on any real label. The three
+range methods and the count (`tests/test_ranges.py`, `tests/test_coverage.py`) are tested on built
+populations only: that each gives the same estimate, the hand-worked ranges, the bootstrap's variance
+against the formula, the counter against ranges with a known share that hold the truth, and, for a
+population of normal values, that `t` holds the truth in 93% to 97% of 4,000 repeats. That any method
+holds the truth as often as it claims on a real section is not known; `coverage` has not been run on
+one.

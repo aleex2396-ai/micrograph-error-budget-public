@@ -201,6 +201,18 @@ def cuts_of(scores: np.ndarray, quantiles: Sequence[float]) -> list[float]:
     return sorted(found)
 
 
+def share_out(
+    scores: np.ndarray, group_of: np.ndarray, count: int, method: str, total: int
+) -> list[int]:
+    """The crops of each of `count` groups for one cell: `total` crops over the crops whose
+    scores are `scores` and whose groups are `group_of`, by the allocation `method`. This is the
+    rule `evaluate` applies to each cell; anything else that shares crops out the way the plan does
+    calls it."""
+    sizes = np.bincount(group_of, minlength=count).tolist()
+    spread = spreads(scores, group_of, count)
+    return allocate(sizes, _weights(method, sizes, spread), total)
+
+
 # --------------------------------------------------------------------------------- candidates
 
 
@@ -245,9 +257,7 @@ def evaluate(
             takes, var_any, var_open, taken = {}, 0.0, 0.0, 0
             for name, n in cells[section].items():
                 here = coating == name
-                sizes = np.bincount(group_of[here], minlength=count).tolist()
-                spread = spreads(stand.marked[here], group_of[here], count)
-                take = allocate(sizes, _weights(method, sizes, spread), n)
+                take = share_out(stand.marked[here], group_of[here], count, method, n)
                 takes[name] = take
                 taken += n
                 var_any += strata_variance(stand.marked[here], group_of[here], take)

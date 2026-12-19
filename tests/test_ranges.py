@@ -191,9 +191,13 @@ def test_the_bootstrap_range_is_the_percentile_range_of_its_draws():
 
 
 def test_the_same_seed_gives_the_same_range_and_another_seed_another():
-    first = combine(two_groups(), method="rescaled-bootstrap", seed=11)
-    again = combine(two_groups(), method="rescaled-bootstrap", seed=11)
-    other = combine(two_groups(), method="rescaled-bootstrap", seed=12)
+    # with 2 or 3 labelled crops a group has only a handful of distinct replicates, so the ends of
+    # the range can be the same whatever the seed; here there are 6 to 9 crops in a group
+    group_of, label = skewed_population()
+    there = drawn(4, [6, 9, 7], group_of, label)
+    first = combine(there, method="rescaled-bootstrap", seed=11)
+    again = combine(there, method="rescaled-bootstrap", seed=11)
+    other = combine(there, method="rescaled-bootstrap", seed=12)
     assert (first["lower"], first["upper"]) == (again["lower"], again["upper"])
     assert (first["lower"], first["upper"]) != (other["lower"], other["upper"])
 

@@ -3,6 +3,25 @@
 import argparse
 import sys
 
+METHODS = ("t", "log-t", "rescaled-bootstrap")  # `ranges.METHODS`, spelt out to start fast
+BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
+
+
+def _add_method(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--method",
+        choices=METHODS,
+        required=True,
+        help="how the range is made (no default); each is described in docs/blind-labels.md",
+    )
+    command.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="seeds the rescaled bootstrap and the draws of `coverage`",
+    )
+    command.add_argument("--draws", type=int, default=BOOTSTRAP_DRAWS, help="bootstrap replicates")
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="errorbudget", description=__doc__)
@@ -60,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     arrange.add_argument("--seed", type=int, default=0)
     fix = commands.add_parser(
         "correct",
-        help="correct a section's crack area with the labelled crops, with a first range",
+        help="correct a section's crack area with the labelled crops, with a range",
     )
     fix.add_argument("section", choices=["initial", "cycled", "stored"])
     fix.add_argument(
@@ -70,6 +89,21 @@ def main(argv: list[str] | None = None) -> int:
         "--labels", required=True, help="the folder holding the crops and their labels"
     )
     fix.add_argument("--key", required=True, help="the key.json that `errorbudget pick` wrote")
+    _add_method(fix)
+    count = commands.add_parser(
+        "coverage",
+        help="count how often a range holds the true total, by repeated draws from a population",
+    )
+    count.add_argument("population", help="a draw-map results file, or a plain table (JSON)")
+    count.add_argument("--crops", type=int, required=True, help="crops labelled in each repeat")
+    count.add_argument(
+        "--k", type=float, required=True, help="0 = the labels alone; 1 = model + difference"
+    )
+    count.add_argument("--repeats", type=int, required=True)
+    count.add_argument(
+        "--coating", choices=["top", "bottom"], help="for a file that holds both coatings"
+    )
+    _add_method(count)
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
     args = parser.parse_args(argv)
 
@@ -182,22 +216,52 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.correct import correct_section, table
         from errorbudget.record import recorded
 
+        command = [
+            "errorbudget",
+            "correct",
+            args.section,
+            "--k",
+            str(args.k),
+            "--labels",
+            args.labels,
+            "--key",
+            args.key,
+            "--method",
+            args.method,
+        ]
+        if args.method == "rescaled-bootstrap":
+            command += ["--seed", str(args.seed), "--draws", str(args.draws)]
         done = recorded(
             f"correct-{args.section}",
-            [
-                "errorbudget",
-                "correct",
+            command,
+            lambda: correct_section(
                 args.section,
-                "--k",
-                str(args.k),
-                "--labels",
+                args.k,
                 args.labels,
-                "--key",
                 args.key,
-            ],
-            lambda: correct_section(args.section, args.k, args.labels, args.key),
+                method=args.method,
+                seed=args.seed,
+                draws=args.draws,
+            ),
         )
         print(table(done["result"]))
+    elif args.command == "coverage":
+        from errorbudget.coverage import run, summary
+
+        print(
+            summary(
+                run(
+                    args.population,
+                    args.crops,
+                    args.k,
+                    args.method,
+                    args.repeats,
+                    args.seed,
+                    args.draws,
+                    args.coating,
+                )["result"]
+            )
+        )
     elif args.command == "cell-timing":
         from errorbudget.cell import run
 

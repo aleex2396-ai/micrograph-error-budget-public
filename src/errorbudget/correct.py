@@ -1,4 +1,4 @@
-"""Correct a section's crack total with the crops labelled by hand, and give a first range.
+"""Correct a section's crack total with the crops labelled by hand, and give a range.
 
 For a section, a coating and a class (each of the three crack classes, and any of them):
 
@@ -14,13 +14,18 @@ The crops were drawn without replacement from groups, so the estimate and its va
 worked group by group, never pooled. A group h of N_h crops in the frame, of which n_h are
 labelled, with s_h squared the sample variance of d = label - k x model over those n_h, adds
 N_h squared x (1 - n_h / N_h) x s_h squared / n_h to the variance of the total; the total's
-variance is the sum over groups. The range is estimate +/- t x standard error, with Student's t at
-95% and the degrees of freedom of Satterthwaite's approximation over the groups. It is a first
-range: it is not held at zero, and a later piece replaces it without touching the estimate.
+variance is the sum over groups. The range is given by a method that is named by the caller and
+has no default (`ranges.py`): `t` is estimate +/- t x standard error, with Student's t at 95% and
+the degrees of freedom of Satterthwaite's approximation over the groups, not held at zero; `log-t`
+and `rescaled-bootstrap` are described there. The estimate and the variance are the same under every
+method.
 
 A group is worked from the crops that are labelled, and the number used is stated. A group with
 no labelled crop gives no total; one with one labelled crop (unless that is the whole group) gives
-the total and no range, and neither does any total that holds it.
+the total and no range, and neither does any total that holds it. A variance of zero while some
+group is not labelled whole gives no range either: the labelled crops show no spread, which is not
+known to be a width of zero. A key that holds only some of the map's coatings gives those coatings'
+totals and no section total.
 
 Units: the map file holds the share of each crop the model marks, so a total is an area, in nm
 squared (pixels times the section's pixel size squared), and the crack length is not given. The
@@ -34,9 +39,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy import stats
 
-from errorbudget import cracks, paths
+from errorbudget import cracks, paths, ranges
 from errorbudget.crops import COATINGS, SCORE_NAMES, _file_hash, read_labels, read_map
 
 LEVEL = 0.95
@@ -55,14 +59,28 @@ VARIANCE_HOW = (
 DEGREES_HOW = (
     "Satterthwaite's approximation over the groups: (sum of the group terms)^2 divided by the sum "
     "of (term^2 / (n - 1)), n the labelled crops of the group; groups that add nothing are left "
-    "out; when the variance is zero there is no degrees-of-freedom figure and the range has no "
-    "width"
+    "out; when the variance is zero there is no degrees-of-freedom figure"
 )
-RANGE_NOTE = (
-    "range = estimate +/- t x standard error, t from Student's t at 95% with those degrees of "
-    "freedom; it is not held at zero, so the lower end can be below it; this is a first range, "
-    "meant to be replaced"
-)
+RANGE_NOTES = {
+    "t": (
+        "range = estimate +/- t x standard error, t from Student's t at 95% with those degrees of "
+        "freedom; it is not held at zero, so the lower end can be below it"
+    ),
+    "log-t": (
+        "range = estimate x exp(-/+ t x standard error / estimate), t from Student's t at 95% with "
+        "those degrees of freedom: Student's t on the logarithm of the estimate, the standard "
+        "error carried over by the delta method; the lower end is above zero; an estimate at or "
+        "below zero gives no range"
+    ),
+    "rescaled-bootstrap": (
+        "range = the 2.5th and 97.5th percentiles of replicates of the total: in each group of N "
+        "crops of which n are labelled, n - 1 labelled crops are drawn with replacement and the "
+        "group's mean is the labelled mean plus sqrt(1 - n/N) times the drawn mean's distance from "
+        "it (Rao and Wu); a group labelled whole adds nothing; seeded"
+    ),
+}
+NO_SPREAD = "no spread among the labelled crops: the width is not known to be zero"
+NON_POSITIVE = "estimate at or below zero: a range on the logarithm of the estimate is not defined"
 
 
 @dataclass(frozen=True)
@@ -87,12 +105,32 @@ def _term(group: Group, differences: np.ndarray) -> float:
     return size**2 * (1 - n / size) * float(differences.var(ddof=1)) / n
 
 
-def combine(groups: Sequence[Group], model_total: float, k: float, level: float = LEVEL) -> dict:
+def combine(
+    groups: Sequence[Group],
+    model_total: float,
+    k: float,
+    level: float = LEVEL,
+    *,
+    method: str,
+    seed=None,
+    draws: int = ranges.DRAWS,
+) -> dict:
     """The estimate and the range for one total made of `groups`, whose model total over every
-    crop of the frame (all of the groups' crops) is `model_total`."""
+    crop of the frame (all of the groups' crops) is `model_total`.
+
+    `method` is one of `ranges.METHODS` and has no default. The estimate, the variance and the
+    groups are the same under every method. `rescaled-bootstrap` needs a `seed` (anything
+    `numpy.random.default_rng` takes) and uses `draws` replicates.
+    """
     if not math.isfinite(k):
         raise ValueError(f"k must be a number, not {k}")
-    pieces, short, empty, terms = [], [], [], []
+    ranges.check_method(method)
+    if method == "rescaled-bootstrap":
+        if seed is None:
+            raise ValueError("the rescaled bootstrap is seeded: give a seed")
+        if draws < ranges.MIN_DRAWS:
+            raise ValueError(f"at least {ranges.MIN_DRAWS} draws are needed, not {draws}")
+    pieces, short, empty, terms, parts = [], [], [], [], []
     mean_sum = 0.0
     for group in groups:
         n = len(group.label)
@@ -118,6 +156,7 @@ def combine(groups: Sequence[Group], model_total: float, k: float, level: float 
             short.append(f"{group.name} has {_plural(0)}")
             continue
         differences = np.asarray(group.label, float) - k * np.asarray(group.model, float)
+        parts.append((group.population, differences))
         piece["mean_difference"] = float(differences.mean())
         mean_sum += group.population * float(differences.mean())
         if n == group.population:
@@ -130,6 +169,7 @@ def combine(groups: Sequence[Group], model_total: float, k: float, level: float 
             piece["variance_term"] = _term(group, differences)
             terms.append((piece["variance_term"], n))
     out = {
+        "method": method,
         "k": k,
         "level": level,
         "model_total": float(model_total),
@@ -139,6 +179,8 @@ def combine(groups: Sequence[Group], model_total: float, k: float, level: float 
         "standard_error": None,
         "degrees_of_freedom": None,
         "t_multiplier": None,
+        "log_standard_error": None,
+        "bootstrap": None,
         "lower": None,
         "upper": None,
         "range_status": "ok",
@@ -150,14 +192,30 @@ def combine(groups: Sequence[Group], model_total: float, k: float, level: float 
     out["variance"] = float(variance)
     out["standard_error"] = math.sqrt(variance)
     if variance == 0:
-        out["lower"] = out["upper"] = out["estimate"]
+        if all(p["labelled_used"] == p["crops_in_frame"] for p in pieces):
+            out["lower"] = out["upper"] = out[
+                "estimate"
+            ]  # every crop is labelled: nothing to guess
+        else:
+            out["range_status"] = NO_SPREAD
         return out
     df = variance**2 / sum(t**2 / (n - 1) for t, n in terms)
-    t = float(stats.t.ppf(0.5 + level / 2, df))
     out["degrees_of_freedom"] = float(df)
-    out["t_multiplier"] = t
-    out["lower"] = float(out["estimate"] - t * out["standard_error"])
-    out["upper"] = float(out["estimate"] + t * out["standard_error"])
+    if method == "t":
+        out.update(ranges.t_range(out["estimate"], out["standard_error"], df, level))
+    elif method == "log-t":
+        found = ranges.log_t_range(out["estimate"], out["standard_error"], df, level)
+        if found is None:
+            out["range_status"] = NON_POSITIVE
+        else:
+            out.update(found)
+    else:
+        replicates = ranges.bootstrap_estimates(k * model_total, parts, draws, seed)
+        out["lower"], out["upper"] = ranges.percentile_range(replicates, level)
+        out["bootstrap"] = {
+            "draws": draws,
+            "seed": seed if np.ndim(seed) == 0 else [int(v) for v in seed],
+        }
     return out
 
 
@@ -187,15 +245,53 @@ def _cells(key: dict, size: int) -> dict:
     return {"names": cells, "held": held}
 
 
+def _no_section_total(method: str, k: float, held: list[str], mapped: list[str]) -> dict:
+    """What stands for the section's total when the key does not hold every coating of the map."""
+    only = ", ".join(held)
+    every = " and ".join(mapped)
+    return {
+        "method": method,
+        "k": k,
+        "model_total": None,
+        "groups": [],
+        "estimate": None,
+        "variance": None,
+        "standard_error": None,
+        "degrees_of_freedom": None,
+        "t_multiplier": None,
+        "log_standard_error": None,
+        "bootstrap": None,
+        "lower": None,
+        "upper": None,
+        "range_status": (
+            f"no section total: the key holds only the {only} coating, and the map holds {every}; "
+            "the totals of the coatings the key holds are given"
+        ),
+    }
+
+
 def correct_section(
-    section: str, k: float, folder: Path, key_path: Path, results: Path | None = None
+    section: str,
+    k: float,
+    folder: Path,
+    key_path: Path,
+    results: Path | None = None,
+    *,
+    method: str,
+    seed: int | None = None,
+    draws: int = ranges.DRAWS,
 ) -> dict:
     """Read the labels for `section` beside their crops in `folder`, the key `key_path` that
     `errorbudget pick` wrote, and `<results>/map-<section>.json`; give the corrected total of
-    each class for each coating the key holds and for the section (the coatings added up).
+    each class for each coating the key holds and for the section (the coatings added up, when the
+    key holds every coating of the map; otherwise no section total, and the status says so).
+
+    `method` is one of `ranges.METHODS` and has no default. The bootstrap needs a `seed`; each
+    total (every coating and class, and the section) is given a seed of its own made from it.
     """
     if not math.isfinite(float(k)):
         raise ValueError(f"k must be a number, not {k}")
+    ranges.check_method(method)
     key_path = Path(key_path)
     whole = json.loads(key_path.read_text(encoding="utf-8"))
     key = {n: a for n, a in whole.items() if a["section"] == section}
@@ -205,6 +301,7 @@ def correct_section(
     size = mapped["size"]
     cells = _cells(key, size)
     coatings = [c for c in COATINGS if any(cell[0] == c for cell in cells["held"])]
+    in_the_map = [c for c in COATINGS if any(m["coating"] == c for m in mapped["crops"])]
     place = {(c["coating"], c["row"], c["col"]): c for c in mapped["crops"]}
     for coating in coatings:
         in_map = sum(1 for c in mapped["crops"] if c["coating"] == coating)
@@ -226,9 +323,14 @@ def correct_section(
 
     coating_totals: dict = {c: {} for c in coatings}
     section_total: dict = {}
+    bootstrap = method == "rescaled-bootstrap"
+
+    def seed_of(index: int, total: int):
+        return [seed, index, total] if bootstrap and seed is not None else seed
+
     for index, class_name in enumerate(SCORE_NAMES):
         all_groups, model_sum = [], 0.0
-        for coating in coatings:
+        for number, coating in enumerate(coatings, start=1):
             there = [c for c in mapped["crops"] if c["coating"] == coating]
             model_here = math.fsum(c[class_name] for c in there) * size**2 * pixel_area
             these = []
@@ -262,19 +364,37 @@ def correct_section(
                         model,
                     )
                 )
-            coating_totals[coating][class_name] = combine(these, model_here, float(k))
+            coating_totals[coating][class_name] = combine(
+                these,
+                model_here,
+                float(k),
+                method=method,
+                seed=seed_of(index, number),
+                draws=draws,
+            )
             all_groups += these
             model_sum += model_here
-        section_total[class_name] = combine(all_groups, model_sum, float(k))
+        if coatings == in_the_map:
+            section_total[class_name] = combine(
+                all_groups,
+                model_sum,
+                float(k),
+                method=method,
+                seed=seed_of(index, 0),
+                draws=draws,
+            )
+        else:
+            section_total[class_name] = _no_section_total(method, float(k), coatings, in_the_map)
     return {
         "section": section,
         "k": float(k),
+        "method": method,
         "level": LEVEL,
         "unit": UNIT,
         "estimate_how": ESTIMATE_HOW,
         "variance_how": VARIANCE_HOW,
         "degrees_of_freedom_how": DEGREES_HOW,
-        "range_note": RANGE_NOTE,
+        "range_note": RANGE_NOTES[method],
         "key_sha256": _file_hash(key_path),
         "map": {"file": map_file.name, "sha256": _file_hash(map_file)},
         "labelled": {
@@ -289,18 +409,25 @@ def correct_section(
 
 def table(result: dict) -> str:
     """The any-class total of each coating and of the section, as lines of text."""
-    lines = [f"{result['section']}, k = {result['k']:g}, any class, {result['unit']}"]
+    lines = [
+        f"{result['section']}, k = {result['k']:g}, range method {result['method']}, any class, "
+        f"{result['unit']}"
+    ]
     rows = [(c, result["coatings"][c]["any"]) for c in result["coatings"]]
     for label, one in [*rows, ("section", result["section_total"]["any"])]:
-        if one["estimate"] is None:
+        if one["estimate"] is None and one["range_status"].startswith("no section total"):
+            lines.append(f"  {label}: {one['range_status']}")
+        elif one["estimate"] is None:
             lines.append(f"  {label}: no total: {one['range_status']}")
         elif one["lower"] is None:
-            lines.append(f"  {label}: {one['estimate']:.4g}, {one['range_status']}")
+            lines.append(f"  {label}: {one['estimate']:.4g}, no range: {one['range_status']}")
         else:
-            df = one["degrees_of_freedom"]
-            how = "none, the variance is zero" if df is None else f"{df:.1f}"
+            if one["bootstrap"] is not None:
+                how = f"{one['bootstrap']['draws']} bootstrap draws"
+            else:
+                how = f"degrees of freedom {one['degrees_of_freedom']:.1f}"
             lines.append(
                 f"  {label}: {one['estimate']:.4g}, range {one['lower']:.4g} to "
-                f"{one['upper']:.4g} (degrees of freedom {how})"
+                f"{one['upper']:.4g} ({how})"
             )
     return "\n".join(lines)
