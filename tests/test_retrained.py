@@ -175,17 +175,76 @@ def test_every_crop_the_trainer_draws_is_a_coarse_image_with_its_own_coarse_labe
         assert found is not None, f"crop {k} is not a coarse tile with its coarse labels"
 
 
-def test_the_crop_is_not_larger_than_the_coarse_tile_it_is_cut_from(monkeypatch, tiles):
-    """The real tiles are 1,024 square and the real pixel sizes 22.3 to 22.4 nm: a tile at 45 nm
-    has 506 to 509 pixels, fewer than the 512 of a full-sharpness crop, and 253 or 254 at 90 nm."""
+def at_real_pixel_sizes(monkeypatch) -> None:
     for name, real in (("initial", 22.28), ("cycled", 22.29), ("stored", 22.38)):
         monkeypatch.setitem(
             cracks.SECTIONS, name, dataclasses.replace(cracks.SECTIONS[name], nm_per_px=real)
         )
-    x, y = next(train.batches(["cycled", "stored"], 2, 0, pixel_nm=45))
-    assert x.shape[-2:] == y.shape[-2:] == (507, 507)  # the smaller of 507 (cycled) and 509
-    x, y = next(train.batches(["initial", "stored"], 2, 0, pixel_nm=90))
-    assert x.shape[-2:] == y.shape[-2:] == (253, 253)
+
+
+@pytest.mark.parametrize(
+    ("side", "crop"),
+    [(1024, 512), (512, 512), (509, 480), (507, 480), (506, 480), (480, 480), (479, 448)]
+    + [(254, 224), (253, 224), (224, 224), (223, 192), (32, 32)],
+)
+def test_the_crop_is_the_largest_multiple_of_32_that_fits_in_the_smallest_tile(side, crop):
+    """32 is the network's total stride (five halvings), so a crop that is a multiple of it
+    keeps every level of the network aligned with the one below; full sharpness keeps 512."""
+    assert train.crop_side([side, side + 5, side + 100]) == crop
+
+
+def test_the_crop_at_the_real_pixel_sizes_is_480_at_45_nm_and_224_at_90_nm(monkeypatch, tiles):
+    """The real tiles are 1,024 square and the real pixel sizes 22.3 to 22.4 nm: a tile at 45 nm
+    has 506 to 509 pixels, fewer than the 512 of a full-sharpness crop, and 253 or 254 at 90 nm."""
+    at_real_pixel_sizes(monkeypatch)
+    for held_out, size, tile_side, crop in (
+        ("initial", 45, 507, 480),  # cycled 507, stored 509
+        ("cycled", 45, 506, 480),  # initial 506, stored 509
+        ("initial", 90, 253, 224),
+        ("cycled", 90, 253, 224),
+    ):
+        sections = [s for s in SECTIONS if s != held_out]
+        prepared = train.prepare(sections, size)
+        assert min(image.shape[0] for image in prepared.images) == tile_side
+        assert prepared.crop == crop
+        x, y = next(train.batches(sections, 2, 0, prepared=prepared))
+        assert x.shape == (2, 1, crop, crop) and y.shape == (2, 3, crop, crop)
+    assert train.prepare(["cycled", "stored"]).crop == 512  # full sharpness
+
+
+class Recording:
+    """A random generator that notes the bounds of every position it is asked to draw."""
+
+    def __init__(self, seed):
+        self.inner = np.random.default_rng(seed)
+        self.bounds: list = []
+
+    def integers(self, *args, **kwargs):
+        self.bounds.append((args, kwargs))
+        return self.inner.integers(*args, **kwargs)
+
+    def uniform(self, *args, **kwargs):
+        return self.inner.uniform(*args, **kwargs)
+
+
+def test_crops_are_drawn_at_random_positions_inside_the_coarse_tile(monkeypatch, tiles):
+    """A tile of 506 pixels and a crop of 480: the top left corner is drawn from 0 to 26, both
+    ways (the bound given to the generator is 27); at full sharpness from 0 to 512 (bound 513)."""
+    at_real_pixel_sizes(monkeypatch)
+    for size, sections, crop in (
+        (45, ["initial", "stored"], 480),  # tiles of 506 and 509
+        (90, ["initial", "stored"], 224),  # tiles of 253 and 254
+        (None, ["cycled", "stored"], 512),
+    ):
+        recorder = Recording(0)
+        monkeypatch.setattr(train.np.random, "default_rng", lambda seed, r=recorder: r)
+        prepared = train.prepare(sections, size)
+        next(train.batches(sections, 6, 0, prepared=prepared))
+        corners = [args[0] for args, kwargs in recorder.bounds if kwargs.get("size") == 2]
+        sides = {image.shape[0] for image in prepared.images}
+        assert len(corners) == 6
+        assert set(corners) <= {side - crop + 1 for side in sides}
+        assert min(corners) > 1  # more than one place to draw from, not the whole tile
 
 
 PINNED_BATCHES_HASH = "0f870dbc97c8fc39269f685a79e51ca96c920a27fea0415d59b4e5073aacc58b"
