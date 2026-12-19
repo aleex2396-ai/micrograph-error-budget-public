@@ -178,8 +178,12 @@ def test_crop_areas_and_lengths_add_up_to_those_of_the_drawn_cracks():
         length += found["length_px"]
         assert found["area_px"] == pytest.approx(sum(found["area_px_by_kind"].values()))
         assert found["length_px"] == pytest.approx(sum(found["length_px_by_kind"].values()))
-    assert area == pytest.approx(sum(k.drawn.area for k in made.cracks), rel=1e-9)
-    assert length == pytest.approx(sum(k.drawn.length for k in made.cracks), rel=1e-9)
+    assert area == pytest.approx(
+        sum(k.drawn.area for k in made.cracks), rel=1e-6
+    )  # the drawn cover is held in 32-bit floats
+    assert length == pytest.approx(
+        sum(k.drawn.length for k in made.cracks), rel=1e-6
+    )  # the drawn cover is held in 32-bit floats
     crossing = [
         k
         for k in made.cracks
