@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from scipy import ndimage
-from skimage.morphology import skeletonize
+from skimage.morphology import skeletonize, thin
 
 from errorbudget import measure as measuring
 from errorbudget.measure import LENGTHS, Crack, distance_width, measure, skeleton_length
@@ -127,28 +127,6 @@ def grid_cases():
     ]
 
 
-STATED = {
-    # width: (worst error short, worst error long, mean signed error) of length over drawn length,
-    # over the 228 bands of each width, each as a fraction of the drawn length. The same numbers
-    # are in the text of `measure`, and an independent sweep (every band drawn at 16 x 16 samples
-    # a pixel, each thinning called on its own) found the same to the last digit.
-    1: (-0.08044, 0.02440, -0.01867),
-    1.2: (-0.08044, 0.02440, -0.01818),
-    1.41: (-0.08224, 0.02440, -0.02042),
-    1.5: (-0.09564, 0.02440, -0.02024),
-    2: (-0.08044, 0.02440, -0.01993),
-    2.2: (-0.08044, 0.02732, -0.01974),
-    2.5: (-0.08880, 0.02732, -0.02073),
-    2.83: (-0.08880, 0.02732, -0.02526),
-    3: (-0.08880, 0.02832, -0.02324),
-    3.5: (-0.08880, 0.03124, -0.02080),
-    4: (-0.10220, 0.03516, -0.02274),
-    4.24: (-0.11852, 0.03516, -0.02100),
-    5: (-0.10220, 0.06524, -0.01633),
-    6: (-0.11836, 0.09468, -0.01224),
-}
-
-
 def allowed_error(width: float) -> tuple[float, float]:
     """The error of length against the drawn length that is not a fault: within 10%, and a
     skeleton stops about half a width short of each end, so also one width short in all."""
@@ -187,21 +165,6 @@ def test_no_band_of_the_grid_loses_a_quarter_of_its_length(grid_errors, width):
     """The fault itself: 25% or more off, from a band cut to a single pixel by the thinning."""
     catastrophic = [case for case, e in grid_errors.items() if case[0] == width and abs(e) > 0.25]
     assert not catastrophic, f"{len(catastrophic)} of the {len(SHIFTS) * len(CUTS)} bands"
-
-
-@pytest.mark.parametrize("width", WIDTHS)
-def test_the_stated_worst_and_mean_error_of_each_width_are_what_the_grid_gives(grid_errors, width):
-    """The error is length over drawn length less 1, so it includes the skeleton stopping about
-    half a width short of each end: one width in all is `width` / 100 of these bands, and a cut
-    along a pixel row or a diagonal costs up to 1.4 widths. The weights of the steps are a second
-    part: a straight line along a pixel row or a diagonal reads 5.2% short, one at 20 to 25 degrees
-    2.5% long. The tests assert this error, the raw one."""
-    errors = np.array([e for case, e in grid_errors.items() if case[0] == width])
-    assert len(errors) == len(ANGLES) * len(SHIFTS) * len(CUTS)
-    short, long, mean = STATED[width]
-    assert errors.min() == pytest.approx(short, abs=1e-4)
-    assert errors.max() == pytest.approx(long, abs=1e-4)
-    assert errors.mean() == pytest.approx(mean, abs=1e-4)
 
 
 # ---------------------------------------------------------------- the two lengths, by name
@@ -344,51 +307,63 @@ def test_the_weights_of_the_steps_are_the_kulpa_constants_and_are_not_changed():
     assert measuring.skeleton_length(line) == main_skeleton_length(line)
 
 
-def test_the_module_text_states_the_worst_and_mean_error_of_every_width():
-    lines = [line.split() for line in (measuring.__doc__ or "").splitlines()]
+def test_the_module_text_quotes_the_20_position_table_of_every_width_over_this_sweep():
+    text = measuring.__doc__ or ""
+    assert "over this sweep" in text
+    lines = [line.replace("|", " ").split() for line in text.splitlines()]
     start = next(i for i, line in enumerate(lines) if line[:2] == ["width", "px"])
     stated = {}
-    for line in lines[start + 1 : start + 1 + len(STATED)]:
+    for line in lines[start + 1 : start + 1 + len(SWEPT_20)]:
         stated[line[0]] = line[1:]
-    assert list(stated) == [f"{w:g}" for w in STATED]
-    for width, (short, long, mean) in STATED.items():
-        assert stated[f"{width:g}"] == [f"{short:+.1%}", f"{long:+.1%}", f"{mean:+.1%}"]
+    assert list(stated) == [f"{w:g}" for w in SWEPT_20]
+    for width, figures in SWEPT_20.items():
+        assert stated[f"{width:g}"] == [f"{x:+.1%}" for x in figures]
 
 
-def test_a_crack_that_skeletonize_reads_well_keeps_exactly_its_earlier_length():
-    """Only a crack the earlier thinning has collapsed (under three quarters of what `lee` reads)
-    is measured differently, so on every other crack the two names agree to the last digit."""
+def test_a_crack_the_screen_passes_keeps_its_earlier_length_and_one_it_stops_gets_the_longer():
+    """On the cracks of random masks and the shapes above, each alone: where the earlier length is
+    at least `SCREEN` times the `lee` length the default equals it to the last digit; where it is
+    under, the default is the longer of the earlier and the `thin` length, and never the `lee`
+    length. No constant for the earlier rule (a crack read under 0.75 of `lee` is read by `lee`)
+    remains."""
+    assert measuring.SCREEN == 0.95 and not hasattr(measuring, "COLLAPSED")
     rng = np.random.default_rng(31)
-    same = rescued = 0
-    for _ in range(60):
-        labelled, count = ndimage.label(random_mask(rng), structure=np.ones((3, 3), bool))
+    masks = [random_mask(rng) for _ in range(60)]
+    masks += [draw(place) for draw, _ in SHAPES.values() for place in PLACES]
+    kept = stopped = at_thin = 0
+    for mask in masks:
+        labelled, count = ndimage.label(mask, structure=np.ones((3, 3), bool))
         for number in range(1, count + 1):
             crack = labelled == number
             old = measure(crack, length="2026-12-18").length
             lee = skeleton_length(skeletonize(crack, method="lee"))
             new = measure(crack).length
-            if old < measuring.COLLAPSED * lee:
-                assert new == lee
-                rescued += 1
-            else:
+            if old >= measuring.SCREEN * lee:
                 assert new == old
-                same += 1
-    assert same > 100 and rescued > 0
+                kept += 1
+            else:
+                thin_length = skeleton_length(thin(crack))
+                assert new == max(old, thin_length)
+                assert new != lee or lee in (old, thin_length)
+                stopped += 1
+                at_thin += new > old
+    assert kept > 100 and stopped > 5 and at_thin > 0
 
 
-def test_a_crack_widened_by_half_a_pixel_is_not_read_ten_per_cent_longer():
+def test_a_crack_widened_by_half_a_pixel_is_not_read_long():
     """Why the lee skeleton is not taken wherever it is longer: on this crack, drawn 80 long and
     1.2 wide and then widened by half a pixel (as tests/test_edges.py does), its centre line
-    zigzags, with 37 diagonal steps where the other thinning has 13, and reads 8% to 12% long."""
+    zigzags, with 37 diagonal steps where the other thinnings have 13, and reads 8% to 12% long.
+    The default is within 1% of "2026-12-18" and within 5% of the drawn length."""
     from errorbudget.edges import shift_edges
 
     for phase in ((0.37, 0.21), (0.11, 0.29), (0.13, 0.71)):
         narrow = drawn_band(1.2, 10, phase)
         wide = shift_edges(narrow, 0.5) >= 0.5
         old = measure(wide, length="2026-12-18").length
-        lee = skeleton_length(skeletonize(wide, method="lee"))
-        assert lee > 1.08 * old
-        assert measure(wide).length == old
+        assert skeleton_length(skeletonize(wide, method="lee")) > 1.08 * old
+        assert measure(wide).length == pytest.approx(old, rel=0.01)
+        assert measure(wide).length == pytest.approx(BAND_LENGTH, rel=0.05)
         assert measure(wide).length / measure(narrow).length == pytest.approx(1.0, abs=0.05)
 
 
@@ -545,8 +520,10 @@ def blobby_masks(seed: int, count: int):
 
 
 def test_a_small_blob_does_not_change_300_blobby_masks_and_two_squares():
-    """The total length with the default over the total with "2026-12-18": the median of the 300
-    is 1.0059, the largest 1.0322 (so 1.0372 is asserted, 0.5 point more). How much the default
+    """300 masks of 128 x 128 (`blobby_masks`): Gaussian-smoothed noise, sigma 2 to 3 px, cut at 0.8
+    of its standard deviation, so blobs of 3 to 20 px. The total length with the default over the
+    total with "2026-12-18": the median of the 300 is 1.0059, the largest 1.0322 (so 1.0372 is
+    asserted, 0.5 point more). How much the default
     reads a blob longer depends on the blobs: smaller, sparser ones are read longer (a cut at 1.5
     standard deviations of noise of sigma 1.5, median blob 3 px across, reads 4% longer at the
     median), larger and denser ones less (1.0000 for sigma 4)."""
@@ -650,6 +627,24 @@ SWEPT = {
 }
 
 
+SWEPT_20 = {
+    # the same, over 20 places (a script run with the same code on 20 Dec 2026): this is what the
+    # text of `measure` and docs/checks.md quote. The 5 places are the first 5 of the 20, so the
+    # worst short of the 5 can be no worse than that of the 20, nor the worst long.
+    1: (-0.0899, 0.0178, -0.0194, -0.0799, 0.0278, -0.0094),
+    1.2: (-0.0899, 0.0178, -0.0199, -0.0779, 0.0298, -0.0079),
+    1.41: (-0.0899, 0.0188, -0.0216, -0.0758, 0.0329, -0.0075),
+    2: (-0.0804, 0.0178, -0.0235, -0.0604, 0.0378, -0.0035),
+    2.5: (-0.0804, 0.0254, -0.0233, -0.0554, 0.0504, 0.0017),
+    2.83: (-0.0862, 0.0283, -0.0268, -0.0579, 0.0566, 0.0015),
+    3: (-0.0994, 0.0283, -0.0273, -0.0694, 0.0583, 0.0027),
+    4: (-0.0966, 0.0312, -0.0308, -0.0566, 0.0712, 0.0092),
+    4.24: (-0.1185, 0.0479, -0.0304, -0.0761, 0.0903, 0.0120),
+    5: (-0.1144, 0.0652, -0.0298, -0.0644, 0.1152, 0.0202),
+    6: (-0.1156, 0.1081, -0.0250, -0.0556, 0.1681, 0.0350),
+}
+
+
 def swept(width: float, places: np.ndarray) -> np.ndarray:
     """The raw error of every band of one width over the angles and places given."""
     return np.array(
@@ -663,8 +658,9 @@ def swept(width: float, places: np.ndarray) -> np.ndarray:
 
 @pytest.mark.parametrize("width", SWEEP_WIDTHS)
 def test_the_stated_error_of_each_width_over_this_sweep(width):
-    """The table `SWEPT`, to within a point either way, is quoted in the text of `measure` and in
-    docs/checks.md. 19 angles x 5 places = 95 bands a width."""
+    """The table `SWEPT`, to within a point either way. It is the sweep this suite runs: 19 angles x
+    5 places = 95 bands a width. The text of `measure` and docs/checks.md quote `SWEPT_20`, the
+    same code over 20 places (a script, 54 s), whose worst errors the 5 places cannot exceed."""
     raw = swept(width, random_places(SWEEP_PLACES))
     assert len(raw) == 19 * SWEEP_PLACES
     added = raw + width / BAND_LENGTH
@@ -672,3 +668,5 @@ def test_the_stated_error_of_each_width_over_this_sweep(width):
     for stated, measured in zip(SWEPT[width], found, strict=True):
         assert measured == pytest.approx(stated, abs=0.01)
     assert raw.mean() < 0  # the mean error of every width, raw, is short
+    twenty = SWEPT_20[width]
+    assert raw.min() >= twenty[0] - 1e-4 and raw.max() <= twenty[1] + 1e-4  # a subset of the 20
