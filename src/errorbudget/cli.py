@@ -32,12 +32,12 @@ def _add_length(command: argparse.ArgumentParser) -> None:
         default=LENGTHS[-1],
         help="how the length is measured, named by the day it was made (see `measure.LENGTHS`); "
         "the result file records it, and carries it in its name unless it is 2026-12-18 "
-        "(coarsen-read-length-2026-12-20.json). 2026-12-18 reproduces every length measured "
-        "before 20 Dec 2026, in the file names those runs have",
+        "(coarsen-read-length-2026-12-20.json, data-checks-length-2026-12-20.json). 2026-12-18 "
+        "reproduces every length measured before 20 Dec 2026, in the file names those runs have",
     )
 
 
-def _file_name(base: str, length: str, retrained: bool = False) -> str:
+def file_name(base: str, length: str, retrained: bool = False) -> str:
     """The results file of a command that measures length: its own name for the length of
     2026-12-18, which the earlier results files carry, and the name with the length for any
     other, so that a file never comes to mean a different measurement. A run that also reads with
@@ -51,7 +51,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="download and unpack the two public datasets")
     commands.add_parser("verify", help="check the downloaded files against the published MD5s")
-    commands.add_parser("check", help="run every check of the crack data")
+    every = commands.add_parser("check", help="run every check of the crack data")
+    _add_length(every)
     looks = commands.add_parser("realism", help="can drawn cracks be told from real ones?")
     looks.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     learn = commands.add_parser("train", help="train with one section held out, and time it")
@@ -189,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "check":
         from errorbudget.checks import run
 
-        run()
+        run(args.length)
     elif args.command == "realism":
         from errorbudget.realism import run
 
@@ -215,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for section in args.sections:
             done = recorded(
-                _file_name(f"coarsen-{section}", args.length),
+                file_name(f"coarsen-{section}", args.length),
                 ["errorbudget", "coarsen", section, "--length", args.length],
                 lambda section=section: {
                     **labels_against_themselves(section, length=args.length),
@@ -239,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
             return result
 
         done = recorded(
-            _file_name("coarsen-read", args.length, args.retrained),
+            file_name("coarsen-read", args.length, args.retrained),
             [
                 "errorbudget",
                 "coarsen-read",
@@ -258,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.record import recorded
 
         done = recorded(
-            _file_name("conditions-read", args.length),
+            file_name("conditions-read", args.length),
             [
                 "errorbudget",
                 "read-conditions",

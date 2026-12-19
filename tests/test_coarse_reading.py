@@ -531,12 +531,13 @@ def diagonal_image(n: int) -> np.ndarray:
     return np.where(band, 255, 0).astype(np.uint8)
 
 
-PINNED_DIAGONAL_RESULT_HASH = "02141fb6a7114555b69e158f55c8e785e62902f280def2cc087737e5c0d5d2d3"
+PINNED_DIAGONAL_RESULT_HASH = "a3b3888175c7406101150c41e63deccdc1df6aaf5a53320ee02c5ff3238a2f41"
 
 
 def test_the_prediction_2_reading_with_the_length_of_20_december_is_pinned(monkeypatch, tmp_path):
-    """A second pinned reading, on diagonal bands, made at the commit that added the length
-    "2026-12-20" and fixed there. The bands are read at about half their length by "2026-12-18"; the
+    """A second pinned reading, on diagonal bands, of the length "2026-12-20" (recomputed when
+    that length changed to screen with `lee` and answer with `thin`; the first pin was
+    02141fb6a711...). The bands are read at about half their length by "2026-12-18"; the
     default and "2026-12-20" are the same measurement; the totals differ only in length."""
     monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
     lay_models(tmp_path / "results")
