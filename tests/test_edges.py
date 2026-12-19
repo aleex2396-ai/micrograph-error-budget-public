@@ -333,3 +333,183 @@ def test_a_label_in_a_larger_picture_is_shifted_as_in_a_smaller_one_that_it_runs
         inner = shift_edges(big, by)[12:-12, 12:-12]
         assert np.abs(small - inner).max() <= 0.07, by
         assert np.abs(small - inner).mean() < 1e-3, by
+
+
+# Shapes drawn independently of the package: exact geometry, 16 x 16 points a pixel ----------
+
+POINTS = 16
+PHASES = ((0.37, 0.21), (0.11, 0.29))
+ANGLES = (0, 10, 20, 30, 45)
+EVERY_SHIFT = (-1.0, -0.5, 0.5, 1.0)
+
+
+def sampled(inside, shape) -> np.ndarray:
+    """Pixels at least half covered, the cover found at 16 x 16 points in every pixel."""
+    k = (np.arange(POINTS) + 0.5) / POINTS - 0.5
+    rows, columns = np.arange(shape[0])[:, None], np.arange(shape[1])[None, :]
+    cover = sum(inside(rows + dy, columns + dx) for dy in k for dx in k) / POINTS**2
+    return cover >= 0.5
+
+
+def strip(width: float, degrees: float, phase, size: int = 100, length: float = 64.0):
+    """A strip of exact width, and the distance along it of every pixel, from its middle."""
+    t = np.deg2rad(degrees)
+    middle = np.array([size / 2 + phase[0], size / 2 + phase[1]])
+
+    def along_across(y, x):
+        y, x = y - middle[0], x - middle[1]
+        return x * np.cos(t) + y * np.sin(t), -x * np.sin(t) + y * np.cos(t)
+
+    def inside(y, x):
+        a, c = along_across(y, x)
+        return (np.abs(a) <= length / 2) & (np.abs(c) <= width / 2)
+
+    mask = sampled(inside, (size, size))
+    a, _ = along_across(*np.mgrid[:size, :size])
+    return mask, np.exp(-(a**2) / (2 * 9.0**2)) / (9.0 * np.sqrt(2 * np.pi))
+
+
+def strip_widths(width: float, degrees: float, phase, shifts=EVERY_SHIFT):
+    """The width of the mask, and of the strip after each shift, as areas per unit of length."""
+    mask, weight = strip(width, degrees, phase)
+    return (weight * mask).sum(), [(weight * shift_edges(mask, by)).sum() for by in shifts]
+
+
+def round_disc(radius: float, phase, shape=None):
+    size = int(2 * radius + 12)
+    middle = size / 2 - 0.5 + np.array(phase)
+    return sampled(
+        lambda y, x: (y - middle[0]) ** 2 + (x - middle[1]) ** 2 <= radius**2, (size,) * 2
+    )
+
+
+# What the page states, per width of strip and per radius of disc: the largest error of the
+# area after a shift, over the angles, positions and the four shifts, as a fraction. "Method" is
+# against the width the label itself has (the area of the mask plus or minus the shift on both
+# sides); "drawn" is against the width that was drawn, which adds what the pixels lost.
+STRIP_FIGURES = {2: (0.03, 0.16), 3: (0.04, 0.17), 4: (0.02, 0.23), 6: (0.01, 0.10)}
+DISC_FIGURES = {3: (0.045, 0.06), 5: (0.025, 0.035), 10: (0.006, 0.010), 20: (0.003, 0.003)}
+# The width the pixels of a label have, against the width drawn, at the angles and positions
+# above: the label is the drawn shape cut at half coverage, so this is lost before any shift.
+RASTER = {2: 0.07, 3: 0.07, 4: 0.12, 6: 0.07}
+
+
+@pytest.mark.parametrize("width", [2, 3, 4, 6])
+def test_strips_move_by_the_shift_within_the_stated_errors(width):
+    method, drawn = STRIP_FIGURES[width]
+    worst_method = worst_drawn = worst_raster = 0.0
+    for degrees in ANGLES:
+        for phase in PHASES:
+            mine, after = strip_widths(width, degrees, phase)
+            worst_raster = max(worst_raster, abs(mine / width - 1))
+            for by, found in zip(EVERY_SHIFT, after, strict=True):
+                if width + 2 * by <= 0.3:  # a strip this thin is gone: nothing is left
+                    assert found < 0.1, (degrees, phase, by)
+                else:
+                    worst_drawn = max(worst_drawn, abs(found / (width + 2 * by) - 1))
+                if mine + 2 * by > 0.3:
+                    worst_method = max(worst_method, abs(found / (mine + 2 * by) - 1))
+    assert worst_method <= method
+    assert worst_drawn <= drawn
+    assert worst_raster <= RASTER[width]
+
+
+@pytest.mark.parametrize("radius", [3, 5, 10, 20])
+def test_discs_move_by_the_shift_within_the_stated_errors(radius):
+    method, drawn = DISC_FIGURES[radius]
+    found = [[], []]
+    for phase in PHASES:
+        mask = round_disc(radius, phase)
+        mine = np.sqrt(mask.sum() / np.pi)
+        for by in EVERY_SHIFT:
+            area = shift_edges(mask, by).sum()
+            found[0].append(area / (np.pi * (mine + by) ** 2) - 1)
+            found[1].append(area / (np.pi * (radius + by) ** 2) - 1)
+    assert max(abs(e) for e in found[0]) <= method
+    assert max(abs(e) for e in found[1]) <= drawn
+    assert max(found[0]) <= 0.003  # a small round label is never moved too far, only too little
+
+
+def offset_area(rectangles, by: float, size: int = 150) -> float:
+    """Exact area of the union of rotated rectangles, offset by `by` (a distance to each)."""
+
+    def inside(y, x):
+        near = np.inf
+        for (cy, cx), (hy, hx), degrees in rectangles:
+            t = np.deg2rad(degrees)
+            a = (x - cx) * np.cos(t) + (y - cy) * np.sin(t)
+            c = -(x - cx) * np.sin(t) + (y - cy) * np.cos(t)
+            near = np.minimum(
+                near, np.hypot(np.maximum(np.abs(a) - hx, 0), np.maximum(np.abs(c) - hy, 0))
+            )
+        return near <= by
+
+    k = (np.arange(POINTS) + 0.5) / POINTS - 0.5
+    rows, columns = np.arange(size)[:, None], np.arange(size)[None, :]
+    return sum(inside(rows + dy, columns + dx).sum() for dy in k for dx in k) / POINTS**2
+
+
+@pytest.mark.parametrize("by", [0.5, 1.0])
+def test_a_one_pixel_tail_on_a_wide_crack_is_kept_going_out(by):
+    cy, cx = 75.37, 75.21
+    body = ((cy, cx), (2.0, 25.0), 0)
+    tail = ((cy, cx + 40), (0.5, 15.0), 0)
+    mask = sampled(
+        lambda y, x: (
+            (np.abs(x - cx) <= 25) & (np.abs(y - cy) <= 2)
+            | (np.abs(x - cx - 40) <= 15) & (np.abs(y - cy) <= 0.5)
+        ),
+        (150, 150),
+    )
+    report = edge_line(stack(mask), shifts=(by,))
+    found = row(report, CLASSES[0], by)
+    assert found["count"] == 1 and found["removed"] == 0
+    assert found["length_ratio"] == pytest.approx(1.0, abs=0.05)
+    exact = offset_area([body, tail], by)
+    assert found["area"] == pytest.approx(exact, rel=0.10)
+    tail_only = shift_edges(mask, by)[:, int(cx + 30) :].sum()
+    assert tail_only > 1.4 * mask[:, int(cx + 30) :].sum()
+
+
+@pytest.mark.parametrize("by", [0.5, 1.0])
+@pytest.mark.parametrize("degrees", [10, 20, 30])
+@pytest.mark.parametrize("phase", PHASES)
+def test_a_crack_a_pixel_and_a_fifth_wide_is_kept_going_out(degrees, phase, by):
+    centre = (50 + phase[0], 50 + phase[1])
+    t = np.deg2rad(degrees)
+
+    def inside(y, x):
+        a = (x - centre[1]) * np.cos(t) + (y - centre[0]) * np.sin(t)
+        c = -(x - centre[1]) * np.sin(t) + (y - centre[0]) * np.cos(t)
+        return (np.abs(a) <= 40) & (np.abs(c) <= 0.6)
+
+    mask = sampled(inside, (100, 100))
+    report = edge_line(np.array([mask]), shifts=(by,), names=("crack",))
+    found = row(report, "crack", by)
+    assert found["count"] == 1 and found["removed"] == 0
+    assert found["length_ratio"] == pytest.approx(1.0, abs=0.05)
+    exact = offset_area([(centre, (0.6, 40.0), degrees)], by, size=100)
+    assert found["area"] == pytest.approx(exact, rel=0.10)
+
+
+def test_going_in_removes_what_is_thinner_than_the_shift_allows_and_keeps_the_rest():
+    """A part 2 px wide or less goes under -1, a part 1 px wide or less under -0.5."""
+    mask = np.zeros((60, 120), bool)
+    mask[10:14, 10:110] = True  # 4 px wide
+    mask[20:23, 10:110] = True  # 3 px wide
+    mask[30:32, 10:110] = True  # 2 px wide
+    mask[40, 10:110] = True  # 1 px wide
+    for by, left in ((-0.5, (3, 2, 1, 0)), (-1.0, (2, 1, 0, 0))):
+        share = shift_edges(mask, by)
+        for rows, width in zip(((10, 14), (20, 23), (30, 32), (40, 41)), left, strict=True):
+            assert share[rows[0] - 2 : rows[1] + 2, 60].sum() == pytest.approx(width, abs=0.15)
+
+
+def test_going_out_never_uncovers_a_pixel_and_a_larger_shift_covers_more():
+    rng = np.random.default_rng(3)
+    mask = ndimage.binary_dilation(rng.random((80, 80)) > 0.97, iterations=1)
+    mask[10:40, 60:61] = True  # a line one pixel wide
+    shares = [shift_edges(mask, by) for by in (-1.0, -0.5, 0.5, 1.0)]
+    for lower, higher in zip(shares[:-1], shares[1:], strict=True):
+        assert (higher >= lower - 1e-6).all()
+    assert (shares[2][mask] >= 0.99).all()
