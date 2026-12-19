@@ -257,6 +257,29 @@ def run(
     }
 
 
+# ---------------------------------------------------------------- the reading under conditions
+
+
+def tile_seed(seed: int, tile: cracks.Tile) -> int:
+    raise NotImplementedError
+
+
+def against_full_sharpness(full: dict, found: dict) -> dict:
+    raise NotImplementedError
+
+
+def read_conditions(section: str, mark: Reader, conditions, seed: int) -> dict:
+    raise NotImplementedError
+
+
+def run_conditions(sections, seed, results=None, load=load_reader, conditions=None) -> dict:
+    raise NotImplementedError
+
+
+def conditions_table(found: dict) -> str:
+    raise NotImplementedError
+
+
 # ---------------------------------------------------------------- the printed table
 
 
