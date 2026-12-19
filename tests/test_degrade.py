@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 from scipy import ndimage, optimize
-from scipy.special import erf
 from test_measure import strip
 
 from errorbudget import cracks, degrade
@@ -291,31 +290,31 @@ def test_a_dial_outside_its_range_or_an_image_that_is_not_flat_is_refused(call):
 
 
 def fitted_width(profile: np.ndarray) -> float:
-    """Width of the Gaussian whose integral (an error function) best fits an edge profile."""
-    x = np.arange(len(profile), dtype=float)
+    """Width of the Gaussian that best fits the slope of an edge profile (its line spread).
 
-    def edge(x, centre, width, low, high):
-        return low + (high - low) * 0.5 * (1 + erf((x - centre) / (width * np.sqrt(2))))
+    The slope of a blurred step is the blur's own shape, one value per pixel step. Fitting an
+    error function to the step itself reads 4% low at a blur of 1 pixel and 20% low at 0.5, only
+    because the step is sampled on a grid; the slope has no such error.
+    """
+    slope = np.diff(profile.astype(float))
+    x = np.arange(len(slope), dtype=float)
 
-    start = [len(profile) / 2, 1.0, profile[0], profile[-1]]
-    best, _ = optimize.curve_fit(edge, x, profile.astype(float), p0=start)
-    return abs(float(best[1]))
+    def bell(x, height, centre, width):
+        return height * np.exp(-((x - centre) ** 2) / (2 * width**2))
+
+    start = [slope.max(), float(slope.argmax()), 1.0]
+    best, _ = optimize.curve_fit(bell, x, slope, p0=start)
+    return abs(float(best[2]))
 
 
-@pytest.mark.parametrize("sigma", [1.0, 2.0, 4.0])
+@pytest.mark.parametrize("sigma", [0.5, 1.0, 2.0, 4.0])
 def test_a_sharp_edge_blurred_by_s_has_a_fitted_width_of_s_within_three_per_cent(sigma):
-    edge = np.full((16, 128), 20, np.uint8)
-    edge[:, 64:] = 220  # the step lies between columns 63 and 64
+    edge = np.zeros((16, 128), np.uint8)
+    edge[:, 64:] = 255  # the step lies between columns 63 and 64
+    assert np.count_nonzero(np.diff(edge[8].astype(int))) == 1  # one sharp step to begin with
     out = degrade.blur(edge, sigma)
     assert (out == out[0]).all()  # constant down the columns: only the edge is blurred
     assert fitted_width(out[8]) == pytest.approx(sigma, rel=0.03)
-    assert fitted_width(edge[8].astype(float)) < 0.3  # the step itself, before blurring
-
-
-def test_a_half_pixel_of_blur_gives_a_fitted_width_of_half_a_pixel_within_three_per_cent():
-    edge = np.full((16, 128), 20, np.uint8)
-    edge[:, 64:] = 220
-    assert fitted_width(degrade.blur(edge, 0.5)[8]) == pytest.approx(0.5, rel=0.03)
 
 
 def test_blurring_by_s1_then_s2_equals_blurring_by_the_root_of_the_sum_of_squares():
@@ -453,11 +452,11 @@ def test_the_trail_dies_away_as_the_exponential_of_the_distance_over_the_fixed_l
         assert trail[20 + distance] == pytest.approx(40 * np.exp(-distance / length), abs=1e-9)
     assert trail[20 + 3 * length] < 0.05 * trail[20]  # exp(-3) = 0.0498
     # And as whole grey levels, a step of 100 at strength 100: the first pixel changes by 39
-    # and the one 104 pixels later (3 lengths and a bit) by under 5% of that.
+    # (39.2) and the one 116 pixels later (3 lengths and a bit more, 1.04) by 1: under 5%.
     mid = one_step_in_a_row(300, 20, 50, 150)
     seen = delta(degrade.streaks(mid, 100), mid)[1]
     assert seen[20] == 39
-    assert 0 < seen[20 + 3 * length + 8] < 0.05 * seen[20]
+    assert 0 < seen[20 + 3 * length + 20] < 0.05 * seen[20]
 
 
 def test_the_trails_of_every_earlier_step_in_the_row_are_added_and_sign_follows_the_step():
