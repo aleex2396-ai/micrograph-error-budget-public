@@ -596,3 +596,133 @@ def test_the_command_runs_end_to_end_on_built_files_and_writes_a_record(tmp_path
     assert len(result["table"]) == 21 and result["maps"]["initial"]["sha256"]
     for how in result["plan"]["sections"].values():
         assert sum(sum(take) for take in how["take"].values()) == 20
+
+
+# ------------------------------------------------- rules that the tests above did not hold
+
+
+def two_coating_stand():
+    """One section of 16 crops, 8 in each coating, scores on a grid that makes every number easy."""
+    top = [0, 0, 0.2, 0.2, 0.4, 0.4, 0.6, 0.6]
+    bottom = [0, 0, 0.2, 0.2, 0.4, 0.4, 0.4, 0.8]
+    found = [Crop("initial", "top", 0, SIZE * i, SIZE) for i in range(8)]
+    found += [Crop("initial", "bottom", 512, SIZE * i, SIZE) for i in range(8)]
+    scores = np.array(top + bottom, float)
+    return {"initial": plan.StandIn("initial", found, scores, scores * 0.5)}
+
+
+def test_a_sections_predicted_error_adds_the_variances_of_its_coatings():
+    """Marked crops of both coatings: 0.2 x 4, 0.4 x 5, 0.6 x 2, 0.8: the median is 0.4 (between
+    the sixth and the seventh of twelve), so the cuts are 0.2 and 0.4. Each coating holds 2, 2 and
+    4 (top) and 2, 2 and 4 (bottom) crops in the three groups; 6 crops each, equally: 2, 2 and 2.
+    Only the third group has anything left over: N = 4 crops, n = 2 taken, N (N - n) / n = 4.
+      top    0.4, 0.4, 0.6, 0.6: variance 0.04 / 3,  adds 4 * 0.04 / 3 = 4 / 75
+      bottom 0.4, 0.4, 0.4, 0.8: variance 0.12 / 3,  adds 4 * 0.04 = 0.16 = 12 / 75
+    the section's variance is 16 / 75, and the total marked is 2.4 + 2.4 = 4.8.
+    """
+    stands = two_coating_stand()
+    row = plan.evaluate(stands, (0.5,), "equal", {"initial": {"top": 6, "bottom": 6}})
+    assert row["feasible"]
+    assert row["cuts"]["initial"] == [0.2, 0.4]
+    assert row["take"]["initial"] == {"top": [2, 2, 2], "bottom": [2, 2, 2]}
+    expected = math.sqrt(16 / 75) / 4.8  # 0.0962; one coating alone would give 0.0481 or 0.0833
+    assert row["rse_any"]["initial"] == pytest.approx(expected, rel=1e-12)
+    # the open-crack stand-in is half the any-class one everywhere: the same relative error
+    assert row["rse_open"]["initial"] == pytest.approx(expected, rel=1e-12)
+
+
+def test_neyman_weight_is_the_group_size_times_the_spread():
+    # sizes 10, 20, 10 and spreads 1, 2, 4: the weights are 10, 40, 40. Size alone would be
+    # 10, 20, 10; the spread alone 1, 2, 4; size times variance 10, 80, 160.
+    sizes, spread = [10, 20, 10], [1.0, 2.0, 4.0]
+    assert plan._weights("neyman", sizes, spread) == [10.0, 40.0, 40.0]
+    assert plan._weights("proportional", sizes, spread) == [10.0, 20.0, 10.0]
+    assert plan._weights("equal", sizes, spread) == [1.0, 1.0, 1.0]
+    # 18 crops by those weights: 2, 8 and 8 (size alone would give 4.5, 9, 4.5 -> 4, 9, 5)
+    assert plan.allocate(sizes, plan._weights("neyman", sizes, spread), 18) == [2, 8, 8]
+
+
+def test_the_tie_rule_counts_only_the_groups_that_hold_crops():
+    # No crop is marked nowhere, so the cuts 0.1 (the smallest mark) and 0.3 (the median) leave the
+    # group below 0.1 empty: three groups on paper, two that hold crops.
+    stands = {"initial": small_stand("initial", [0.1, 0.1, 0.3, 0.3, 0.5, 0.5])}
+    row = plan.evaluate(stands, (0.5,), "proportional", {"initial": {"top": 6}})
+    assert row["cuts"]["initial"] == [0.1, 0.3]
+    assert row["take"]["initial"]["top"] == [0, 2, 4]
+    assert row["groups"] == 2
+
+
+def picked_scores(done, stands, tmp_path):
+    """Run `pick` on the plan `done` and return each pick's entry in the key with its score."""
+    results = tmp_path / "results"
+    write_maps(results, stands)
+    alone = tmp_path / "plan-alone.json"
+    alone.write_text(json.dumps(done["plan"]), encoding="utf-8")
+    image = np.zeros(SHAPE, np.uint8)
+    cut = lambda c: image[c.row : c.row + c.size, c.col : c.col + c.size]  # noqa: E731
+    crops.pick(alone, tmp_path / "blind", results=results, image_of=cut)
+    key = json.loads((tmp_path / "blind" / "key.json").read_text(encoding="utf-8"))
+    where = {
+        (c.section, c.coating, c.row, c.col): s
+        for st in stands.values()
+        for c, s in zip(st.crops, st.marked, strict=True)
+    }
+    return [
+        {**a, "score": where[(a["section"], a["coating"], a["row"], a["col"])]}
+        for a in key.values()
+    ]
+
+
+def test_pick_puts_every_crop_in_the_group_of_the_cuts_and_gives_it_the_odds_of_that_group(
+    tmp_path,
+):
+    """Scores 0, 0.2, 0.5 and 0.9 repeat, so many crops sit exactly on a cut point (the plan always
+    cuts at the smallest mark, 0.2) and many hold 0. A crop on a cut belongs to the group above it:
+    its group is the number of cuts it is at or above."""
+    rng = np.random.default_rng(3)
+    found = frame("initial", SIZE, shape=SHAPE, rows=ROWS)
+    scores = rng.choice([0.0, 0.2, 0.5, 0.9], size=len(found), p=[0.3, 0.3, 0.2, 0.2])
+    stands = {"initial": plan.StandIn("initial", found, scores, scores * 0.5)}
+    done = plan.make_plan(stands, 40, ["top", "bottom"], 7, SIZE, draws=600)
+    cuts = done["plan"]["sections"]["initial"]["cuts"]
+    take = done["plan"]["sections"]["initial"]["take"]
+    assert 0.2 in cuts
+    found_picks = picked_scores(json.loads(json.dumps(done)), stands, tmp_path)
+    assert len(found_picks) == 40
+    assert any(p["score"] in cuts for p in found_picks)  # a pick lies exactly on a cut ...
+    assert any(p["score"] == 0 for p in found_picks)  # ... and one is marked nowhere
+    for pick in found_picks:
+        group = sum(pick["score"] >= cut for cut in cuts)
+        assert pick["group"] == group, pick
+        held = sum(
+            1
+            for c, s in zip(found, scores, strict=True)
+            if c.coating == pick["coating"] and sum(s >= cut for cut in cuts) == group
+        )
+        assert pick["odds"] == pytest.approx(take[pick["coating"]][group] / held)
+        assert pick["weight"] == pytest.approx(held / take[pick["coating"]][group])
+
+
+def test_pick_draws_the_two_coatings_of_a_section_with_different_seeds(tmp_path):
+    """The bottom coating has exactly the scores of the top one, crop for crop, with the same
+    counts: with one seed for both, the same positions would be drawn in each."""
+    rng = np.random.default_rng(5)
+    found = frame("initial", SIZE, shape=SHAPE, rows=ROWS)
+    assert [c.coating for c in found] == ["top"] * 256 + ["bottom"] * 256
+    top = np.where(rng.random(256) < 0.3, 0.0, rng.random(256))
+    scores = np.concatenate([top, top])
+    stands = {"initial": plan.StandIn("initial", found, scores, scores * 0.5)}
+    made = {
+        "size": SIZE,
+        "coatings": ["top", "bottom"],
+        "seed": 4,
+        "sections": {
+            "initial": {"cuts": [0.001, 0.5], "take": {"top": [4, 6, 6], "bottom": [4, 6, 6]}}
+        },
+    }
+    got = picked_scores({"plan": made}, stands, tmp_path)
+    place = {
+        c: {(a["row"] % 512, a["col"]) for a in got if a["coating"] == c} for c in ("top", "bottom")
+    }
+    assert len(place["top"]) == len(place["bottom"]) == 16
+    assert place["top"] != place["bottom"]
