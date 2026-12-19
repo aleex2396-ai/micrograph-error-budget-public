@@ -6,44 +6,42 @@ edge line says how much the area, the length and the count of each crack type mo
 label edge is moved by half a pixel and by one pixel, outwards and inwards.
 
 Method. A label is a picture of whole pixels, so an edge can only be moved by less than a pixel
-on a finer grid, with a cut on the distance to the edge:
+by working on the outline of the label instead of on its pixels. One rule is applied in every
+place, whatever the width of the crack there:
 
-1. The picture is enlarged to a grid `SCALE` (4) times finer by repeating each pixel, and
-   smoothed with a Gaussian of `SIGMA` fine pixels (0.75 pixel). A raw pixel edge is a
-   staircase, and the distance to a staircase is wrong on a slope: measured on a built crack
-   4 px wide turned by 30 degrees, a plain distance to the fine pixels gave an area of 0.36
-   instead of 0.50 of the original under an inward shift of one pixel. The 0.5 level of the
-   smoothed picture is the edge, found to a fraction of a fine pixel (the smoothing leaves
-   straight edges where they were and area unchanged to 1%, but takes the staircase out).
-2. The signed distance of every fine pixel to that edge is taken (Euclidean, to the line and
-   not to the pixels), positive inside.
-3. The cut is at `by * SCALE` fine pixels: a fine pixel is covered once the edge has moved
-   out to reach it, or stays covered while the edge is still further in than that.
-4. 4 x 4 blocks of fine pixels are averaged back to the pixel grid: the share of each pixel
-   covered, between 0 and 1.
+1. The outline is the half level of the label with linear interpolation between pixel centres
+   (marching squares). It keeps a line one pixel wide at one pixel, a row or column edge where
+   the pixels end, and a staircase edge as a zigzag.
+2. The outline is smoothed along its length with a filter that does not shrink round shapes
+   (a Gaussian of `SIGMA` pixels, applied as 2G - G*G), which takes the zigzag of a slope out.
+3. The signed distance of points to the outline is taken exactly, to the line and not to the
+   pixels, at `SAMPLES` (16) points spread evenly in every pixel, positive inside.
+4. A point is covered once the edge has moved out far enough to reach it, or while the edge
+   is still further in than that: its distance is at least minus the shift. The share of a
+   pixel is the fraction of its points covered, between 0 and 1.
 
 Area at a shift is the sum of the shares, so half a pixel is a real half pixel and not a
 rounding. Length and count are measured, with `measure.py` unchanged, on the pixels at least
-half covered, the same rule `implant.Drawn.mask` uses for the ideal label.
+half covered, the same rule `implant.Drawn.mask` uses for the ideal label. Only pixels near an
+outline are worked on, so a picture with a few hundred small cracks is quick.
 
-How exact it is, measured on built pictures (`tests/test_edges.py`), as the area after the
-shift over the area before, against the ideal ratio (1.25, 0.75, 1.5, 0.5 for a crack 4 px
-wide at +0.5, -0.5, +1, -1; the squares of 1.05, 0.95, 1.1, 0.9 for a disc of radius 10 px):
+How exact it is. The errors are measured by `tests/test_edges.py` on shapes drawn from exact
+geometry (16 x 16 points in every pixel, cut at half coverage), against two references: the
+width the label itself has (its area plus or minus the shift on both sides: the error of the
+shift alone) and the width that was drawn (which adds what cutting the drawing into pixels
+lost, up to 12% of a 4 px width at the worst angle, before any shift). Worst error of the area
+after a shift over the four shifts, strips at 0, 10, 20, 30 and 45 degrees and two positions:
 
-    crack 4 px wide along a pixel row           within 1.0% of every ideal ratio
-    the same turned by 30 degrees               within 1.7%
-    the same at any angle, 0 to 90 in steps     within 2.7% (worst: -1 at 10 degrees)
-    crack 6 px wide turned by 30 degrees        within 1.2%
-    crack 2 px wide along a pixel row           within 1.0% at +-0.5 and +1; gone at -1
-    disc of radius 10 px                        within 1.0%
-    disc of radius 5 px                         within 4.5% (small round shapes lose a little
-                                                to the smoothing; the error is on the low side)
+    width     shift alone     against the drawn width
+    2 px      3%              16%
+    3 px      4%              17%
+    4 px      2%              23%
+    6 px      1%              10%
 
-A straight edge along a row or column moves by exactly the shift asked. On a slope or a curve
-the shifted edge lies a few hundredths of a pixel off, which is what the errors above are. A
-crack thinner than about a pixel is smoothed away before the edge is found; it is moved the
-plain way instead (on the fine pixels, no smoothing) so that it is not lost under an outward
-shift, and it goes under an inward one, which is where it belongs.
+and discs: radius 3 px, 6% and 6%; radius 5, 2.5% and 3.5%; radius 10, 0.6% and 1%; radius
+20, 0.3%. The error of a disc is always on the low side. A strip two pixels wide or less is
+removed by a shift of -1, which is the measurement and not an error. Parts of a crack thinner
+than the shift are removed by a shift in, and are kept and widened by a shift out.
 
 Three things the edge line decides, and a page that quotes it has to say so:
 
@@ -68,92 +66,92 @@ from skimage.measure import find_contours
 from errorbudget.cracks import CLASSES
 from errorbudget.measure import measure
 
-SCALE = 4
-SIGMA = 3.0
+SAMPLES = 16
+SIGMA = 1.0
+STEP = 0.05
+MARGIN = 4
+"""Pixels of the picture's border repeated beyond reach, so the outline's smoothing meets no end."""
 SHIFTS = (-1, -0.5, 0.5, 1)
 _EIGHT = np.ones((3, 3), dtype=bool)
+_ALPHA = np.array([0.7548776662466927, 0.5698402909980532])
+OFFSETS = (np.arange(1, SAMPLES + 1)[:, None] * _ALPHA) % 1.0 - 0.5
+"""Where the sample points lie in a pixel, from a sequence that never lines up with a slope."""
 
 
-def _line_points(fine: np.ndarray) -> np.ndarray:
-    """Points on the 0.5 level of a smoothed picture, spaced under a tenth of a fine pixel."""
-    out = []
-    for line in find_contours(fine, 0.5):
-        steps = np.hypot(*np.diff(line, axis=0).T)
-        count = np.maximum(np.ceil(steps * 8).astype(int), 1)
-        for a, b, n in zip(line[:-1], line[1:], count, strict=True):
-            out.append(a + (b - a) * (np.arange(n) / n)[:, None])
-        out.append(line[-1:])
-    return np.concatenate(out) if out else np.empty((0, 2))
+def _smoothed(loop: np.ndarray) -> np.ndarray:
+    """Points `STEP` apart along a closed outline, smoothed without shrinking round shapes."""
+    points = loop[:-1]
+    closed = np.vstack([points, points[:1]])
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(closed, axis=0).T))]
+    n = max(int(np.ceil(along[-1] / STEP)), 8)
+    where = np.arange(n) * along[-1] / n
+    line = np.c_[np.interp(where, along, closed[:, 0]), np.interp(where, along, closed[:, 1])]
+    # A small outline is smoothed less, so that a dot or a short end is not smoothed away.
+    sigma = min(SIGMA, along[-1] / (8 * np.pi)) * n / along[-1]
+
+    def blur(a):
+        return ndimage.gaussian_filter1d(a, sigma, axis=0, mode="wrap")
+
+    once = blur(line)
+    return 2 * once - blur(once)
 
 
-def _distance_to_squares(there: np.ndarray) -> np.ndarray:
-    """Distance from every pixel centre to the nearest unit square centred on a True pixel."""
-    _, nearest = ndimage.distance_transform_edt(~there, return_indices=True)
-    rows = np.abs(np.arange(there.shape[0])[:, None] - nearest[0])
-    columns = np.abs(np.arange(there.shape[1])[None, :] - nearest[1])
-    return np.hypot(np.maximum(rows - 0.5, 0), np.maximum(columns - 0.5, 0))
+def _outline(block: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Points on the smoothed outline of a picture, and the unit direction of the line there."""
+    lines = [
+        _smoothed(line) - 1 for line in find_contours(np.pad(block, 1), 0.5, fully_connected="high")
+    ]
+    points = np.concatenate(lines)
+    along = np.concatenate([np.roll(line, -1, axis=0) - np.roll(line, 1, axis=0) for line in lines])
+    return points, along / np.maximum(np.hypot(*along.T), 1e-12)[:, None]
 
 
-def _signed_distance(block: np.ndarray, clip: float) -> np.ndarray:
-    """Signed distance in fine pixels to the edge of a block (positive inside), cut at `clip`.
-
-    `block` is a picture of whole pixels or of shares; the result has `SCALE` times its size.
-    """
-    fine = np.repeat(np.repeat(block.astype(np.float32), SCALE, axis=0), SCALE, axis=1)
-    smooth = ndimage.gaussian_filter(fine, SIGMA, mode="nearest")
-    inside = smooth >= 0.5
-    sign = np.where(inside, 1.0, -1.0).astype(np.float32)
-    points = _line_points(smooth)
-    signed = sign * clip
-    if len(points):
-        # Only the fine pixels near the edge need the exact distance; the rest are further than
-        # any shift reaches. Distance between pixel centres is within one pixel of the true one.
-        rough = np.where(
-            inside, ndimage.distance_transform_edt(inside), ndimage.distance_transform_edt(~inside)
-        )
-        near = rough <= clip + 1
-        exact = cKDTree(points).query(np.argwhere(near).astype(float))[0]
-        signed[near] = np.clip(sign[near] * exact, -clip, clip)
-    # A crack too thin to survive the smoothing keeps its plain, unsmoothed edge.
-    whole, count = ndimage.label(block >= 0.5, structure=_EIGHT)
-    if count:
-        fine_labels = np.repeat(np.repeat(whole, SCALE, axis=0), SCALE, axis=1)
-        survives = np.bincount(fine_labels[inside], minlength=count + 1) > 0
-        lost = ~survives
-        lost[0] = False
-        if lost.any():
-            there = lost[fine_labels]
-            plain = np.where(there, 0.5, -np.minimum(_distance_to_squares(there), clip))
-            signed = np.maximum(signed, plain.astype(np.float32))
-    return signed
+def _window(block: np.ndarray, reach: int):
+    """The base share of every pixel of a block, and the signed distance at the sample points of
+    those within `reach` pixels of an edge. The outline has high values on its right, so the
+    inside lies where the cross product of the line direction and the offset is negative."""
+    block = block.astype(np.float32)
+    base = (block >= 0.5).astype(np.float32)
+    if not base.any():
+        return base, np.empty((0, 2), int), np.empty((0, SAMPLES), np.float32)
+    points, along = _outline(block)
+    binary = base.astype(bool)
+    ring = ndimage.binary_dilation(binary, structure=_EIGHT) ^ ndimage.binary_erosion(
+        binary, structure=_EIGHT, border_value=1
+    )
+    near = np.argwhere(ndimage.binary_dilation(ring, structure=_EIGHT, iterations=reach))
+    at = (near[:, None, :] + OFFSETS[None]).reshape(-1, 2)
+    distance, nearest = cKDTree(points).query(at)
+    offset = at - points[nearest]
+    cross = along[nearest, 0] * offset[:, 1] - along[nearest, 1] * offset[:, 0]
+    signed = np.where(cross < 0, distance, -distance).astype(np.float32)
+    return base, near, signed.reshape(-1, SAMPLES)
 
 
 def _fields(mask: np.ndarray, reach: int) -> tuple[np.ndarray, list]:
     """Everything needed to cut a label at any shift up to `reach` pixels, worked out once.
 
     Only the neighbourhoods of the labels are worked on, one window for each group of labels
-    that lie within reach of each other, so a picture with a few hundred small cracks is quick.
+    that lie within reach of each other.
     """
-    padded = np.pad(mask, reach + 1, mode="edge")
-    near = ndimage.binary_dilation(padded, structure=_EIGHT, iterations=reach + 1)
+    padded = np.pad(mask, reach + 1 + MARGIN, mode="edge")
+    near = ndimage.binary_dilation(padded > 0, structure=_EIGHT, iterations=reach + 1)
     labelled, _ = ndimage.label(near, structure=_EIGHT)
     windows = []
     for index, box in enumerate(ndimage.find_objects(labelled), start=1):
-        mine = labelled[box] == index
-        windows.append((box, mine, _signed_distance(padded[box], SCALE * (reach + 1))))
+        windows.append((box, labelled[box] == index, *_window(padded[box], reach)))
     return padded, windows
 
 
 def _cut(padded: np.ndarray, windows: list, by: float, reach: int) -> np.ndarray:
     """The share of every pixel covered when the edges have moved `by` pixels."""
     out = np.zeros(padded.shape, dtype=np.float32)
-    for box, mine, signed in windows:
-        covered = signed >= -by * SCALE
-        h, w = mine.shape
-        share = covered.reshape(h, SCALE, w, SCALE).mean((1, 3), dtype=np.float32)
+    for box, mine, base, near, signed in windows:
+        share = base.copy()
+        share[near[:, 0], near[:, 1]] = (signed >= -by).mean(1)
         window = out[box]
         window[mine] = share[mine]
-    edge = reach + 1
+    edge = reach + 1 + MARGIN
     return out[edge:-edge, edge:-edge]
 
 
@@ -169,8 +167,8 @@ def shift_edges(mask: np.ndarray, by: float) -> np.ndarray:
 
     `mask` is a two-dimensional picture of whole pixels (boolean) or of shares between 0 and 1,
     as this function returns, so that a shift out and a shift back in can follow each other.
-    `by` is positive for edges further out and negative for edges further in. The result is
-    float32 between 0 and 1. A shift of zero returns the input as it is, as float32.
+    `by` is positive for edges further out and negative for edges further in, in pixels. The
+    result is float32 between 0 and 1. A shift of zero returns the input as it is, as float32.
     """
     mask = np.asarray(mask)
     if mask.ndim != 2:

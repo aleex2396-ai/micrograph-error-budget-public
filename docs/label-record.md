@@ -71,8 +71,9 @@ to the label as drawn.
   changes. It looks at no image, no model and no second reader, so it says how sensitive the
   numbers are to the edge, not where the edge truly lies. It has been tested on built pictures
   only; its run on the labels of real sections is a separate, recorded step.
-- **Half a pixel is half a pixel.** The picture is worked on a grid four times finer and the
-  result is the share of each pixel covered. Area is the sum of the shares. Length and count are
+- **Half a pixel is half a pixel.** The edge of the label is found to a fraction of a pixel and
+  moved by the shift, and the result is the share of each pixel covered, found at 16 points in
+  the pixel. Area is the sum of the shares. Length and count are
   measured on the pixels at least half covered, with the same functions as every other
   measurement here.
 - **Each class on its own.** A shift never joins two classes. The masks of the public labels can
@@ -87,10 +88,35 @@ to the label as drawn.
   goes under -1. A shift inwards can also split a crack at a thin neck, so the count can rise.
 - **The border of the picture is not an edge.** A label that runs off the picture is taken to
   continue, so it is not shortened there.
-- **How exact the shift is.** On built cracks and discs the area after a shift is within 1% of the
-  ideal for a straight crack along a pixel row, within 2.7% at any angle, and within 1% for a disc of
-  radius 10 pixels; a disc of radius 5 pixels is within 4.5%. Anything thinner than about a pixel
-  is moved by a plainer rule.
+- **What a shift does to a part thinner than the shift.** One rule is applied in every place of
+  a crack, whatever its width there. A part moved inwards by 1 pixel loses 1 pixel on each side,
+  so a part 2 pixels wide or less is removed by -1, and a part 1 pixel wide or less by -0.5; the
+  rest of the crack stays. Where the part is a whole crack, it is reported in `removed`. A part
+  moved outwards is never lost: a tail one pixel wide on a wide crack stays a tail, 2 pixels
+  wide after +0.5 and 3 after +1, and a crack 1.2 pixels wide at a slope keeps its length (within
+  5%) and its count of 1. These are measurements of the label, not errors of the method.
+- **How exact the shift is.** The shapes were drawn from exact geometry (a strip or a disc,
+  cut into pixels at half coverage, `tests/test_edges.py`) and moved by -1, -0.5, +0.5 and +1.
+  The table gives the largest error of the area after the shift, over those four shifts, strips at
+  0, 10, 20, 30 and 45 degrees and two positions in the pixel grid. "Shift alone" is against the
+  width the label itself has (its area, plus or minus the shift on both sides). "Against the
+  drawn width" adds what cutting the drawing into pixels lost: the pixels of a strip are up to
+  6% too wide or 12% too narrow (a 4 pixel strip at 45 degrees), and no shift can recover that.
+
+  | Width | Shift alone | Against the drawn width |
+  | --- | --- | --- |
+  | strip 2 px | 3% | 16% |
+  | strip 3 px | 4% | 17% |
+  | strip 4 px | 2% | 23% |
+  | strip 6 px | 1% | 10% |
+  | disc, radius 3 px | 6%, low | 6% |
+  | disc, radius 5 px | 2.5%, low | 3.5% |
+  | disc, radius 10 px | 0.6%, low | 1% |
+  | disc, radius 20 px | 0.3%, low | 0.3% |
+
+  A strip errs either way. A small round label is always moved too little (its outline is
+  smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
+  outwards is about 2% under the area with rounded corners that an exact shift gives.
 
 ## Version 1 against version 2
 
