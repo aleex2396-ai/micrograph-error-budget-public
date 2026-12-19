@@ -33,16 +33,18 @@ import numpy as np
 from scipy import ndimage
 
 from errorbudget import cracks, crops
+from errorbudget.appearance import traces
 from errorbudget.cracks import Tile
 from errorbudget.crops import Crop
 from errorbudget.implant import Drawn, implant
-from errorbudget.place import CLEAR, Place, new_crack
+from errorbudget.place import CLEAR, Place, match_look, new_crack, real_widths
+from errorbudget.place import place as place_tile
 
 SIZE = 256
 """Side of a crop, in pixels."""
 TRIES = 100
 """How many starting points `new_crack` tries for one sampled crack."""
-GIVE_UP = 8
+GIVE_UP = 40
 """A tile has no room left after this many sampled cracks in a row that could not be placed."""
 APART = 2.0
 """Least distance in pixels between the edges of a drawn crack and a label, a dark spot or another
@@ -395,9 +397,7 @@ def fields_of(section: str, size: int = SIZE) -> list[Field]:
         if key != (last[0] // cracks.TILE, last[1] // cracks.TILE) or key not in tiles:
             continue
         held.setdefault(tiles[key], []).append(c)
-    from errorbudget.place import place
-
-    return [Field(t, tuple(c), lambda t=t: place(t)) for t, c in held.items()]
+    return [Field(t, tuple(c), lambda t=t: place_tile(t)) for t, c in held.items()]
 
 
 def painter_for(look) -> Painter:
@@ -412,9 +412,6 @@ def real_inputs(section: str) -> Inputs:
     of at least 26 points whose width is known at 60% of them; each is one sample, with its length
     along the centre line and the gap widths along it.
     """
-    from errorbudget.appearance import traces
-    from errorbudget.place import match_look, real_widths
-
     found, look = traces(section)
     look = match_look(found, look)
     patterns = []

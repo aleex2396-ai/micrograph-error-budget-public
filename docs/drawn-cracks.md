@@ -156,6 +156,45 @@ The recorded tables do not show one pattern across the sections.
 
 The real cracks are all labelled ones, so they lean towards the easy side. One model for each section, one seed (0).
 
+## Drawing to a set share of the area
+
+`errorbudget draw-map <section> --share <fraction> --seed <n>` draws cracks into a section until their area is a set
+share of the area of its frame, and keeps for every crop of the frame the truth and what a model marks. It scores
+nothing and chooses no share: `--share` has no default and is a fraction (0.01 is 1%). The three shares Prediction 1
+uses are fixed elsewhere, before any run on a real section.
+
+- **Frame.** The 256 px crops that `crops.frame` lays on the section and that lie wholly inside one of its separate
+  labelled tiles (the tiles that do not overlap). The parts of a tile that no such crop covers stay empty.
+- **What is drawn.** Each crack is one of the real labelled cracks of the section, sampled at random, as the detection
+  test takes them: its kind, the length along its centre line and the widths along it. It is painted with the look
+  fitted to the section as in the sections above. It is placed by the same rules as the cracks of the tests above,
+  with one difference: it keeps its centre line 8 pixels clear of every label and dark spot, which the cracks of the
+  "new path" columns do not, since those end at dark spots. A crack is also kept only if it is clear of every crack
+  drawn before it, if its edges are at least 2 pixels from labels, dark spots and other cracks, and if all of it lies
+  inside crops of the frame. The classifier and detection figures above were not measured on cracks placed this way.
+  Each drawn crack is unbranched.
+- **How far it goes.** The asked area is the share times the area of all crops. Each tile, taken in an order set by
+  the seed, is asked for its part of what is still missing, in proportion to its area among the tiles not yet drawn
+  (itself included), so a tile that falls short is made good by the later ones. A tile stops when its part is reached, so the area reached can
+  exceed the area asked by up to one crack; it also stops after 40 sampled cracks in a row that could not be placed.
+  The result states the share asked, the share reached and, when the reached is below the asked, a shortfall with
+  both numbers. The mix of kinds drawn, the number tried and placed of each kind, and the least distances to labels
+  or dark spots and between cracks (measured up to 10 pixels) are written into the result.
+- **Truth, crop by crop.** The drawn area inside each crop is the sum of the drawn share of its pixels, so it is cut
+  exactly at the crop's edges; the drawn length is the length of the centre lines inside it, cut exactly at the same
+  edges. Both are given in all and for each kind, in pixels. Over the crops they add up to the area and the length of
+  the drawn cracks, which the result states both ways.
+- **The model's reading, crop by crop.** The section's held-out model (`coarse_reading.load_reader`) reads each tile
+  before the drawing and after it, as three classes marked where the probability exceeds 0.5. For every crop the
+  result keeps the number of pixels marked in any class before, after, and the difference, which can be negative. A
+  tile that got no crack is read once. The reading is not corrected for how the truth is counted: a pixel is marked
+  whole or not at all, while the truth counts the drawn part of it.
+
+The result is written through `record.recorded` to `results/draw-map-<section>-<share>-seed<n>.json`. The same
+section, share and seed give the same result. On 19 Dec 2026 the command had been tested on built images and on one
+real tile each of the initial and cycled sections, with stand-in readers (`tests/test_rarity.py`), and had not been
+run on any section with a trained model.
+
 ## What they may be used for
 
 - **Yes:** proving that a correction method or an error range does its arithmetic right, where what matters is
