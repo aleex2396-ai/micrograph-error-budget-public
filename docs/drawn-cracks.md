@@ -50,8 +50,9 @@ section on 19 Dec is 0.995 before rounding.
 
 The verdict is read in the last column, and the recorded figure is above 0.9 in all three sections (stored 0.94,
 initial 0.92, cycled 1.00), so by the limit they fail. Two recorded figures in the middle column are at or below 0.9:
-stored 0.88 and initial 0.87. Neither is a pass. Read in the middle column, the verdict sits at the limit, and it moved
-between the two runs: the stored figure was 0.90 on 18 Dec (0.8996 before rounding, so not above 0.9) and 0.88 on 19 Dec.
+stored 0.88 and initial 0.87. Neither is a pass. The middle column does not carry the verdict; its figures of 0.88 and
+0.87 sit at the limit, their ranges reaching 0.92 and 0.90, and the stored one moved between the two runs: 0.90 on
+18 Dec (0.8996 before rounding, so not above 0.9) and 0.88 on 19 Dec.
 
 The figures moved between the two runs in every section. To three decimals, in the initial section the middle column
 went from 0.876 on 18 Dec to 0.874 on 19 Dec, and the last column from 0.925 to 0.923. In the stored section the
@@ -139,15 +140,15 @@ The recorded tables do not show one pattern across the sections.
   not marking the background.
 - **Overall, real against new path.** The gap is 0 points in the stored section (83% and 83%), 3 in the cycled
   section (80% and 77%) and 12 in the initial section (79% and 67%). The initial section's gap is the largest, and
-  the rates by width below show that even where the overall rates are close, the widths differ.
+  the rates by width below show that even where the overall rates are close, the rates by width differ.
 - **Thin cracks.** Below 1.5 px, new-path cracks are found less often than real ones in all three sections: by 11
   points in the stored section (83% and 72%), 21 in the initial (74% and 53%) and 24 in the cycled (81% and 57%).
 - **1.5 px and wider, new path.** The direction depends on the section. In the stored section new-path cracks are
   found more often than real ones (by 11 and 7 points in the 1.5 to 2.5 and 2.5 to 4 px groups). In the cycled section
   they are found more often by 4 and 6 points in those groups and less often by 2 points at 4 px or wider. In the
   initial section they are found less often by 7 points at 1.5 to 2.5 px, as often at 2.5 to 4 px (72% and 72%) and
-  less often by 7 points at 4 px or wider. So drawn cracks are harder than real ones when very thin in all three
-  sections, but easier at 1.5 to 4 px in the stored and cycled sections only.
+  less often by 7 points at 4 px or wider. So new-path cracks are harder than real ones when very thin in all
+  three sections, but easier at 1.5 to 4 px in the stored and cycled sections only.
 - **1.5 px and wider, real path painted elsewhere.** In every group of 1.5 px and wider that is shown, in all three
   sections, it is found more often than the real crack it was copied from, by 6 to 24 points (stored 14 and 19, initial 6, 24 and 15,
   cycled 19, 21 and 10). Below 1.5 px it is found about as often (stored 83% and 83%, cycled 83% and 81%) or less
