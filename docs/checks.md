@@ -35,7 +35,7 @@ These were written before the results they judge. A failed prediction is a resul
 | Quality | Number | Measured by |
 | --- | --- | --- |
 | Prediction 1: the corrected range is honest | contains the truth in 92% to 98% of repeats at each of 3 crack rarities; uncorrected below 80% | not measured: the correction code is not written yet |
-| Prediction 2: crack length outlasts crack area as pixels coarsen | length within 25% at pixels at least 1.5 times coarser than area, for at least 2 of 3 crack types | not measured: the pixel-coarsening code is not written yet |
+| Prediction 2: crack length outlasts crack area as pixels coarsen | length within 25% at pixels at least 1.5 times coarser than area, for at least 2 of 3 crack types | not measured: it is scored on a model's reading of coarsened images, by the rule in [`image-quality.md`](image-quality.md); that reading is not written yet |
 | Prediction 3: choosing crops where the model sees cracks helps | a narrower range with the same number of labels in at least 2 of 3 sections, for large cracks | not measured: scored in the final run |
 | Prediction 4: the stored cell's result depends on how it was charged | without a voltage hold, some single added resistance lands within 5 points of both 74% and 4%; with a hold, none does | not measured: the cell simulation is not written yet |
 | Drawn cracks pass for real | an image classifier tells them apart at 0.9 or below (0.93 measured: failed, so real labelled cracks carry the image-quality limits) | `uv run errorbudget realism stored`, see [`drawn-cracks.md`](drawn-cracks.md) |
