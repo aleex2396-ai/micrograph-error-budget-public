@@ -16,7 +16,7 @@ image is handed to the model unchanged.
 Beside the scored reading, and not scoring, models retrained at coarser pixels (`run_retrained`)
 read the coarse image itself, on its own grid, and what they find is measured there and converted
 back to full-sharpness pixels, to be set against the full-sharpness reading in the same ratios. See
-docs/image-quality.md ("Retrained at coarser pixels").
+docs/image-quality.md ("Retrained at coarser pixels", under the choices fixed in advance).
 
 Scoring is a pure function of a table of totals; its rule is in docs/image-quality.md ("How
 Prediction 2 is scored") and is repeated here only as comments. This module does not import PyTorch;

@@ -88,8 +88,8 @@ def tiles(monkeypatch):
 
 def blocks(array: np.ndarray, factor: int) -> np.ndarray:
     """The mean of each factor x factor block of the last two axes (a 1,024 side divides evenly)."""
-    *lead, rows, cols = array.shape
-    shaped = array.astype(float).reshape(*lead, rows // factor, factor, cols // factor, factor)
+    *front, rows, cols = array.shape
+    shaped = array.astype(float).reshape(*front, rows // factor, factor, cols // factor, factor)
     return shaped.mean(axis=(-3, -1))
 
 
