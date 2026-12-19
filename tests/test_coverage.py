@@ -420,3 +420,92 @@ def test_the_command_lists_the_plans_allocations():
     assert tuple(cli.ALLOCATIONS) == plan.ALLOCATIONS
     assert tuple(cli.METHODS) == ranges.METHODS
     assert cli.BOOTSTRAP_DRAWS == ranges.DRAWS
+
+
+# ---- unbounded ranges ------------------------------------------------------------------------
+
+
+def test_an_unbounded_range_holds_the_truth_and_is_counted_apart_without_a_nan():
+    inf = float("inf")
+    found = coverage.count_holds(100.0, [(0.0, inf), (50.0, 150.0), (200.0, 300.0), None])
+    assert found["holds"] == 2 and found["no_range"] == 1
+    assert found["unbounded"] == 1 and found["share_unbounded"] == pytest.approx(0.25)
+    assert found["width_ratio"]["repeats"] == 3
+    assert not np.isnan([found["share_holding"], found["monte_carlo_error"]]).any()
+
+
+def test_widths_with_unbounded_ones_are_numbers_where_the_ranks_fall_on_numbers():
+    inf = float("inf")
+    five = [(0.0, w) for w in (1.0, 2.0, 3.0, inf, inf)]
+    found = coverage.count_holds(100.0, five)  # ratios .01 .02 .03 and two unbounded
+    assert found["width_ratio"]["median"] == pytest.approx(0.03)  # rank 3 of 5 is a number
+    assert found["width_ratio"]["p90"] == "unbounded"  # rank 4.6 lies between two unbounded
+    four = coverage.count_holds(100.0, five[:3] + [(0.0, inf)])
+    assert four["width_ratio"]["median"] == pytest.approx(0.025)  # between .02 and .03
+    assert four["width_ratio"]["p90"] == "unbounded"  # between .03 and an unbounded width
+    eleven = coverage.count_holds(100.0, [(0.0, float(w)) for w in range(1, 11)] + [(0.0, inf)])
+    assert eleven["width_ratio"]["p90"] == pytest.approx(0.10)  # rank 10 of 0 to 10: the 10th
+    assert eleven["width_ratio"]["median"] == pytest.approx(0.06)
+
+
+def skewed_empty_population(seed):
+    """400 crops, 5% cracked (heavy-tailed), and a model that marks each cracked crop roughly and
+    also a quarter of the empty crops."""
+    rng = np.random.default_rng(seed)
+    truth = np.zeros(400)
+    cracked = rng.choice(400, 20, replace=False)
+    truth[cracked] = rng.lognormal(3.0, 1.2, 20)
+    model = np.where(truth > 0, truth * rng.uniform(0.5, 1.2, 400), 0.0)
+    empty = np.flatnonzero(truth == 0)
+    marked = rng.choice(empty, len(empty) // 4, replace=False)
+    model[marked] = rng.lognormal(1.0, 1.0, len(marked))
+    return coverage.Population(truth, model, model.copy(), "built")
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_coverage_runs_for_every_method_on_ten_seeds_of_a_skewed_empty_population(method):
+    for seed in range(10):
+        population = skewed_empty_population(seed)
+        found = coverage.coverage(
+            population,
+            12,
+            1,
+            method,
+            repeats=40,
+            seed=seed,
+            cuts_at=(0.7, 0.9),
+            allocation="equal",
+            draws=200,
+        )
+        assert [g["drawn"] for g in found["rule"]["groups"]] == [3, 3, 3, 3]
+        text = json.dumps(found, allow_nan=False)  # no NaN, no bare Infinity
+        for part in ("corrected", "uncorrected"):
+            one = found[part]
+            assert one["unbounded"] <= one["holds"]  # an unbounded range holds the truth
+            assert one["unbounded"] == 0 or method == "log-t"
+            assert one["repeats"] == 40
+            assert sum(one["no_range_reasons"].values()) == one["no_range"]
+            for width in ("median", "p90"):
+                assert one["width_ratio"][width] is None or (
+                    one["width_ratio"][width] == "unbounded"
+                    or np.isfinite(one["width_ratio"][width])
+                )
+        assert "unbounded" in coverage.summary(found)
+        assert json.loads(text)["method"] == method
+
+
+def test_log_t_gives_unbounded_ranges_on_that_population_and_the_count_reports_them():
+    found = [
+        coverage.coverage(
+            skewed_empty_population(s),
+            12,
+            1,
+            "log-t",
+            repeats=40,
+            seed=s,
+            cuts_at=(0.7, 0.9),
+            allocation="equal",
+        )
+        for s in range(10)
+    ]
+    assert sum(f["corrected"]["unbounded"] + f["uncorrected"]["unbounded"] for f in found) > 0

@@ -254,3 +254,85 @@ def test_a_total_that_is_labelled_whole_has_a_range_of_no_width_and_says_ok(meth
     assert one["variance"] == 0
     assert one["lower"] == one["upper"] == one["estimate"]
     assert one["range_status"] == "ok"
+
+
+# ---- estimates so small that the range on the logarithm has no upper end ----
+
+
+def tiny(estimate):
+    """One group of 10 crops, 3 labelled (-50, 25 and 25 plus a little), whose estimate is about
+    `estimate` while its standard error is about 200."""
+    return correct.Group("a", 10, 3, np.array([-50.0, 25.0, 25.0 + 3 * estimate / 10]), np.zeros(3))
+
+
+@pytest.mark.parametrize("small", [0.001, 1e-6, 1e-9])
+def test_log_t_of_a_tiny_positive_estimate_is_unbounded_above_and_does_not_stop(small):
+    one = combine([tiny(small)], method="log-t")
+    assert one["estimate"] == pytest.approx(small, rel=0.05)
+    assert one["lower"] == 0.0
+    assert one["upper"] is None and one["unbounded_above"] is True
+    assert one["range_status"].startswith("unbounded above")
+    assert "too large against the estimate" in one["range_status"]
+    # the same inputs under the other methods: numbers, no exception, no NaN
+    for method in ("t", "rescaled-bootstrap"):
+        other = combine([tiny(small)], method=method)
+        assert other["unbounded_above"] is False and other["range_status"] == "ok"
+        assert np.isfinite([other["lower"], other["upper"]]).all()
+        assert other["lower"] < other["estimate"] < other["upper"]
+
+
+def test_the_log_range_turns_unbounded_where_the_exponent_leaves_the_floats():
+    near = ranges.log_t_range(1.0, 330.0, 1e9, 0.95)  # exponent about 647: a float, just
+    assert near["upper"] > 1e280 and np.isfinite(near["upper"]) and near["lower"] > 0
+    assert "unbounded_above" not in near or near["unbounded_above"] is False
+    beyond = ranges.log_t_range(1.0, 400.0, 1e9, 0.95)  # exponent about 784: not a float
+    assert beyond["lower"] == 0.0 and beyond["upper"] == float("inf")
+    assert beyond["unbounded_above"] is True
+    assert ranges.log_t_range(0.0, 1.0, 5.0, 0.95) is None  # still no range at zero
+
+
+def test_t_and_the_bootstrap_give_numbers_for_a_zero_estimate_with_a_spread():
+    zero = correct.Group("a", 10, 3, np.array([-1.0, 0.0, 1.0]), np.zeros(3))
+    for method in ("t", "rescaled-bootstrap"):
+        one = combine([zero], method=method)
+        assert one["estimate"] == 0 and one["variance"] > 0
+        assert np.isfinite([one["lower"], one["upper"]]).all()
+        assert one["lower"] < 0 < one["upper"]
+    one = combine([zero], method="log-t")
+    assert one["lower"] is None and "at or below zero" in one["range_status"]
+
+
+def test_an_unbounded_range_is_written_as_valid_json_and_read_back(tmp_path):
+    import json
+
+    from errorbudget.record import recorded
+
+    done = recorded(
+        "unbounded",
+        ["test"],
+        lambda: combine([tiny(1e-6)], method="log-t"),
+        results=tmp_path,
+    )
+    text = (tmp_path / "unbounded.json").read_text(encoding="utf-8")
+    assert "Infinity" not in text and "NaN" not in text
+
+    def refuse(constant):
+        raise AssertionError(f"not valid JSON: {constant}")
+
+    back = json.loads(text, parse_constant=refuse)["result"]
+    assert back["upper"] is None and back["unbounded_above"] is True and back["lower"] == 0.0
+    assert done["result"]["unbounded_above"] is True
+
+
+def test_the_printed_table_says_when_a_range_has_no_upper_end():
+    one = combine([tiny(1e-6)], method="log-t")
+    result = {
+        "section": "initial",
+        "k": 0.0,
+        "method": "log-t",
+        "unit": "nm^2",
+        "coatings": {"top": {"any": one}},
+        "section_total": {"any": one},
+    }
+    shown = correct.table(result)
+    assert "no upper end" in shown and "nan" not in shown.lower() and "inf" not in shown.lower()
