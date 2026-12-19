@@ -365,6 +365,24 @@ def test_the_command_takes_a_section_and_a_share_that_has_no_default(capsys):
     assert "invalid choice: 'nowhere'" in capsys.readouterr().err
 
 
+def test_the_stored_section_is_refused_with_a_plain_message_and_nothing_is_written(
+    tmp_path, capsys
+):
+    from errorbudget.cli import main
+
+    with pytest.raises(ValueError, match="kept aside"):
+        rarity.run(
+            "stored", 0.01, 0, results=tmp_path, reader=marks_nothing, inputs=inputs_of((0,))
+        )
+    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(ValueError, match="kept aside"):
+        rarity.fields_of("stored")
+    with pytest.raises(ValueError, match="kept aside"):
+        rarity.real_inputs("stored")
+    assert main(["draw-map", "stored", "--share", "0.01", "--seed", "0"]) == 1
+    assert "kept aside" in capsys.readouterr().err
+
+
 # ---- real tiles --------------------------------------------------------------------
 
 data = pytest.mark.skipif(not (DATA / "cracks").exists(), reason="images not downloaded")

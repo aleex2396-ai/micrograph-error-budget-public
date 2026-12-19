@@ -124,8 +124,13 @@ def main(argv: list[str] | None = None) -> int:
             lambda: map_section(args.section, args.seed, args.size),
         )
     elif args.command == "draw-map":
-        from errorbudget.rarity import run, summary
+        from errorbudget.rarity import refuse_kept_aside, run, summary
 
+        try:
+            refuse_kept_aside(args.section)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
         print(summary(run(args.section, args.share, args.seed)["result"]))
     elif args.command == "pick":
         from errorbudget.crops import pick

@@ -190,7 +190,7 @@ uses are fixed elsewhere, before any run on a real section.
   tile that got no crack is read once. The reading is not corrected for how the truth is counted: a pixel is marked
   whole or not at all, while the truth counts the drawn part of it.
 
-The result is written through `record.recorded` to `results/draw-map-<section>-<share>-seed<n>.json`. The same
+The stored section is kept aside: the command refuses it with a message and writes nothing, and there is no option to override this, until the project's owner has said so. The result is written through `record.recorded` to `results/draw-map-<section>-<share>-seed<n>.json`. The same
 section, share and seed give the same result. On 19 Dec 2026 the command had been tested on built images and on one
 real tile each of the initial and cycled sections, with stand-in readers (`tests/test_rarity.py`), and had not been
 run on any section with a trained model.

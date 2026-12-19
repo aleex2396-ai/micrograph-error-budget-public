@@ -387,8 +387,21 @@ def draw_map(inputs: Inputs, share: float, seed: int, reader: Reader) -> dict:
 # ---- one section ------------------------------------------------------------------------------
 
 
+KEPT_ASIDE = "stored"
+
+
+def refuse_kept_aside(section: str) -> None:
+    """Refuse the stored section: it is kept aside, with no way round this."""
+    if section == KEPT_ASIDE:
+        raise ValueError(
+            f"the {KEPT_ASIDE} section is kept aside: drawing into it is not done until the "
+            "project's owner has said so"
+        )
+
+
 def fields_of(section: str, size: int = SIZE) -> list[Field]:
     """The section's separate labelled tiles that hold crops of the frame, in frame order."""
+    refuse_kept_aside(section)
     tiles = {(t.row // 2, t.col // 2): t for t in cracks.tiles(section) if not (t.row | t.col) % 2}
     held: dict[Tile, list[Crop]] = {}
     for c in crops.frame(section, size):
@@ -412,6 +425,7 @@ def real_inputs(section: str) -> Inputs:
     of at least 26 points whose width is known at 60% of them; each is one sample, with its length
     along the centre line and the gap widths along it.
     """
+    refuse_kept_aside(section)
     found, look = traces(section)
     look = match_look(found, look)
     patterns = []
@@ -449,6 +463,7 @@ def run(
     from errorbudget import coarse_reading
     from errorbudget.record import recorded
 
+    refuse_kept_aside(section)
     if not 0 < share <= 1:
         raise ValueError(f"the share must be above 0 and at most 1 (a fraction), not {share}")
 
