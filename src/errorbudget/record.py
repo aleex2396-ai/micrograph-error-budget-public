@@ -2,6 +2,10 @@
 
 Every reported number comes from one of these files. A run that fails is still written, with exit
 code 1 and no result, and the failure is raised again; a run cut short is never a result.
+
+A file is never overwritten: when a run starts and `<name>.json` is there, it is set aside in the
+same folder as `<name>.<its end time>.json` (its start time if it never ended), byte for byte,
+and the new record names it in `set_aside`. Nothing is deleted.
 """
 
 import hashlib
@@ -49,6 +53,31 @@ def output_hash(result) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _stamp(path: Path) -> str:
+    """The earlier file's end time (else its start, else its change time) for use in a name."""
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+        when = datetime.fromisoformat(found.get("end") or found["start"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        when = datetime.fromtimestamp(path.stat().st_mtime).astimezone()
+    if when.tzinfo is None:
+        when = when.astimezone()
+    return when.strftime("%Y%m%dT%H%M%S%z")
+
+
+def _set_aside(path: Path) -> str | None:
+    """Move an earlier results file to a name of its own, which no other file has. Returns it."""
+    if not path.exists():
+        return None
+    stem = f"{path.stem}.{_stamp(path)}"
+    kept, count = path.with_name(f"{stem}.json"), 1
+    while kept.exists():
+        count += 1
+        kept = path.with_name(f"{stem}-{count}.json")
+    path.rename(kept)
+    return kept.name
+
+
 def recorded(
     name: str,
     argv: list[str],
@@ -57,11 +86,14 @@ def recorded(
 ) -> dict:
     """Run `work()`, write `<results>/<name>.json`, and return what was written."""
     folder = paths.RESULTS if results is None else Path(results)
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = _set_aside(folder / f"{name}.json")
     record: dict = {
         "commit": _commit(),
         "uncommitted_changes": _uncommitted(),
         "command": " ".join(argv),
         "start": _now(),
+        "set_aside": kept,
     }
     failure: BaseException | None = None
     try:
@@ -74,7 +106,6 @@ def recorded(
     record["exit_code"] = 0 if failure is None else 1
     record["output_sha256"] = output_hash(result)
     record["result"] = result
-    folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     if failure is not None:
         raise failure
