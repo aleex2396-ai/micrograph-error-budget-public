@@ -34,6 +34,15 @@ def main(argv: list[str] | None = None) -> int:
     where.add_argument("section", choices=["initial", "cycled", "stored"])
     where.add_argument("--seed", type=int, default=0)
     where.add_argument("--size", type=int, default=256)
+    rare = commands.add_parser(
+        "draw-map",
+        help="draw cracks into a section to a set share of its area; keep the truth per crop",
+    )
+    rare.add_argument("section", choices=["initial", "cycled", "stored"])
+    rare.add_argument(
+        "--share", type=float, required=True, help="a fraction of the frame's area: 0.01 is 1%%"
+    )
+    rare.add_argument("--seed", type=int, required=True)
     choose = commands.add_parser(
         "pick", help="pick crops for blind labelling at random, from a plan and the map files"
     )
@@ -126,6 +135,15 @@ def main(argv: list[str] | None = None) -> int:
             ],
             lambda: map_section(args.section, args.seed, args.size),
         )
+    elif args.command == "draw-map":
+        from errorbudget.rarity import refuse_kept_aside, run, summary
+
+        try:
+            refuse_kept_aside(args.section)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        print(summary(run(args.section, args.share, args.seed)["result"]))
     elif args.command == "pick":
         from errorbudget.crops import pick
         from errorbudget.record import recorded
