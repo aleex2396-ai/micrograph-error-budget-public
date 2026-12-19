@@ -2,7 +2,7 @@
 
 Study 1 asks when an image is too coarse to measure cracks. This page says how coarser pixels are
 made here, which choices were fixed before any result, and what the first piece can and cannot show.
-**No result is reported on this page yet.** Every number will come from a recorded run, with its commit,
+**One result is reported on this page: Prediction 2 is not met, see "Result of Prediction 2" below.** Every number will come from a recorded run, with its commit,
 command, times, exit code and output hash, and none is copied here by hand.
 
 ## What is done, and what is not
@@ -99,6 +99,113 @@ through the results-file writer (commit, command, times, exit code, hash of the 
 type, the ratios of length and area to full sharpness at each pixel size, each quantity's limit, and whether
 Prediction 2 is met. It is run once, from a clean commit, after the models are trained; a run cut short is not a
 result. No number from it is written on this page by hand.
+
+## Result of Prediction 2
+
+**Prediction 2 is not met: no crack type passes, and two of the three were needed.** Scored on averaging, on
+a model's reading of coarsened images, over the three sections, by the rule fixed above (0 of 3 types pass).
+
+**Where it comes from.** One run: `errorbudget coarsen-read initial cycled stored`, at commit `fa45171`, exit
+code 0, working tree clean at the start and at the end, started 19 December 2026 at 22:41 and ended at 22:48
+(laptop time). Its output is `results/coarsen-read.json`; its run record is `results/runs/coarsen-read-all.run.json`.
+The run was made once and has not been repeated. Each section was read by one model, the one trained with that
+section held out (seed 0), so no spread between models or between runs is known. Both files are outside Git, like
+all results. The tiles read were the ones that do not overlap: 48 for the initial section, 48 for the cycled
+and 25 for the stored.
+
+**What the tables show.** In the table of the scored run, length's limit is one grid step finer than area's for
+in-grain cracks (length holds to 32 nm, area to 45 nm) and for hairline cracks (length already fails at the
+first step, so its limit is full sharpness; area holds to 32 nm). Open cracks hold equally: both limits are
+64 nm, a difference of 0 steps. No type has length holding longer than area, and the rule asks for two steps
+the other way. Sampling, shown beside it and not scoring, gives one step for in-grain cracks (area longer) and
+equal limits for hairline (32 nm both) and open (45 nm both); it passes no type either. This page gives no
+cause for any of it: no run established one.
+
+How to read the tables. A cell is the total of that quantity over the three sections at that pixel size,
+divided by the same total at full sharpness, rounded to two decimals (half away from zero). The rule compares
+the ratios as computed, not as rounded. "Limit" is the coarsest size before the first ratio outside 0.75 to
+1.25, looked for from 32 nm upward; "full sharpness" means the ratio already fails at 32 nm. A ratio back inside
+the band at a coarser size does not move the limit: open cracks under averaging show an area ratio of 1.02 at
+128 nm, and their area limit stays at 64 nm. The limit and the steps are the file's own (`result.score`), and a
+script run over the ratios in the file gave the same limits.
+
+### Scored: a model reads images made coarser by averaging
+
+Pixel size in nm across. Source: `result.score.average.types` in `results/coarsen-read.json`. **Scoring.**
+
+| Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) | Length's limit beyond area's, in steps | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | length | 0.80 | 0.66 | 0.44 | 0.17 | 0.04 | 0.01 | 32 |  |  |
+| in-grain | area | 0.88 | 0.77 | 0.55 | 0.24 | 0.07 | 0.02 | 45 | -1 | no |
+| hairline | length | 0.74 | 0.45 | 0.16 | 0.05 | 0.02 | 0.01 | full sharpness |  |  |
+| hairline | area | 0.79 | 0.50 | 0.18 | 0.06 | 0.02 | 0.01 | 32 | -1 | no |
+| open | length | 1.11 | 1.16 | 0.88 | 0.52 | 0.71 | 0.45 | 64 |  |  |
+| open | area | 1.13 | 1.21 | 0.95 | 0.65 | 1.02 | 0.63 | 64 | 0 | no |
+
+### Beside it, not scoring: the same reading with images made coarser by sampling
+
+Source: `result.score.sample.types` in the same file. **Not scoring.**
+
+| Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) | Length's limit beyond area's, in steps | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | length | 0.72 | 0.68 | 0.40 | 0.17 | 0.03 | 0.01 | full sharpness |  |  |
+| in-grain | area | 0.77 | 0.74 | 0.45 | 0.22 | 0.05 | 0.01 | 32 | -1 | no |
+| hairline | length | 0.85 | 0.64 | 0.31 | 0.11 | 0.02 | 0.01 | 32 |  |  |
+| hairline | area | 0.89 | 0.69 | 0.34 | 0.13 | 0.03 | 0.02 | 32 | 0 | no |
+| open | length | 0.78 | 0.84 | 0.60 | 0.42 | 0.59 | 0.99 | 45 |  |  |
+| open | area | 0.79 | 0.86 | 0.63 | 0.50 | 0.85 | 1.51 | 45 | 0 | no |
+
+### Beside both, not scoring: the labels coarsened against themselves, with no model
+
+This is what pixel size alone does to the published labels (the first piece above). It does not say what a
+model finds, and it is not part of the score. The figures come from `results/coarsen-initial.json`,
+`results/coarsen-cycled.json` and `results/coarsen-stored.json`, each run once at commit `92699d9` with exit
+code 0 and a clean tree, on 19 December 2026 (the fields `commit`, `uncommitted_changes`, `exit_code`, `start` and `end` of each file).
+
+**This sum is computed from the three files; it is not itself in a results file.** The rule sums totals over
+the sections and then divides, so the same is done here. For crack type `c`, quantity `q` (length in nm, or area in nm²),
+way `w` (averaging or sampling) and pixel size `p`:
+
+    ratio(c, q, w, p) = sum over s in {initial, cycled, stored} of coarsened(s, c, q, w, p)
+                        / sum over s in {initial, cycled, stored} of sharp(s, c, q)
+
+where `coarsened(s, c, q, w, p)` is `classes.<c>.<w>.<p>.length_nm` (or `.area_nm2`) and `sharp(s, c, q)` is
+`full_sharpness.<c>.length_nm` (or `.area_nm2`), both in `result` of the file for section `s`. It is a ratio of
+sums, not an average of the three sections' ratios. The limit column applies the same band and the same rule to
+these ratios; it is also computed here and is not in a file. Rounding is as above.
+One ratio, hairline length under sampling at 64 nm, is 0.7483 as computed and shows as 0.75; it is outside the
+band, which is why that limit is 45 nm.
+
+Averaging:
+
+| Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | length | 0.88 | 0.77 | 0.66 | 0.54 | 0.40 | 0.23 | 45 |
+| in-grain | area | 0.99 | 0.99 | 0.97 | 0.93 | 0.86 | 0.74 | 128 |
+| hairline | length | 0.91 | 0.81 | 0.73 | 0.62 | 0.47 | 0.25 | 45 |
+| hairline | area | 0.99 | 0.99 | 0.97 | 0.94 | 0.88 | 0.74 | 128 |
+| open | length | 0.91 | 0.86 | 0.83 | 0.78 | 0.71 | 0.55 | 90 |
+| open | area | 1.00 | 1.00 | 1.00 | 0.99 | 0.98 | 0.95 | 180 |
+
+Sampling:
+
+| Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | length | 0.91 | 0.80 | 0.70 | 0.61 | 0.47 | 0.31 | 45 |
+| in-grain | area | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 180 |
+| hairline | length | 0.93 | 0.84 | 0.75 | 0.67 | 0.53 | 0.34 | 45 |
+| hairline | area | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 0.99 | 180 |
+| open | length | 0.94 | 0.87 | 0.84 | 0.80 | 0.73 | 0.60 | 90 |
+| open | area | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 1.00 | 180 |
+
+With the labels alone, area holds longer than length for all three crack types: by 3 grid steps for in-grain
+and hairline and 2 for open under averaging, and by 4, 4 and 2 under sampling. This too is given without a cause.
+
+### What the tests do not cover
+
+The tests read a stand-in model, not trained weights. Two things in the scored run were therefore never
+checked by a test: the 0.5 cut-off at which a class is marked, and the loading of the trained weights from
+`results/models/` (`load_reader`). The scoring itself, the enlarging and the totals are tested as described below.
 
 ## What the first piece can show
 
