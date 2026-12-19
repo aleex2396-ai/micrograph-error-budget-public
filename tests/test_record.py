@@ -1,0 +1,198 @@
+"""The results file: every field is there, the hash follows the result, a failure is recorded."""
+
+import hashlib
+import json
+import re
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from errorbudget import record
+from errorbudget.record import recorded
+
+FIELDS = {
+    "commit",
+    "uncommitted_changes",
+    "command",
+    "start",
+    "end",
+    "exit_code",
+    "output_sha256",
+    "result",
+}
+
+
+def read(folder, name):
+    return json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def test_every_field_is_written(tmp_path):
+    recorded("demo", ["errorbudget", "demo", "x"], lambda: {"a": 1}, results=tmp_path)
+    found = read(tmp_path, "demo")
+    assert set(found) >= FIELDS
+    assert found["command"] == "errorbudget demo x"
+    assert found["exit_code"] == 0
+    assert found["result"] == {"a": 1}
+    assert found["uncommitted_changes"] in (True, False, None)
+
+
+def test_start_and_end_are_clock_times_with_an_offset_in_order(tmp_path):
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    found = read(tmp_path, "demo")
+    pattern = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?[+-]\d{2}:\d{2}"
+    assert re.fullmatch(pattern, found["start"])
+    assert re.fullmatch(pattern, found["end"])
+    assert datetime.fromisoformat(found["start"]) <= datetime.fromisoformat(found["end"])
+    assert datetime.fromisoformat(found["start"]).utcoffset() is not None
+
+
+def test_the_hash_is_of_the_result_and_follows_it(tmp_path):
+    def sha(result):
+        text = json.dumps(result, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    recorded("one", ["x"], lambda: {"b": [1, 2], "a": 1.5}, results=tmp_path)
+    recorded("two", ["x"], lambda: {"b": [1, 3], "a": 1.5}, results=tmp_path)
+    one, two = read(tmp_path, "one"), read(tmp_path, "two")
+    assert one["output_sha256"] == sha({"a": 1.5, "b": [1, 2]})
+    assert two["output_sha256"] == sha({"a": 1.5, "b": [1, 3]})
+    assert one["output_sha256"] != two["output_sha256"]
+
+
+def test_a_failed_run_leaves_a_file_with_exit_code_one_and_raises_again(tmp_path):
+    def work():
+        raise RuntimeError("out of memory")
+
+    with pytest.raises(RuntimeError, match="out of memory"):
+        recorded("broken", ["x"], work, results=tmp_path)
+    found = read(tmp_path, "broken")
+    assert found["exit_code"] == 1
+    assert found["result"] is None
+    assert "out of memory" in found["error"]
+    assert set(found) >= FIELDS
+
+
+def test_the_commit_is_forty_hex_characters_or_unknown(tmp_path):
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    commit = read(tmp_path, "demo")["commit"]
+    assert commit == "unknown" or re.fullmatch(r"[0-9a-f]{40}", commit)
+
+
+def set_aside_names(folder, name="demo"):
+    return sorted(p.name for p in folder.glob(f"{name}.*.json"))
+
+
+def earlier_file(folder, name="demo", **fields):
+    """A results file as an earlier run left it, with the given fields and nothing else."""
+    path = folder / f"{name}.json"
+    path.write_text(json.dumps({"command": "earlier", **fields}, indent=2) + "\n", "utf-8")
+    return path.read_bytes()
+
+
+def test_a_repeated_run_keeps_the_earlier_file_byte_for_byte_and_names_it(tmp_path):
+    first = recorded("demo", ["x"], lambda: {"n": 1}, results=tmp_path)
+    kept = (tmp_path / "demo.json").read_bytes()
+    assert first["set_aside"] is None
+    assert set_aside_names(tmp_path) == []
+    second = recorded("demo", ["x"], lambda: {"n": 2}, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == kept
+    assert second["set_aside"] == name
+    assert read(tmp_path, "demo")["set_aside"] == name
+    assert read(tmp_path, "demo")["result"] == {"n": 2}
+    assert json.loads(kept)["result"] == {"n": 1}
+
+
+def test_the_new_name_carries_the_earlier_files_end_time(tmp_path):
+    earlier_file(tmp_path, start="2026-01-01T11:00:00+00:00", end="2026-01-01T12:34:56+00:00")
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    assert set_aside_names(tmp_path) == ["demo.20260101T123456+0000.json"]
+
+
+def test_a_file_that_never_ended_is_named_by_its_start_time(tmp_path):
+    earlier_file(tmp_path, start="2026-02-03T04:05:06+08:00")
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    assert set_aside_names(tmp_path) == ["demo.20260203T040506+0800.json"]
+
+
+def test_a_file_with_no_times_is_still_kept(tmp_path):
+    (tmp_path / "demo.json").write_bytes(b"not json at all")
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == b"not json at all"
+
+
+def test_repeats_in_the_same_second_do_not_collide_and_nothing_is_deleted(tmp_path):
+    same = {"end": "2026-01-01T12:00:00+00:00"}
+    kept = []
+    for n in range(3):
+        kept.append(earlier_file(tmp_path, result=n, **same))
+        recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    names = set_aside_names(tmp_path)
+    assert len(names) == len(set(names)) == 3
+    assert sorted((tmp_path / n).read_bytes() for n in names) == sorted(kept)
+    assert len(list(tmp_path.iterdir())) == 4  # the three kept and the newest record
+
+
+def test_a_failed_repeat_leaves_the_finished_record_readable_under_its_new_name(tmp_path):
+    recorded("demo", ["x"], lambda: {"n": 1}, results=tmp_path)
+    finished = (tmp_path / "demo.json").read_bytes()
+
+    def work():
+        raise RuntimeError("out of memory")
+
+    with pytest.raises(RuntimeError, match="out of memory"):
+        recorded("demo", ["x"], work, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == finished
+    kept = json.loads((tmp_path / name).read_text("utf-8"))
+    assert kept["exit_code"] == 0 and kept["result"] == {"n": 1}
+    now = read(tmp_path, "demo")
+    assert now["exit_code"] == 1 and now["result"] is None and now["set_aside"] == name
+
+
+def test_another_names_files_are_left_alone(tmp_path):
+    recorded("other", ["x"], lambda: {}, results=tmp_path)
+    before = (tmp_path / "other.json").read_bytes()
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    assert (tmp_path / "other.json").read_bytes() == before
+    assert set_aside_names(tmp_path, "other") == []
+
+
+def git_head(folder, **env):
+    """What Git itself says HEAD is for a folder, or None where Git finds no checkout."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(folder), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def test_the_commit_is_what_git_says_head_is_where_there_is_a_checkout(tmp_path):
+    head = git_head(Path(record.__file__).resolve().parent)
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    found = read(tmp_path, "demo")["commit"]
+    if head is None:  # Git finds no checkout here: nothing can be named
+        assert found == "unknown"
+    else:
+        assert re.fullmatch(r"[0-9a-f]{40}", head)
+        assert found == head
+
+
+def test_the_commit_is_unknown_where_git_finds_no_checkout(tmp_path, monkeypatch):
+    here = tmp_path / "source"
+    here.mkdir()
+    monkeypatch.setattr(record, "__file__", str(here / "record.py"))
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "no-such-git-folder"))
+    assert git_head(here) is None  # Git itself finds nothing from this folder
+    recorded("demo", ["x"], lambda: {}, results=tmp_path)
+    assert read(tmp_path, "demo")["commit"] == "unknown"

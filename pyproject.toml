@@ -59,6 +59,6 @@ select = ["E", "F", "W", "I", "B", "UP", "NPY", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-q"
+addopts = "-rs"
 filterwarnings = ["error"]
 markers = ["data: needs the downloaded images in data/ (skipped when they are absent)"]

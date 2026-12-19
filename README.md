@@ -16,6 +16,8 @@ sections yet.
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
 - [`docs/drawn-cracks.md`](docs/drawn-cracks.md): how test cracks are drawn, and how far they can be trusted.
+- [`docs/image-quality.md`](docs/image-quality.md): how pixels are made coarser, and the choices fixed in advance.
+- [`docs/blind-labels.md`](docs/blind-labels.md): how crops are picked at random with known odds, hidden for labelling by hand, and weighted back.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 - [`docs/checks.md`](docs/checks.md): how the work is checked, and the numbers fixed before the results.
 
@@ -28,6 +30,8 @@ uv sync
 uv run pytest
 uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never committed
 uv run errorbudget check    # every number in docs/data.md
+uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
+uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 ```
 
 Tests that read the images are skipped until they are downloaded.
@@ -40,6 +44,7 @@ uv sync --all-groups
 uv run errorbudget realism stored    # can drawn cracks be told from real ones?
 uv run errorbudget train stored      # train with the stored section held out
 uv run errorbudget detect stored     # does that model find drawn and real cracks alike?
+uv run errorbudget map initial       # how much of every crop of a section a trained model marks
 uv run errorbudget cell-timing       # time a cell model at two discharge rates
 ```
 

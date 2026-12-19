@@ -8,9 +8,11 @@ What shows that a change is right, and the numbers the project has fixed in adva
 uv run ruff check . && uv run pytest -q
 ```
 
-Run from the top folder. Exit 0 means lint and every test passed; any other exit is not a pass.
-Tests that read the images are skipped until the data are downloaded, so a run with skipped tests has not checked the data: read the summary line.
-It took 123 seconds on a laptop with the data present.
+Run from the top folder. Exit 0 means lint passed and no test failed; any other exit is not a pass.
+The last line of the output counts the tests (`N passed in Xs`, or `N passed, M skipped in Xs`), and a short list above it gives the reason for each skipped test.
+Tests that read the images are skipped until the data are downloaded, so a run that reports any skipped test has not checked the data.
+The automatic run on GitHub does not download the images or install torch: its data tests and the classifier test are skipped, and that run does not check the data.
+How long the command takes depends on the machine and on whether the graphics card is busy.
 
 ## What each check proves
 
@@ -18,6 +20,8 @@ It took 123 seconds on a laptop with the data present.
 | --- | --- | --- |
 | `ruff check .` | The code meets the lint rules in `pyproject.toml`. | That it is right. |
 | Tests with known answers (`test_cracks`, `test_measure`, `test_implant`, `test_place`) | Measuring and drawing code gives the known answer on built cases. | That real images behave like the built cases. |
+| Tests with known answers (`test_degrade`, `test_record`) | Coarsening gives the known answer on built blocks and strips, measurements are in nanometres, and the results file holds every field and a hash that follows the result. With the data present: ratios at full sharpness are exactly 1 and a real tile keeps its mean grey level. | That a coarsened image is what a coarser microscope would give. |
+| Tests with known answers (`test_crops`) | The frame holds the squares that fit; a score on a cut goes to the upper group; a draw takes the asked number without repeats, and the average of the weighted estimates is the true total of a built population, also with a group of zeros; windows are shifted and chosen as stated; exported files hold only the picture, numbered out of frame order, and the key maps every name back; labels weighted by hand give the hand-counted area and length. With the data present: a real frame has the predicted number of crops and an exported crop equals the same cut of the section. | That the model's marks are good, that a picture cannot be told from its brightness and noise, or anything about the `map` command, which needs the graphics card. |
 | `test_real_data` | The downloaded data match what was published: grid, labels, repeats, coverage. | Anything about a model's results. |
 | A recorded run (training, detection, the final run) | What it printed, at that commit, as written to its results file. | Any other commit, or a run cut short. |
 
@@ -40,7 +44,7 @@ These were written before the results they judge. A failed prediction is a resul
 ## The deciding check for a change
 
 Check out the change's exact commit, with the data present, and run the one command.
-A pass is exit 0 with no test skipped for missing data.
+A pass is exit 0 and a summary line that reads `N passed in Xs`, with zero skipped: no test skipped for missing data.
 For a change that produces numbers, each number must trace to a results file from that commit.
 
 ## What no command can prove

@@ -1,0 +1,104 @@
+# Blind labels
+
+Study 3 corrects a section's crack total with a few crops labelled by hand. The crops are picked at
+random, more often where a model sees cracks, and labelled without knowing which section they come
+from. This page says how the picking, the hiding and the weighting back work. **The numbers that
+drive it (crop size, where the groups are cut, how many crops each section gets) are not chosen yet,
+and no result is reported here.** Only the code is written, and it is tested on built examples.
+
+## The frame
+
+The frame of a section is every square crop of one size that lies wholly inside the chosen
+coatings (top, bottom or both). A coating spans a range of rows and every column of the section's
+whole image. Squares are laid from the coating's first row and the left edge, side by side without
+overlap; a strip too narrow for a whole square is left out. Every crop in the frame can be picked.
+
+The crop size should divide 1,024, the side of the window the model reads. A size that does not
+divide it is refused when the section is mapped if some crop then fits whole in no window; it is
+not refused otherwise, so choose a divisor.
+
+## Groups, odds and weights
+
+1. **Score.** A model reads the whole section. A crop's score is the share of its pixels the model
+   marks as any crack class.
+2. **Group.** Cut points, given as input, split the scores. A crop's group is the number of cut
+   points its score is at or above, so a score exactly on a cut goes to the upper group and a score
+   of zero goes to group 0.
+3. **Draw.** Inside each group, a simple random sample without replacement, from a seed. The number
+   taken from each group is also an input.
+4. **Odds and weight.** A picked crop's odds are the number taken from its group over the number in
+   it. Its weight is one over its odds: a crop picked at odds of one in twenty stands for twenty crops.
+
+**Crops where the model marks nothing stay in the frame with odds above zero.** They sit in group 0,
+and group 0 must be given at least one crop to take. If they were left out, cracks the model misses
+would never be labelled, and the total could not be corrected for them. The draw refuses any plan that
+gives a group that holds crops no odds at all.
+
+**The estimate.** The sum of each picked crop's value times its weight is an unbiased estimate of
+the total of that value over the whole frame: the average over many draws is the true total. The
+test builds a population of 1,000 values in three groups, one of them all zeros, takes unequal numbers
+from each, and checks that the average of 4,000 estimates is within four standard errors of the true
+total, while the same picks with one common weight miss it by far more.
+
+## What the export hides
+
+The picked crops are written as 8-bit greyscale PNG files named `crop-0001.png`, `crop-0002.png`, and so
+on. The numbering is shuffled from a seed, so a number says nothing about section, coating, place or
+group. A file holds the picture and nothing else: no text, creation time, camera or other extra block.
+All the crops are in one folder, with every section together. A test reads the written files and finds
+no such block and no section name.
+
+A separate **key** (`key.json`, written outside the folder of pictures, never inside it) maps each name
+back to section, coating, row, column, size, group, odds and weight. Whoever labels does not see it.
+
+What the export cannot hide is the picture itself. Sections differ in brightness and noise, and the
+pixels are exactly the image's. If a person can tell sections apart by looking, the labelling is only
+as blind as that.
+
+## Labels
+
+For `crop-0001.png`, the label is `crop-0001-label.png`: an RGB picture of the same size as the crop,
+black (0 in all three channels) wherever there is no crack, in the same folder. Red above 0 marks
+an in-grain crack, green a hairline crack, blue an open crack, the order of the classes elsewhere in
+this repository. A label of another size, or not in colour, is refused. A crop with no label file is reported as missing, and totals are not computed until every
+crop has one, because a total from some of the crops would be too small.
+
+Each label is measured as the model's marks are, converted with the section's pixel size, multiplied by
+the crop's weight and added up. The result is the estimated total crack area (nm squared) and length
+(nm) over the whole frame, per section and class, with the number of crops behind it.
+
+## Commands
+
+```bash
+uv run errorbudget map initial                          # needs a trained model and the graphics card
+uv run errorbudget pick --plan plan.json --out results/blind    # draw, export, record
+```
+
+`map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
+model file's name and hash, and for each crop its coating, row, column and marked shares) and records
+it like every run. `pick` reads those files and a plan:
+
+```json
+{
+  "size": 256,
+  "coatings": ["top", "bottom"],
+  "seed": 0,
+  "sections": {
+    "initial": {"cuts": [0.01, 0.1], "take": [10, 10, 10]}
+  }
+}
+```
+
+The values above only show the shape of the file; none is chosen. `take` has one more entry than
+`cuts`. It writes the pictures to `results/blind/crops/` and the key to `results/blind/key.json`
+(`results/` is ignored by Git), and records the plan, the hashes of the map files and the number of
+crops in and taken from each group in `results/pick.json`, but not the key. The folder given to
+`--out` must be new or empty.
+
+## What is tested, and what is not
+
+The picking, the odds and weights, the estimate, the scoring of crops from windows, the export, the
+reading of labels and the weighted totals are tested on built images and built populations with answers
+worked by hand (`tests/test_crops.py`). With the images present, the frame of a real section has the
+predicted number of crops and an exported real crop equals the same cut of the section. The `map`
+command, which needs the model and the graphics card, has not been run.

@@ -25,5 +25,7 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
+      # The images are not downloaded here, so the tests that read them are skipped and this
+      # run does not check the data. The counts and the reason for each skip are printed.
       - name: Tests that need no downloaded images
-        run: uv run pytest
+        run: uv run pytest -q
