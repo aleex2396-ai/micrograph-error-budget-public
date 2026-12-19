@@ -256,7 +256,8 @@ def train(
 
     Only the four models fixed in advance may be trained at a coarser pixel size (see
     `paths.check_retrained`). Everything else is as at full sharpness, the crop aside: a crop is
-    `CROP` pixels, or where a coarse tile is smaller the largest multiple of 32 that fits (`crop_side`).
+    `CROP` pixels, or where a coarse tile is smaller the largest multiple of 32 that fits
+    (`crop_side`).
     """
     check_retrained(held_out, seed, pixel_nm)
     if not torch.cuda.is_available():
