@@ -317,6 +317,21 @@ def test_a_sharp_edge_blurred_by_s_has_a_fitted_width_of_s_within_three_per_cent
     assert fitted_width(out[8]) == pytest.approx(sigma, rel=0.03)
 
 
+def test_the_weights_of_a_blur_have_the_spread_asked_but_a_little_less_at_half_a_pixel():
+    # The slope of a blurred step is the blur's weights. At 0.5 pixel the Gaussian sampled at whole
+    # pixels has weights 1 : exp(-2) : exp(-8) : ..., whose spread (root of the weighted mean of the
+    # squared distance) is 0.4637 by hand; from 0.75 up it is the dial.
+    weights = np.exp(-(np.arange(-5, 6) ** 2) / (2 * 0.5**2))
+    by_hand = float(np.sqrt((weights * np.arange(-5, 6) ** 2).sum() / weights.sum()))
+    assert by_hand == pytest.approx(0.4637, abs=1e-4)
+    for sigma, expected in ((0.5, by_hand), (0.75, 0.75), (1.0, 1.0), (2.0, 2.0)):
+        edge = np.zeros((4, 128), np.uint8)
+        edge[:, 64:] = 255
+        slope = np.diff(degrade.blur(edge, sigma)[2].astype(float))
+        at = np.arange(len(slope)) - (slope * np.arange(len(slope))).sum() / slope.sum()
+        assert np.sqrt((slope * at**2).sum() / slope.sum()) == pytest.approx(expected, rel=0.02)
+
+
 def test_blurring_by_s1_then_s2_equals_blurring_by_the_root_of_the_sum_of_squares():
     image = textured(5, shape=(80, 80))
     first, second = 1.2, 1.6

@@ -100,6 +100,90 @@ type, the ratios of length and area to full sharpness at each pixel size, each q
 Prediction 2 is met. It is run once, from a clean commit, after the models are trained; a run cut short is not a
 result. No number from it is written on this page by hand.
 
+## Other ways an image falls short
+
+These five ways of making an image worse are simulated by software on the published images; none is a measurement of a microscope.
+They are blur, noise, low contrast, charging streaks and ion-milling stripes, each a function in `src/errorbudget/degrade.py`
+from an 8-bit image to an 8-bit image of the same shape, with one number (the dial) for how strong it is. This section
+says what each dial means, what each strength rests on, and which conditions are fixed. The strengths and the pairs below were
+written down before any model read a degraded image and are not tuned afterwards. **No limit is reported here, no model has read
+a degraded image, and no real image was degraded for this section, so it holds no picture and no figure from a real image.**
+
+### The five, and what the strengths rest on
+
+| Function | The dial | What it does | What its strengths rest on |
+| --- | --- | --- | --- |
+| `blur` | extra blur: the standard deviation, in pixels, of a Gaussian | Smooths the image by that much more, on top of the blur it already has. Borders reflect. Blurring by `a`, then by `b`, is blurring by the square root of `a` squared plus `b` squared. | **The blur fitted on each section** (`appearance.fit_look`): its narrow Gaussian, whose standard deviation is in pixels of that section's own grid. `degrade.fitted_multiple(sigma, look)` gives a strength as a multiple of it once a section has been fitted. No fit was run for this piece, so this page states no fitted value. |
+| `noise` | standard deviation, in grey levels | Adds independent Gaussian noise to every pixel, from a seed or a NumPy generator. | **Simulated.** Nothing measured. |
+| `low_contrast` | a share from 0 to 1 | Pulls every grey level towards the image's mean by that share of its distance, so a difference between two levels shrinks to (1 minus the share) of itself and the mean stays. | **Simulated.** Nothing measured. |
+| `streaks` | strength, in grey levels | Along each scan row, a step from one pixel to the next leaves a trail on the pixels after it, in that row only: the dial times the step's height as a share of 255, dying away as `exp(-distance / 32)` with the length 32 pixels (the constant `STREAK_LENGTH`). A step to brighter leaves a bright trail, to darker a dark one; the trails of all earlier steps in the row add. | **Simulated.** No measured streak strength is used, and the length of 32 pixels was chosen, not measured. |
+| `stripes` | strength, in grey levels | Adds one value to every pixel of each column. The values come from seeded white noise smoothed over 16 columns (`STRIPE_SMOOTHING`), set to mean 0 and to a standard deviation across the columns equal to the dial, before rounding. | **Simulated.** No measured stripe strength is used, and the 16 columns were chosen, not measured. |
+
+Why the four are simulated: the published images were contrast-stretched and clipped at black (see [`data.md`](data.md)), so the dose
+and the detector noise that made them cannot be recovered from them. A noise level, a loss of contrast, a charging streak and a
+milling stripe cannot be read off them either, so no measured value of any of the four is used.
+
+On a textured image every small step between neighbouring pixels leaves a small trail, and the trails add: the effect of `streaks` is
+then the strength times the row's slope (as a share of 255), smoothed along the row with the length of 32 pixels. Only a clear step
+leaves a clear streak.
+
+### Rounding, keeping within range, and what is cut off
+
+All five work in floating point on the image and round half away from zero at the end (0.5 becomes 1, 2.5 becomes 3), then keep the
+result within 0 to 255. Each returns the image alone, or with `count=True` the image and the share of pixels that keeping within
+range changed (their rounded value was below 0 or above 255). A dial of zero returns the input unchanged, bit for bit, with a share of 0.
+`blur` and `low_contrast` never leave the range of the image, so they cut nothing off.
+
+**Added noise is cut off at black where the image is already black.** 28% to 30% of each panorama sits at exactly grey level 0 (see
+[`data.md`](data.md)), and a black pixel can only gain from added noise: about half of its draws fall below 0 and are lost, so in
+those regions the result is not Gaussian noise of the asked spread. Streaks and stripes are cut off in the same way wherever they
+push a pixel below 0 or above 255. The share is reported with `count=True` (for a condition, one share per step) whenever a
+condition is run; it is not assumed small. The result is also whole grey levels anywhere from 0 to 255, where the published images use only 63 to 72 of the 256.
+
+The dial is the standard deviation of the Gaussian as `scipy.ndimage.gaussian_filter` takes it. On the pixel grid the
+weights are the Gaussian sampled at whole pixels, and at a blur of 0.5 pixel their own spread is 0.46 pixel, a little under the
+dial; at 0.75, 1 and 2 pixels the spread of the weights is within 0.1% of the dial (both computed from the weights, before rounding).
+
+### The conditions, fixed in advance
+
+`degrade.conditions()` returns this list, always the same, 15 single conditions and 3 pairs, each a name and its steps in the order
+applied. `degrade.apply(image, condition, seed, nm_per_px)` applies one to an image; the same seed gives the same image, and every
+step that draws random numbers has its own generator made from the seed and the step's place.
+
+| Name | Steps, in order | The strength means |
+| --- | --- | --- |
+| `blur-0.5`, `blur-1`, `blur-2` | `blur` | 0.5, 1 or 2 pixels of extra blur |
+| `noise-5`, `noise-10`, `noise-20` | `noise` | 5, 10 or 20 grey levels |
+| `low-contrast-0.25`, `low-contrast-0.5`, `low-contrast-0.75` | `low_contrast` | a quarter, a half or three quarters of the way to the mean |
+| `streaks-10`, `streaks-20`, `streaks-40` | `streaks` | 10, 20 or 40 grey levels |
+| `stripes-5`, `stripes-10`, `stripes-20` | `stripes` | 5, 10 or 20 grey levels |
+| `coarsen-45+noise-10` | coarsen to 45 nm, then `noise` 10 | coarser pixels with noise |
+| `coarsen-45+blur-1` | coarsen to 45 nm, then `blur` 1 | coarser pixels with blur |
+| `streaks-20+noise-10` | `streaks` 20, then `noise` 10 | charging with detector noise |
+
+The three pairs are chosen by what trades against what at the microscope: coarser pixels with noise, coarser pixels with blur, and
+noise with streaks. In the pair of streaks and noise, streaks come first and noise is added to the streaked image, because the
+charge builds in the specimen before the detector reads it; this order is a choice, not a measurement. In a pair with coarsening, the coarsening comes first, by averaging as `coarsen` does it for Prediction 2 (the
+result smaller and not rounded), and the second step works on the coarsened grid, in coarsened pixels. So `blur-1` after coarsening to 45 nm
+is a blur of one 45 nm pixel, about two pixels of the original grid (22.3 nm each), not one. Coarsening to a size needs the image's own
+pixel size, passed as `nm_per_px`.
+
+### What this does and does not show
+
+It shows that each function does what its row says, with the dial in the stated unit, on built images (below). It does not show that
+a degraded image is what a worse microscope would give: the images are the published ones with a simulated fault added. The
+conditions are only listed here; running them with a model is a later piece, and so are the limits and any picture.
+
+`tests/test_degrade.py` checks, on built images: a dial of zero returns the input bit for bit; a sharp step edge blurred by `s` has a
+fitted width of `s` within 3%, and blurring by `a` then `b` equals blurring by the root of the sum of squares within one grey level away
+from the borders; noise on flat mid-grey has the asked standard deviation within 2% and a mean shift under 0.5 grey level, the same seed
+gives the same image and another seed another; low contrast turns two levels `a` and `b` into levels whose difference is
+(1 minus the share) times `b` minus `a` within rounding, and keeps the mean; stripes change every column by one value down its whole
+length, with the standard deviation of the change equal to the strength within 5%, and nothing else; streaks change only the pixels
+after a step in the same row, the first one by the strength within rounding after a full-range step, and the trail is under 5% of that
+after three times the length; no pixel is clipped on mid-grey, and the share clipped on an image with a black region equals a hand count;
+the list of conditions is the same every time, every name is unique and every entry can be applied. See [`checks.md`](checks.md).
+
 ## Result of Prediction 2
 
 **Prediction 2 is not met: no crack type passes, and two of the three were needed.** Scored on averaging, on
@@ -159,8 +243,8 @@ Source: `result.score.sample.types` in the same file. **Not scoring.**
 
 This is what pixel size alone does to the published labels (the first piece above). It does not say what a
 model finds, and it is not part of the score. The figures come from `results/coarsen-initial.json`,
-`results/coarsen-cycled.json` and `results/coarsen-stored.json`, each run once at commit `92699d9` with exit
-code 0 and a clean tree, on 19 December 2026 (the fields `commit`, `uncommitted_changes`, `exit_code`, `start` and `end` of each file).
+`results/coarsen-cycled.json` and `results/coarsen-stored.json`, each written by one run at commit `92699d9` with exit
+code 0 and a clean tree, on 19 December 2026, as recorded in the fields `commit`, `uncommitted_changes`, `exit_code`, `start` and `end` of each file; these runs have no separate run record.
 
 **This sum is computed from the three files; it is not itself in a results file.** The rule sums totals over
 the sections and then divides, so the same is done here. For crack type `c`, quantity `q` (length in nm, or area in nm²),
