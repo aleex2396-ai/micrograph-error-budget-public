@@ -40,9 +40,9 @@ how each step ended (voltage limit, current cut-off, time limit), and:
 | Value | Used | Where it comes from |
 | --- | --- | --- |
 | Model and parameter set | DFN, `Chen2020`, isothermal at 25 degrees C | Chosen here; the set is another cell's |
-| Nominal capacity | 3.4 Ah (the set's own is 5 Ah; the electrode width is scaled by 0.68) | The stored cell's rated capacity as noted in this project (not re-checked against the cell's published description here) |
+| Nominal capacity | 3.4 Ah (the set's own is 5 Ah; the electrode width is scaled by 0.68) | The paper that describes the dataset gives the stored cell as a 3,400 mAh pouch cell (Tegetmeyer-Kleine and others, arXiv 2608.27162, version 2, and its supplement; cited as in [label-record.md](label-record.md)). The rescaling is by electrode width only (factor 0.68); coating thickness and loading are not varied yet |
 | Voltage limits | 2.5 V and 4.2 V, both arguments | The parameter set's own. The set is not valid up to 4.35 V, the real cell's rating, so it is not pushed there |
-| Charge current | The discharge's own C-rate, an argument | Assumed. See the next section |
+| Charge current | The discharge's own C-rate, an argument | Assumed. In a healthy cell (no added resistance), charged at the discharge's own rate with no hold it delivers 3.4337 Ah at C/15 and 3.1588 Ah at C/3; charged at C/3 for both it delivers 3.1897 Ah and 3.1588 Ah with no hold, and 3.4430 Ah and 3.4121 Ah with a hold. The charge protocol alone therefore moves the gap between the two rates from about 1% to about 8% in a healthy cell, and how the real cell was charged is not published |
 | Hold cut-off | C/20 | Assumed |
 | Rest | 1 hour | Assumed |
 | Start | Empty: at rest at the lower limit's voltage | Assumed |
@@ -54,7 +54,7 @@ how each step ended (voltage limit, current cut-off, time limit), and:
 
 - **How it was charged before the tests** (current, whether it was held at the upper limit, to what voltage) is
   not published. The model's charge is therefore an assumption, and the figures below show it matters.
-- **The voltage limits during the tests.** The cell is noted as rated 3.0 to 4.35 V; the limits used in the tests are not
+- **The voltage limits during the tests.** The paper gives the cell as rated 3.0 to 4.35 V (and 60 milliohm when new); the limits used in the tests are not
   published. The model's upper limit (4.2 V) is lower than the rating.
 - **How long it was stored**, and in what state, is not published.
 
