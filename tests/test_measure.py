@@ -69,7 +69,7 @@ def test_both_width_rules_against_the_drawn_width(width):
 
 BAND_LENGTH = 100.0
 CANVAS = 120
-WIDTHS = (1, 1.41, 2, 2.83, 3, 4, 4.24, 6)
+WIDTHS = (1, 1.2, 1.41, 1.5, 2, 2.2, 2.5, 2.83, 3, 3.5, 4, 4.24, 5, 6)
 ANGLES = tuple(range(0, 91, 5))
 SHIFTS = ((0.0, 0.0), (0.5, 0.5), (0.13, 0.71), (0.1, 0.3))  # (rows, columns), in pixels
 CUTS = ("square", "pixel", "diagonal")
@@ -128,18 +128,24 @@ def grid_cases():
 
 
 STATED = {
-    # width: (the error of largest size, the mean signed error) of length over drawn length, over
-    # the 228 bands of each width, each as a fraction of the drawn length. The same numbers are in
-    # the module text of `measure`, and an independent sweep (every band drawn at 16 x 16 samples
+    # width: (worst error short, worst error long, mean signed error) of length over drawn length,
+    # over the 228 bands of each width, each as a fraction of the drawn length. The same numbers
+    # are in the text of `measure`, and an independent sweep (every band drawn at 16 x 16 samples
     # a pixel, each thinning called on its own) found the same to the last digit.
-    1: (-0.08044, -0.01828),
-    1.41: (-0.08044, -0.01783),
-    2: (-0.08044, -0.01951),
-    2.83: (-0.08880, -0.02225),
-    3: (-0.08880, -0.02037),
-    4: (-0.10220, -0.02160),
-    4.24: (-0.10220, -0.01963),
-    6: (-0.11836, -0.01202),
+    1: (-0.08044, 0.02440, -0.01867),
+    1.2: (-0.08044, 0.02440, -0.01818),
+    1.41: (-0.08224, 0.02440, -0.02042),
+    1.5: (-0.09564, 0.02440, -0.02024),
+    2: (-0.08044, 0.02440, -0.01993),
+    2.2: (-0.08044, 0.02732, -0.01974),
+    2.5: (-0.08880, 0.02732, -0.02073),
+    2.83: (-0.08880, 0.02732, -0.02526),
+    3: (-0.08880, 0.02832, -0.02324),
+    3.5: (-0.08880, 0.03124, -0.02080),
+    4: (-0.10220, 0.03516, -0.02274),
+    4.24: (-0.11852, 0.03516, -0.02100),
+    5: (-0.10220, 0.06524, -0.01633),
+    6: (-0.11836, 0.09468, -0.01224),
 }
 
 
@@ -192,8 +198,9 @@ def test_the_stated_worst_and_mean_error_of_each_width_are_what_the_grid_gives(g
     2.5% long. The tests assert this error, the raw one."""
     errors = np.array([e for case, e in grid_errors.items() if case[0] == width])
     assert len(errors) == len(ANGLES) * len(SHIFTS) * len(CUTS)
-    worst, mean = STATED[width]
-    assert errors[np.argmax(np.abs(errors))] == pytest.approx(worst, abs=1e-4)
+    short, long, mean = STATED[width]
+    assert errors.min() == pytest.approx(short, abs=1e-4)
+    assert errors.max() == pytest.approx(long, abs=1e-4)
     assert errors.mean() == pytest.approx(mean, abs=1e-4)
 
 
@@ -289,8 +296,12 @@ def test_the_earlier_name_is_what_main_measured_on_200_random_masks_field_for_fi
 def test_the_newer_name_never_reads_a_crack_shorter_than_the_earlier_and_counts_alike():
     rng = np.random.default_rng(7)
     longer = 0
-    for _ in range(100):
+    for turn in range(100):
         mask = random_mask(rng)
+        if turn % 10 == 0:  # a band the earlier thinning collapses, among the others
+            mask[:CANVAS, :CANVAS] |= drawn_band(1.41, 45, (0.1, 0.3))[
+                : mask.shape[0], : mask.shape[1]
+            ]
         old, new = measure(mask, length="2026-12-18"), measure(mask, length="2026-12-20")
         assert (new.count, new.area) == (old.count, old.area)
         assert new.length >= old.length - 1e-9
@@ -298,7 +309,7 @@ def test_the_newer_name_never_reads_a_crack_shorter_than_the_earlier_and_counts_
     assert longer > 0  # the bands this was made for are among them
 
 
-def test_each_crack_takes_the_longer_of_its_two_skeletons_whatever_stands_beside_it():
+def test_each_crack_is_judged_alone_whatever_stands_beside_it():
     """Two bands in one mask: one the earlier thinning loses, one it reads well. Together they
     read as the sum of what each reads alone."""
     lost = drawn_band(1.41, 45, (0.1, 0.3))  # the earlier thinning reads 0
@@ -335,9 +346,47 @@ def test_the_weights_of_the_steps_are_the_kulpa_constants_and_are_not_changed():
 
 def test_the_module_text_states_the_worst_and_mean_error_of_every_width():
     lines = [line.split() for line in (measuring.__doc__ or "").splitlines()]
-    widths = next(line for line in lines if line[:2] == ["width", "px"])[2:]
-    worst = next(line for line in lines if line[:1] == ["worst"] and len(line) == 9)[1:]
-    mean = next(line for line in lines if line[:1] == ["mean"] and len(line) == 9)[1:]
-    assert widths == [f"{w:g}" for w in STATED]
-    assert worst == [f"{w:+.1%}" for w, _ in STATED.values()]
-    assert mean == [f"{m:+.1%}" for _, m in STATED.values()]
+    start = next(i for i, line in enumerate(lines) if line[:2] == ["width", "px"])
+    stated = {}
+    for line in lines[start + 1 : start + 1 + len(STATED)]:
+        stated[line[0]] = line[1:]
+    assert list(stated) == [f"{w:g}" for w in STATED]
+    for width, (short, long, mean) in STATED.items():
+        assert stated[f"{width:g}"] == [f"{short:+.1%}", f"{long:+.1%}", f"{mean:+.1%}"]
+
+
+def test_a_crack_that_skeletonize_reads_well_keeps_exactly_its_earlier_length():
+    """Only a crack the earlier thinning has collapsed (under three quarters of what `lee` reads)
+    is measured differently, so on every other crack the two names agree to the last digit."""
+    rng = np.random.default_rng(31)
+    same = rescued = 0
+    for _ in range(60):
+        labelled, count = ndimage.label(random_mask(rng), structure=np.ones((3, 3), bool))
+        for number in range(1, count + 1):
+            crack = labelled == number
+            old = measure(crack, length="2026-12-18").length
+            lee = skeleton_length(skeletonize(crack, method="lee"))
+            new = measure(crack).length
+            if old < measuring.COLLAPSED * lee:
+                assert new == lee
+                rescued += 1
+            else:
+                assert new == old
+                same += 1
+    assert same > 100 and rescued > 0
+
+
+def test_a_crack_widened_by_half_a_pixel_is_not_read_ten_per_cent_longer():
+    """Why the lee skeleton is not taken wherever it is longer: on this crack, drawn 80 long and
+    1.2 wide and then widened by half a pixel (as tests/test_edges.py does), its centre line
+    zigzags, with 37 diagonal steps where the other thinning has 13, and reads 8% to 12% long."""
+    from errorbudget.edges import shift_edges
+
+    for phase in ((0.37, 0.21), (0.11, 0.29), (0.13, 0.71)):
+        narrow = drawn_band(1.2, 10, phase)
+        wide = shift_edges(narrow, 0.5) >= 0.5
+        old = measure(wide, length="2026-12-18").length
+        lee = skeleton_length(skeletonize(wide, method="lee"))
+        assert lee > 1.08 * old
+        assert measure(wide).length == old
+        assert measure(wide).length / measure(narrow).length == pytest.approx(1.0, abs=0.05)

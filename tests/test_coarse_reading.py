@@ -531,7 +531,7 @@ def diagonal_image(n: int) -> np.ndarray:
     return np.where(band, 255, 0).astype(np.uint8)
 
 
-PINNED_DIAGONAL_RESULT_HASH = "1dc926bb5c184a13b67ec2ec578f5122c471960e771d0322f690cfd6ef861685"
+PINNED_DIAGONAL_RESULT_HASH = "02141fb6a7114555b69e158f55c8e785e62902f280def2cc087737e5c0d5d2d3"
 
 
 def test_the_prediction_2_reading_with_the_length_of_20_december_is_pinned(monkeypatch, tmp_path):
