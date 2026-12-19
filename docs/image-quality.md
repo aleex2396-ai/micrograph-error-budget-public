@@ -60,8 +60,12 @@ where at least half is covered, so a crack narrower than half a coarse pixel is 
 learns from (a line one pixel wide is gone at 90 nm); the description written beside each model counts the
 labelled pixels of each class that the coarse labels hold against the full-sharpness ones. Steps, batch and seed
 are as at full sharpness. The crop is not: a tile is 1,024 pixels and has 506 to 509 at 45 nm and 253 or 254 at
-90 nm, fewer than the 512 of a full-sharpness crop, so the crop is the whole of the smallest coarse tile and
-covers about twice (45 nm) or four times (90 nm) the width of sample that a crop covers at full sharpness.
+90 nm, fewer than the 512 of a full-sharpness crop, so the crop is the largest multiple of 32 (the network's total
+stride) that fits inside the smallest coarse training tile, drawn at random positions as at full sharpness: 480
+coarse pixels at 45 nm and 224 at 90 nm. A crop of 480 pixels at 45 nm covers 1.9 times the width of sample of a
+full-sharpness crop and one of 224 at 90 nm covers 1.8 times, and the network sees fewer pixels in each (480 by 480
+and 224 by 224 against 512 by 512), so the retrained models differ from the full-sharpness ones in more than pixel
+size; this is one reason they are shown beside and do not score.
 The reading (`errorbudget coarsen-read ... --retrained`) hands such a model the section's tiles made coarser to
 its size, with no enlarging back, measures count, length and area on that coarse grid, and converts them to
 full-sharpness pixels (length times the factor, area times its square, count as it is) before taking the ratio

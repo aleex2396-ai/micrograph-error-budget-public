@@ -24,6 +24,7 @@ from errorbudget.place import particle_level
 
 ENCODER = "resnet50.a1_in1k"
 CROP = 512
+ALIGN = 32
 
 
 class UNet(nn.Module):
@@ -140,19 +141,33 @@ def _loss(sections: list[str], pixel_nm: float, tiles: list[cracks.Tile], masks:
     }
 
 
+def crop_side(sides: list[int]) -> int:
+    """The side of the crops drawn from tiles of these sides: `CROP`, or where the smallest tile is
+    smaller the largest multiple of `ALIGN` that fits inside it.
+
+    `ALIGN` is the network's total stride, 32 (five halvings of the encoder, from
+    `UNet.encoder.feature_info.reduction()`). The decoder resizes each level to the size of the one
+    above it, so any side runs, but with a multiple of 32 every level is exactly half the one above
+    and the resizing only doubles.
+    """
+    side = min(CROP, *sides) // ALIGN * ALIGN
+    if side < ALIGN:
+        raise ValueError(f"a tile of {min(sides)} pixels is too small to cut a crop from")
+    return side
+
+
 def prepare(sections: list[str], pixel_nm: float | None = None) -> Prepared:
     """Load every labelled tile of the sections as the trainer sees it (`training_tile`).
 
-    The crop is `CROP` pixels square, or the side of the smallest tile if that is less: a tile
-    coarsened to 45 nm has 506 to 509 pixels a side and one coarsened to 90 nm 253 or 254, so a
-    crop of 512 does not fit and the crop is the whole of the smallest tile. A crop then covers
-    twice (at 45 nm) or four times (at 90 nm) the width of sample of one at full sharpness.
+    The crop is `crop_side` of the tiles' sides: 512 at full sharpness, and where a coarse tile is
+    smaller (506 to 509 pixels a side at 45 nm, 253 or 254 at 90 nm) the largest multiple of 32
+    that fits, 480 and 224 on the real tiles. Crops are drawn at random positions inside the tile.
     """
     every = [t for s in sections for t in cracks.tiles(s)]
     seen = [training_tile(t, pixel_nm) for t in every]
     images = [image for image, _ in seen]
     masks = [mask for _, mask in seen]
-    crop = min([CROP, *(image.shape[0] for image in images)])
+    crop = crop_side([image.shape[0] for image in images])
     about = {} if pixel_nm is None else _loss(sections, pixel_nm, every, masks)
     return Prepared(images, masks, crop, about)
 
@@ -241,7 +256,7 @@ def train(
 
     Only the four models fixed in advance may be trained at a coarser pixel size (see
     `paths.check_retrained`). Everything else is as at full sharpness, the crop aside: a crop is
-    `CROP` pixels, or the whole of the smallest coarse tile where that is less (see `prepare`).
+    `CROP` pixels, or where a coarse tile is smaller the largest multiple of 32 that fits (`crop_side`).
     """
     check_retrained(held_out, seed, pixel_nm)
     if not torch.cuda.is_available():
