@@ -73,8 +73,9 @@ Anything else is refused. A picture of the wrong size or type (a crop that is no
 label that is not RGB or greyscale) is refused with the file and the size or type it has. A wrong
 pixel (a smoothed edge, another colour, or a label painted on a different crop) is refused with the
 file, how many pixels are wrong and the first one (`x`, `y`, counted from 0 at the top left). A crop
-with no label file is reported as missing, and totals are not computed until every crop has one,
-because a total from some of the crops would be too small.
+with no label file is reported as missing, and `weighted_totals` computes no total until every crop has
+one, because a total from some of the crops would be too small; the correction below works from the
+labels there are and says how many.
 
 Each label is measured as the model's marks are, converted with the section's pixel size, multiplied by
 the crop's weight and added up. The result is the estimated total crack area (nm squared) and length
@@ -134,12 +135,63 @@ plan's seed for `pick` and the seed of the simulated draws.
 as `plan` writes it, one list for each coating, so a coating is drawn on its own with the section's
 cut points. `pick` also accepts the results file `plan.json` itself as the plan.
 
+## Correcting the total with the labels
+
+`errorbudget correct initial --k 1 --labels results/blind/crops --key results/blind/key.json` reads
+the labels, the key and `results/map-initial.json`, and writes `results/correct-initial.json`.
+Nothing here says which `k` the final run uses: it has to be given, and both 0 and 1 work. The
+command has not been run on the real labels; it is tested on built populations and built label
+folders only (`tests/test_correct.py`).
+
+**The estimate.** For one coating of a section and one class (in-grain, hairline, open, or any of
+them):
+
+```
+estimate = k x (the model's total over every crop of the coating)
+           + sum over the labelled crops of  weight x (label - k x model)
+```
+
+The weight of a crop is one over its odds, as the key says. The model's mark of a crop is the share
+the map file gives, times the crop's pixels. Totals are areas in nm squared (marked pixels times the
+section's pixel size squared); the map holds no length, so no length is corrected. `k = 0` ignores the
+model and is the weighted total of the labels that `weighted_totals` gives. `k = 1` takes the model's
+total and adds the weighted difference between label and model, so a model that marks a steady share
+of every label is brought back to the truth while the model alone stays off. A section's total is the
+sum of its coatings'; so is its model total.
+
+**The variance.** Worked group by group, as the crops were drawn (each coating on its own, without
+replacement), and never pooled across groups. A group of N crops in the frame, of which n are
+labelled, with s squared the sample variance of d = label - k x model over those n, adds
+N squared x (1 - n / N) x s squared / n. A coating's variance is the sum over its groups, and a
+section's is the sum over its coatings, so the variances are added. The size N of a group is its
+picks in the key over their odds; the command refuses a key whose odds do not make whole groups that
+add up to the number of crops of that coating in the map file. A draw made over both coatings
+together is not supported, and such a key is normally refused by this test.
+
+**The range.** `estimate +/- t x standard error`, Student's t at 95%. The degrees of freedom are those
+of Satterthwaite's approximation over the groups: (the sum of the group terms) squared over the sum of
+(term squared over n - 1), and the output says so. A group labelled whole adds no variance and no
+degrees of freedom, whatever its size; when the variance is zero (the model equals the labels) the
+range has no width and there is no degrees-of-freedom figure. **This first range is not held at
+zero:** with few labels it can reach below it. A later piece replaces the range, for small skewed
+samples, without touching the estimate; the check of how often a range holds the truth is also
+later and is not made here.
+
+**Missing labels.** The crops were shuffled before labelling, so the labelled part of a group is still
+a random part of it. A group is worked from the crops that are labelled, as if they were the sample:
+its mean difference stands for N crops, and the output gives, beside each group, the crops in the
+frame, the number drawn, and the number used. With every label present this is the weight of the key.
+A group with one labelled crop (and more in the frame) still gives a total, but no range, and neither
+does any total that holds it: the range reads "not enough labels", never a width of zero. A group with
+no labelled crop gives no total either, and neither does any total that holds it.
+
 ## Commands
 
 ```bash
 uv run errorbudget map initial                          # needs a trained model and the graphics card
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored
 uv run errorbudget pick --plan results/plan.json --out results/blind    # draw, export, record
+uv run errorbudget correct initial --k 1 --labels results/blind/crops --key results/blind/key.json
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
@@ -171,4 +223,5 @@ on the real map files. The picking, the odds and weights, the estimate, the scor
 reading of labels and the weighted totals are tested on built images and built populations with answers
 worked by hand (`tests/test_crops.py`). With the images present, the frame of a real section has the
 predicted number of crops and an exported real crop equals the same cut of the section. The `map`
-command, which needs the model and the graphics card, has not been run.
+command, which needs the model and the graphics card, has not been run. The correction (`tests/test_correct.py`) is tested on
+built populations and built label folders, and has not been run on any real label.
