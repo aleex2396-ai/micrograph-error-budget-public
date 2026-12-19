@@ -12,7 +12,10 @@ degrees of freedom of Satterthwaite's approximation over the groups. It is not h
 standard error of the logarithm is carried over from the standard error of the estimate by the
 delta method: (standard error) / estimate. The range is exp(log estimate -/+ t x that), so it never
 reaches below zero. For an estimate at or below zero the logarithm is not defined: no range, and
-the reason is given.
+the reason is given. When t x (standard error) / estimate is too large for the exponent to be a
+float (above `LARGEST_EXPONENT`), the range has no upper end: the upper end is infinity, the lower
+end is 0.0, and `correct` says so in the status and writes the upper end as null with
+`unbounded_above` true (JSON has no infinity).
 
 `rescaled-bootstrap` (Rao and Wu): within each group of N crops of which n are labelled and have
 the differences d = label - k x model, draw n - 1 of the labelled crops with replacement and take
@@ -37,6 +40,9 @@ from scipy import stats
 METHODS = ("t", "log-t", "rescaled-bootstrap")
 DRAWS = 2000
 """Bootstrap replicates, unless the caller says otherwise."""
+LARGEST_EXPONENT = 700.0
+"""exp of more than this is not a float (about 709.78 is the limit), nor is its product with most
+estimates; a log-t range whose exponent passes it has no upper end."""
 MIN_DRAWS = 200
 """Fewer replicates than this cannot place a percentile at 2.5% in any useful way."""
 
@@ -66,17 +72,21 @@ def t_range(estimate: float, standard_error: float, df: float, level: float) -> 
 
 
 def log_t_range(estimate: float, standard_error: float, df: float, level: float) -> dict | None:
-    """exp(log estimate -/+ t x standard error / estimate); None if the estimate is not above 0."""
+    """exp(log estimate -/+ t x standard error / estimate); None if the estimate is not above 0.
+    When the exponent is too large for a float the upper end is infinity and the lower end 0.0,
+    and `unbounded_above` is true."""
     if not estimate > 0:
         return None
     t = float(stats.t.ppf(0.5 + level / 2, df))
     log_se = standard_error / estimate
-    return {
-        "lower": float(estimate * math.exp(-t * log_se)),
-        "upper": float(estimate * math.exp(t * log_se)),
-        "t_multiplier": t,
-        "log_standard_error": float(log_se),
-    }
+    exponent = t * log_se
+    found = {"t_multiplier": t, "log_standard_error": float(log_se), "unbounded_above": False}
+    if exponent > LARGEST_EXPONENT:
+        return {**found, "lower": 0.0, "upper": math.inf, "unbounded_above": True}
+    upper = float(estimate * math.exp(exponent))
+    if not math.isfinite(upper):  # a huge estimate times a large exponent
+        return {**found, "lower": 0.0, "upper": math.inf, "unbounded_above": True}
+    return {**found, "lower": float(estimate * math.exp(-exponent)), "upper": upper}
 
 
 def bootstrap_estimates(

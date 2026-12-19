@@ -139,17 +139,40 @@ def read_population(path, coating: str | None = None) -> Population:
 # ---- the count ---------------------------------------------------------------------------------
 
 
+def _quantile(sorted_values: list[float], q: float) -> float | str:
+    """The q-th quantile by linear interpolation between ranks, as `numpy.quantile` gives it. When
+    the rank needs a width that is unbounded (infinite) the answer is the word "unbounded", never a
+    NaN: it is a number when the rank falls on, or between, numbers."""
+    position = q * (len(sorted_values) - 1)
+    low, high = math.floor(position), math.ceil(position)
+    fraction = position - low
+    if fraction == 0 or low == high:
+        value = sorted_values[low]
+        return "unbounded" if math.isinf(value) else value
+    if math.isinf(sorted_values[high]):
+        return "unbounded"
+    return sorted_values[low] + fraction * (sorted_values[high] - sorted_values[low])
+
+
 def count_holds(true_total: float, found: Sequence[tuple[float, float] | None]) -> dict:
     """Count, over repeats, how often a range holds the true total. `found` has one entry for each
-    repeat: `(lower, upper)`, or None when the repeat gave no range. A repeat with no range does
-    not hold the truth; it is counted apart as well."""
+    repeat: `(lower, upper)` (an upper end of infinity is a range with no upper end), or None when
+    the repeat gave no range. A repeat with no range does not hold the truth; it is counted apart
+    as well. A range with no upper end does hold it when the lower end is at or below it, and is
+    counted apart too ("unbounded"). The median and the 90th percentile of the widths over the true
+    total count an unbounded width as larger than any number: they are the word "unbounded" when
+    the rank they need falls on, or between, an unbounded width and another, and numbers
+    otherwise."""
     repeats = len(found)
     if not repeats:
         raise ValueError("no repeats to count")
     held = sum(1 for r in found if r is not None and r[0] <= true_total <= r[1])
     given = [r for r in found if r is not None]
+    unbounded = sum(1 for r in given if math.isinf(r[1]))
     share = held / repeats
-    widths = [(upper - lower) / true_total for lower, upper in given] if true_total > 0 else []
+    widths = (
+        sorted((upper - lower) / true_total for lower, upper in given) if true_total > 0 else []
+    )
     return {
         "repeats": repeats,
         "holds": held,
@@ -157,10 +180,12 @@ def count_holds(true_total: float, found: Sequence[tuple[float, float] | None]) 
         "monte_carlo_error": math.sqrt(share * (1 - share) / repeats),
         "no_range": repeats - len(given),
         "share_no_range": (repeats - len(given)) / repeats,
+        "unbounded": unbounded,
+        "share_unbounded": unbounded / repeats,
         "width_ratio": {
             "repeats": len(given),
-            "median": float(np.median(widths)) if widths else None,
-            "p90": float(np.quantile(widths, 0.9)) if widths else None,
+            "median": _quantile(widths, 0.5) if widths else None,
+            "p90": _quantile(widths, 0.9) if widths else None,
         },
     }
 
@@ -224,7 +249,12 @@ def _reason(status: str) -> str:
 
 
 def _counted(true_total: float, repeats: list[dict], k: float) -> dict:
-    found = [None if r["lower"] is None else (r["lower"], r["upper"]) for r in repeats]
+    found = [
+        None
+        if r["lower"] is None
+        else (r["lower"], math.inf if r["unbounded_above"] else r["upper"])
+        for r in repeats
+    ]
     counted = count_holds(true_total, found)
     reasons: dict[str, int] = {}
     for r in repeats:
@@ -402,16 +432,22 @@ def summary(found: dict) -> str:
     for part in ("corrected", "uncorrected"):
         one = found[part]
         width = one["width_ratio"]
+
+        def say(value):
+            return value if isinstance(value, str) else f"{value:.3g}"
+
         wide = (
             "no width to report"
             if width["median"] is None
-            else f"median {width['median']:.3g}, 90th percentile {width['p90']:.3g}"
+            else f"median {say(width['median'])}, 90th percentile {say(width['p90'])}"
         )
         reasons = "; ".join(f"{n} x {why}" for why, n in one["no_range_reasons"].items())
         lines.append(
             f"{part} (k = {one['k']:g}): holds the true total in {one['share_holding']:.1%} of "
             f"{one['repeats']} repeats (Monte Carlo error {one['monte_carlo_error']:.1%}); "
-            f"no range in {one['share_no_range']:.1%}" + (f" ({reasons})" if reasons else "")
+            f"no range in {one['share_no_range']:.1%}"
+            + (f" ({reasons})" if reasons else "")
+            + f"; unbounded above (no upper end) in {one['share_unbounded']:.1%}"
         )
         lines.append(f"  width of the range over the true total, where there is one: {wide}")
     return "\n".join(lines)

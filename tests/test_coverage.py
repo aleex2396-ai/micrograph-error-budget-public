@@ -450,7 +450,8 @@ def test_widths_with_unbounded_ones_are_numbers_where_the_ranks_fall_on_numbers(
 
 def skewed_empty_population(seed):
     """400 crops, 5% cracked (heavy-tailed), and a model that marks each cracked crop roughly and
-    also a quarter of the empty crops."""
+    also a quarter of the empty crops, with values as large as the cracks' (so the corrected
+    estimate often lies close to zero against its standard error)."""
     rng = np.random.default_rng(seed)
     truth = np.zeros(400)
     cracked = rng.choice(400, 20, replace=False)
@@ -458,7 +459,7 @@ def skewed_empty_population(seed):
     model = np.where(truth > 0, truth * rng.uniform(0.5, 1.2, 400), 0.0)
     empty = np.flatnonzero(truth == 0)
     marked = rng.choice(empty, len(empty) // 4, replace=False)
-    model[marked] = rng.lognormal(1.0, 1.0, len(marked))
+    model[marked] = rng.lognormal(5.0, 1.5, len(marked))
     return coverage.Population(truth, model, model.copy(), "built")
 
 
@@ -471,7 +472,7 @@ def test_coverage_runs_for_every_method_on_ten_seeds_of_a_skewed_empty_populatio
             12,
             1,
             method,
-            repeats=40,
+            repeats=150,
             seed=seed,
             cuts_at=(0.7, 0.9),
             allocation="equal",
@@ -483,7 +484,7 @@ def test_coverage_runs_for_every_method_on_ten_seeds_of_a_skewed_empty_populatio
             one = found[part]
             assert one["unbounded"] <= one["holds"]  # an unbounded range holds the truth
             assert one["unbounded"] == 0 or method == "log-t"
-            assert one["repeats"] == 40
+            assert one["repeats"] == 150
             assert sum(one["no_range_reasons"].values()) == one["no_range"]
             for width in ("median", "p90"):
                 assert one["width_ratio"][width] is None or (
@@ -501,7 +502,7 @@ def test_log_t_gives_unbounded_ranges_on_that_population_and_the_count_reports_t
             12,
             1,
             "log-t",
-            repeats=40,
+            repeats=400,
             seed=s,
             cuts_at=(0.7, 0.9),
             allocation="equal",

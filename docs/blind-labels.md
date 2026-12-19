@@ -183,9 +183,13 @@ under all three; only the range around the estimate differs.
   end can be below it.
 - **`log-t`.** Student's t on the logarithm of the estimate, with the same degrees of freedom. The
   standard error of the logarithm is the standard error over the estimate (the delta method), so the
-  range is `estimate x exp(-/+ t x standard error / estimate)`: the lower end is always above zero, the
+  range is `estimate x exp(-/+ t x standard error / estimate)`: the lower end is never below zero, the
   range is lopsided to the upper side, and the estimate sits at its geometric middle. An estimate at or
-  below zero has no logarithm: it gives no range, and the status says why.
+  below zero has no logarithm: it gives no range, and the status says why. When t x standard error /
+  estimate is above 700 the upper end is not a number a computer holds: the range is then unbounded
+  above, with a lower end of 0, and the status says "unbounded above". In the results file the upper end
+  is `null` and `unbounded_above` is `true` (JSON has no infinity), and the printed table says "no
+  upper end". It still holds any truth at or above its lower end.
 - **`rescaled-bootstrap`** (Rao and Wu). In each group of N crops in the frame of which n are labelled,
   n - 1 of the labelled crops are drawn with replacement; the group's mean in that replicate is the
   labelled mean plus sqrt(1 - n/N) times the drawn mean's distance from it. Drawing n - 1 makes the
@@ -222,9 +226,10 @@ no labelled crop gives no total either, and neither does any total that holds it
 
 `errorbudget coverage <population> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman` counts how
 often each range holds the true total, on a population where the truth is known for every crop. It
-scores nothing and chooses nothing: `--crops`, `--k`, `--method`, `--repeats`, `--seed`, `--cuts` and
-`--allocation` have no default (the values above only show the form) (`--draws`, for the bootstrap, defaults to 2,000; `--coating` names one coating when the file
-holds both), and the result is written through the results file to `results/coverage-<file>-<method>-...json`.
+scores nothing and chooses nothing: `--crops`, `--k`, `--method`, `--repeats`, `--cuts` and
+`--allocation` have no default (the values above only show the form); `--seed` defaults to 0 and is always
+written into the recorded command (`--draws`, for the bootstrap, defaults to 2,000; `--coating` names one
+coating when the file holds both), and the result is written through the results file to `results/coverage-<file>-<method>-...json`.
 
 **The population** is either a `draw-map` results file ([`drawn-cracks.md`](drawn-cracks.md)) or a
 plain table: a JSON file `{"crops": [{"truth": ..., "model": ..., "score": ...}, ...]}`, one row for
@@ -257,8 +262,14 @@ be zero.)
   above it), with the Monte Carlo error sqrt(p (1 - p) / R) of that share over R repeats;
 - the share of repeats that gave no range, and the reasons, counted apart: a repeat with no range
   counts as **not** holding the truth, so the share above is out of all R repeats;
+- the share of repeats whose range is unbounded above (no upper end, see `log-t`), reported apart: such
+  a range holds the truth when its lower end is at or below it, so it is counted among those that hold;
 - the median and the 90th percentile of the width of the range (upper minus lower) as a ratio to the
-  true total, over the repeats that gave a range.
+  true total, over the repeats that gave a range. An unbounded width counts as larger than any number,
+  and the percentile is found by linear interpolation between ranks: when the rank it needs falls on an
+  unbounded width, or between an unbounded width and another width, the result file and the printed
+  count give the word "unbounded" in its place, and when it falls on, or between, numbers they give a
+  number. No figure is ever NaN.
 
 The command has not been run on any `draw-map` file of a real section. It is tested on built
 populations (`tests/test_coverage.py`).

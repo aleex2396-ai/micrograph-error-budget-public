@@ -80,6 +80,9 @@ RANGE_NOTES = {
     ),
 }
 NO_SPREAD = "no spread among the labelled crops: the width is not known to be zero"
+UNBOUNDED = (
+    "unbounded above: the spread is too large against the estimate for a range on the logarithm"
+)
 NON_POSITIVE = "estimate at or below zero: a range on the logarithm of the estimate is not defined"
 
 
@@ -180,6 +183,7 @@ def combine(
         "degrees_of_freedom": None,
         "t_multiplier": None,
         "log_standard_error": None,
+        "unbounded_above": False,
         "bootstrap": None,
         "lower": None,
         "upper": None,
@@ -209,6 +213,9 @@ def combine(
             out["range_status"] = NON_POSITIVE
         else:
             out.update(found)
+            if found["unbounded_above"]:
+                out["upper"] = None  # JSON has no infinity: null, with `unbounded_above` true
+                out["range_status"] = UNBOUNDED
     else:
         replicates = ranges.bootstrap_estimates(k * model_total, parts, draws, seed)
         out["lower"], out["upper"] = ranges.percentile_range(replicates, level)
@@ -260,6 +267,7 @@ def _no_section_total(method: str, k: float, held: list[str], mapped: list[str])
         "degrees_of_freedom": None,
         "t_multiplier": None,
         "log_standard_error": None,
+        "unbounded_above": False,
         "bootstrap": None,
         "lower": None,
         "upper": None,
@@ -421,6 +429,11 @@ def table(result: dict) -> str:
             lines.append(f"  {label}: no total: {one['range_status']}")
         elif one["lower"] is None:
             lines.append(f"  {label}: {one['estimate']:.4g}, no range: {one['range_status']}")
+        elif one["unbounded_above"]:
+            lines.append(
+                f"  {label}: {one['estimate']:.4g}, range {one['lower']:.4g} to no upper end "
+                f"({one['range_status']})"
+            )
         else:
             if one["bootstrap"] is not None:
                 how = f"{one['bootstrap']['draws']} bootstrap draws"
