@@ -69,7 +69,7 @@ or how. The rule below was fixed on 19 December 2026, before any coarsening resu
    does not move the limit. A ratio of exactly 0.75 or 1.25 holds. If a type's total for a quantity is
    zero at full sharpness, that type does not pass. Ratios are compared as computed, without rounding.
 4. **When a type passes.** When the limit for length is at least two grid steps coarser than the limit for
-   area. One step is 1.41 to 1.43 times, so two steps (about 2 times) is the first that
+   area. One step is 1.41 to 1.44 times, so two steps (about 2 times) is the first that
    meets "at least 1.5 times". If area never fails by 180 nm, the type does not pass.
 5. **Shown beside it, not scoring:** the labels coarsened with no model (what pixel size alone does, the
    first piece below), models retrained at coarser pixels, and drawn cracks.
