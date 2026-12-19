@@ -59,6 +59,9 @@ or how. The rule below was fixed on 19 December 2026, before any coarsening resu
    each of length and area: the total over the three sections, as a ratio to the same total at full
    sharpness. The quantity holds while that ratio stays between 0.75 and 1.25. Its limit is the coarsest
    pixel size before the first failure: full sharpness if it already fails at 32 nm, 180 nm if it never fails.
+   Failure is looked for from 32 nm upward; a ratio that comes back inside the band at a coarser size
+   does not move the limit. A ratio of exactly 0.75 or 1.25 holds. If a type's total for a quantity is
+   zero at full sharpness, that type does not pass.
 4. **When a type passes.** When the limit for length is at least two grid steps coarser than the limit for
    area. One step is 1.41 times, so two steps (2 times) is the first that meets "at least 1.5 times". If
    area never fails by 180 nm, the type does not pass.
