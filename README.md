@@ -11,7 +11,9 @@ collect next.
 **Status: foundations.** The data are fetched and checked, the labels traced to who made them, and
 cracks of known geometry can be drawn into real images. Those drawn cracks can still be told from real
 ones, which limits what they may be used for. None of the three answers above has been given for any pair of
-sections yet.
+sections yet. Prediction 2 (crack length stays usable at coarser pixels than crack area) has been scored and is not met:
+no crack type passed, and two of three were needed. The tables are in
+[`docs/image-quality.md`](docs/image-quality.md#result-of-prediction-2).
 
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
