@@ -48,6 +48,17 @@ def main(argv: list[str] | None = None) -> int:
         help="score Prediction 2: each section's held-out model reads the coarsened images",
     )
     read.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    conditions = commands.add_parser(
+        "read-conditions",
+        help="each section's held-out model reads it under every fixed image condition",
+    )
+    conditions.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    conditions.add_argument(
+        "--seed",
+        type=int,
+        required=True,
+        help="seeds the noise and the stripes; the same seed gives the same result (no default)",
+    )
     where = commands.add_parser(
         "map", help="read a whole section with a trained model: the marked share of every crop"
     )
@@ -166,6 +177,16 @@ def main(argv: list[str] | None = None) -> int:
             lambda: run(args.sections),
         )
         print(table(done["result"]))
+    elif args.command == "read-conditions":
+        from errorbudget.coarse_reading import conditions_table, run_conditions
+        from errorbudget.record import recorded
+
+        done = recorded(
+            "conditions-read",
+            ["errorbudget", "read-conditions", *args.sections, "--seed", str(args.seed)],
+            lambda: run_conditions(args.sections, args.seed),
+        )
+        print(conditions_table(done["result"]))
     elif args.command == "map":
         from errorbudget.crops import map_section
         from errorbudget.record import recorded

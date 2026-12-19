@@ -438,6 +438,24 @@ def test_the_stripe_pattern_varies_smoothly_from_column_to_column_and_comes_from
     assert float(np.diff(pattern).std()) < 0.2 * 20  # white noise would give about 1.4 * 20
     assert np.array_equal(degrade.stripes(grey, 20, 4), degrade.stripes(grey, 20, 4))
     assert not np.array_equal(degrade.stripes(grey, 20, 4), degrade.stripes(grey, 20, 5))
+    assert degrade.STRIPE_SMOOTHING == 16  # a width of 4 passes the smoothness test above too
+
+
+@pytest.mark.parametrize("shape", [(5, 1), (5, 0)])
+@pytest.mark.parametrize("strength", [0, 10])
+def test_stripes_refuse_an_image_narrower_than_two_columns(shape, strength):
+    # One column has no spread across columns, so the stripes would change nothing and say nothing.
+    for call in (
+        lambda: degrade.stripes(np.full(shape, 100, np.uint8), strength, 0),
+        lambda: degrade.stripes(np.full(shape, 100, np.uint8), strength, 0, count=True),
+    ):
+        with pytest.raises(ValueError, match="two columns"):
+            call()
+
+
+def test_stripes_work_on_an_image_two_columns_wide():
+    out = degrade.stripes(np.full((5, 2), 100, np.uint8), 10, 0)
+    assert out.shape == (5, 2) and (out == out[0]).all() and out[0, 0] != out[0, 1]
 
 
 # ---------------------------------------------------------------- 6: streaks
@@ -711,3 +729,13 @@ def test_the_page_names_every_condition_and_says_simulated_in_its_first_line():
         assert f"`{condition.name}`" in section
     assert page.count("each written by one run at commit `92699d9`") == 1
     assert "each run once at commit" not in page
+
+
+def test_the_page_gives_the_trail_of_a_steady_slope_at_the_kth_pixel_not_only_far_along():
+    page = PAGE.read_text(encoding="utf-8")
+    new = (
+        "On a steady slope of g grey levels per pixel this comes to 32.5 × (1 − exp(−k/32)) "
+        "times the strength times g / 255 at the k-th pixel, about 32.5 × from 100 pixels on."
+    )
+    assert page.count(new) == 1
+    assert "this comes to about 32.5 times the strength" not in page
