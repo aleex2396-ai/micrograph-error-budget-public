@@ -21,6 +21,7 @@ no crack type passed, and two of three were needed. The tables are in
 - [`docs/image-quality.md`](docs/image-quality.md): how pixels are made coarser, and the choices fixed in advance.
 - [`docs/blind-labels.md`](docs/blind-labels.md): how crops are picked at random with known odds, hidden for labelling by hand, and weighted back.
 - [`docs/labelling-protocol.md`](docs/labelling-protocol.md): the one page for whoever paints the cracks on the crops in ImageJ; the macro is `tools/label-crops.ijm`.
+- [`docs/verdict.md`](docs/verdict.md): how two sections are given one of the three answers, the tolerance, and the cost of acting now; built numbers only.
 - [`docs/failed-cell.md`](docs/failed-cell.md): a cell model with a charge, a rest and one added resistance, its assumed values, and what is not known about the stored cell.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 - [`docs/checks.md`](docs/checks.md): how the work is checked, and the numbers fixed before the results.
