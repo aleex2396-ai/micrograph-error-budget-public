@@ -604,6 +604,29 @@ def test_a_label_that_is_not_the_crop_in_grey_or_colour_is_refused(tmp_path):
         crops.read_labels(tmp_path, key)
 
 
+def test_a_dark_green_pixel_over_a_black_crop_pixel_is_refused_as_not_grey(tmp_path):
+    """(0, 40, 0) is within 2 of the crop's 0 in the red channel alone, and is not painted: only
+    the rule that the three channels are equal refuses it."""
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    assert grey_of()[0, 0] == 0
+    spoil(tmp_path, "crop-0001.png", {(0, 0): (0, 40, 0)})
+    with pytest.raises(ValueError, match="neither pure red") as why:
+        crops.read_labels(tmp_path, key)
+    assert "1 pixel(s)" in str(why.value) and "x=0, y=0" in str(why.value)
+
+
+def test_a_crop_saved_as_an_rgb_picture_is_refused(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    label(tmp_path, "crop-0001.png", red=(slice(0, 3), slice(0, 100)))
+    rgb = np.repeat(grey_of()[..., None], 3, axis=2)
+    Image.fromarray(rgb).save(tmp_path / "crop-0001.png")
+    with Image.open(tmp_path / "crop-0001.png") as saved:
+        assert saved.mode == "RGB"
+    with pytest.raises(ValueError, match="a crop is an 8-bit greyscale picture") as why:
+        crops.read_labels(tmp_path, key)
+    assert "crop-0001.png is RGB" in str(why.value)
+
+
 FIXTURE = Path(__file__).parent / "imagej_fixture"
 
 

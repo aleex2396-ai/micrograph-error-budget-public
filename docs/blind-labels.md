@@ -67,10 +67,12 @@ the crop's own value, so the reader needs the crop picture beside its label. A p
 class; there is no way to give it two. A label identical to its crop, in grey or in colour, means no
 crack in that crop.
 
-Anything else is refused, with the file, how many pixels are wrong and the first one (`x`, `y`,
-counted from 0 at the top left): a smoothed edge, another colour, a picture of the wrong size or mode,
-or a label painted on a different crop. A crop with no label file is reported as missing, and totals
-are not computed until every crop has one, because a total from some of the crops would be too small.
+Anything else is refused. A picture of the wrong size or type (a crop that is not 8-bit greyscale, a
+label that is not RGB or greyscale) is refused with the file and the size or type it has. A wrong
+pixel (a smoothed edge, another colour, or a label painted on a different crop) is refused with the
+file, how many pixels are wrong and the first one (`x`, `y`, counted from 0 at the top left). A crop
+with no label file is reported as missing, and totals are not computed until every crop has one,
+because a total from some of the crops would be too small.
 
 Each label is measured as the model's marks are, converted with the section's pixel size, multiplied by
 the crop's weight and added up. The result is the estimated total crack area (nm squared) and length
