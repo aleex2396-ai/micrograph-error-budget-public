@@ -2,8 +2,11 @@
 
 import numpy as np
 import pytest
+from scipy import ndimage
+from skimage.morphology import skeletonize
 
-from errorbudget.measure import distance_width, measure
+from errorbudget import measure as measuring
+from errorbudget.measure import LENGTHS, Crack, distance_width, measure, skeleton_length
 
 SIZE = 420
 
@@ -124,6 +127,22 @@ def grid_cases():
     ]
 
 
+STATED = {
+    # width: (the error of largest size, the mean signed error) of length over drawn length, over
+    # the 228 bands of each width, each as a fraction of the drawn length. The same numbers are in
+    # the module text of `measure`, and an independent sweep (every band drawn at 16 x 16 samples
+    # a pixel, each thinning called on its own) found the same to the last digit.
+    1: (-0.08044, -0.01828),
+    1.41: (-0.08044, -0.01783),
+    2: (-0.08044, -0.01951),
+    2.83: (-0.08880, -0.02225),
+    3: (-0.08880, -0.02037),
+    4: (-0.10220, -0.02160),
+    4.24: (-0.10220, -0.01963),
+    6: (-0.11836, -0.01202),
+}
+
+
 def allowed_error(width: float) -> tuple[float, float]:
     """The error of length against the drawn length that is not a fault: within 10%, and a
     skeleton stops about half a width short of each end, so also one width short in all."""
@@ -162,3 +181,163 @@ def test_no_band_of_the_grid_loses_a_quarter_of_its_length(grid_errors, width):
     """The fault itself: 25% or more off, from a band cut to a single pixel by the thinning."""
     catastrophic = [case for case, e in grid_errors.items() if case[0] == width and abs(e) > 0.25]
     assert not catastrophic, f"{len(catastrophic)} of the {len(SHIFTS) * len(CUTS)} bands"
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_the_stated_worst_and_mean_error_of_each_width_are_what_the_grid_gives(grid_errors, width):
+    """The error is length over drawn length less 1, so it includes the skeleton stopping about
+    half a width short of each end: one width in all is `width` / 100 of these bands, and a cut
+    along a pixel row or a diagonal costs up to 1.4 widths. The weights of the steps are a second
+    part: a straight line along a pixel row or a diagonal reads 5.2% short, one at 20 to 25 degrees
+    2.5% long. The tests assert this error, the raw one."""
+    errors = np.array([e for case, e in grid_errors.items() if case[0] == width])
+    assert len(errors) == len(ANGLES) * len(SHIFTS) * len(CUTS)
+    worst, mean = STATED[width]
+    assert errors[np.argmax(np.abs(errors))] == pytest.approx(worst, abs=1e-4)
+    assert errors.mean() == pytest.approx(mean, abs=1e-4)
+
+
+# ---------------------------------------------------------------- the two lengths, by name
+
+
+def test_the_smallest_input_found_reads_a_length_of_zero_with_the_earlier_name():
+    """The fault, kept so that earlier results can be reproduced: the band is thinned away from
+    one end to one pixel."""
+    i, j = np.mgrid[:80, :80]
+    band = (i - j >= 0) & (i - j < 2) & (i + j >= 11) & (i + j < 150)
+    old = measure(band, length="2026-12-18")
+    assert old == Crack(count=1, length=0.0, area=139.0, pixel_count_length=1)
+    assert measure(band, length="2026-12-20").length == pytest.approx(98, rel=0.10)
+
+
+def test_the_default_is_the_newer_name_and_an_unknown_name_is_refused():
+    assert LENGTHS == ("2026-12-18", "2026-12-20")
+    assert measuring.DEFAULT_LENGTH == "2026-12-20"
+    band = drawn_band(2.83, 45, (0.1, 0.3))
+    assert measure(band) == measure(band, length="2026-12-20")
+    assert measure(band) != measure(band, length="2026-12-18")
+    for unknown in ("2026-12-19", "", "thin", None):
+        for call in (
+            lambda u=unknown: measure(band, length=u),
+            lambda u=unknown: measure(np.zeros((5, 5), bool), length=u),  # no crack: still refused
+            lambda u=unknown: distance_width(band, length=u),
+            lambda u=unknown: measuring.skeleton(band, u),
+        ):
+            with pytest.raises(ValueError, match="length must be one of"):
+                call()
+
+
+# `measure` and `distance_width` as they were on `main` (commit c4984ce) before the length had a
+# name, copied here so that "2026-12-18" is held to them field for field.
+
+
+def main_skeleton_length(skeleton: np.ndarray) -> float:
+    s = skeleton.astype(bool)
+    horizontal = s[:, :-1] & s[:, 1:]
+    vertical = s[:-1] & s[1:]
+    falling = s[:-1, :-1] & s[1:, 1:] & ~s[:-1, 1:] & ~s[1:, :-1]
+    rising = s[:-1, 1:] & s[1:, :-1] & ~s[:-1, :-1] & ~s[1:, 1:]
+    straight = int(horizontal.sum() + vertical.sum())
+    diagonal = int(falling.sum() + rising.sum())
+    return 0.948 * straight + 1.340 * diagonal
+
+
+def main_measure(mask: np.ndarray, min_area: int = 0) -> Crack:
+    mask = mask.astype(bool)
+    labelled, count = ndimage.label(mask, structure=np.ones((3, 3), dtype=bool))
+    if min_area > 1 and count:
+        sizes = np.bincount(labelled.ravel())
+        keep = sizes >= min_area
+        keep[0] = False
+        mask = keep[labelled]
+        count = int(keep.sum())
+    skeleton = skeletonize(mask)
+    return Crack(count, main_skeleton_length(skeleton), float(mask.sum()), int(skeleton.sum()))
+
+
+def main_distance_width(mask: np.ndarray) -> np.ndarray:
+    mask = np.pad(mask.astype(bool), 1)
+    return 2 * ndimage.distance_transform_edt(mask)[skeletonize(mask)]
+
+
+def random_mask(rng: np.random.Generator) -> np.ndarray:
+    """A few strips of any width, angle and place, a few single marked pixels and short bars."""
+    size = int(rng.integers(40, 110))
+    mask = np.zeros((size, size), bool)
+    for _ in range(int(rng.integers(0, 5))):
+        length, width = rng.uniform(5, size), rng.uniform(1, 7)
+        y, x = (
+            np.mgrid[:size, :size] - size / 2 - rng.uniform(-size / 4, size / 4, 2)[:, None, None]
+        )
+        angle = np.deg2rad(rng.uniform(0, 180))
+        along = x * np.cos(angle) + y * np.sin(angle)
+        across = -x * np.sin(angle) + y * np.cos(angle)
+        mask |= (np.abs(along) < length / 2) & (np.abs(across) < width / 2)
+    mask |= rng.random((size, size)) < rng.uniform(0, 0.03)
+    return mask
+
+
+def test_the_earlier_name_is_what_main_measured_on_200_random_masks_field_for_field():
+    rng = np.random.default_rng(2026)
+    for _ in range(200):
+        mask = random_mask(rng)
+        min_area = int(rng.choice([0, 1, 3, 9]))
+        assert measure(mask, min_area, length="2026-12-18") == main_measure(mask, min_area)
+        assert np.array_equal(distance_width(mask, length="2026-12-18"), main_distance_width(mask))
+
+
+def test_the_newer_name_never_reads_a_crack_shorter_than_the_earlier_and_counts_alike():
+    rng = np.random.default_rng(7)
+    longer = 0
+    for _ in range(100):
+        mask = random_mask(rng)
+        old, new = measure(mask, length="2026-12-18"), measure(mask, length="2026-12-20")
+        assert (new.count, new.area) == (old.count, old.area)
+        assert new.length >= old.length - 1e-9
+        longer += new.length > old.length + 1e-9
+    assert longer > 0  # the bands this was made for are among them
+
+
+def test_each_crack_takes_the_longer_of_its_two_skeletons_whatever_stands_beside_it():
+    """Two bands in one mask: one the earlier thinning loses, one it reads well. Together they
+    read as the sum of what each reads alone."""
+    lost = drawn_band(1.41, 45, (0.1, 0.3))  # the earlier thinning reads 0
+    kept = drawn_band(6, 0)
+    both = np.zeros((CANVAS * 2 + 10, CANVAS), bool)
+    both[:CANVAS] = lost
+    both[CANVAS + 10 :] = kept
+    assert measure(lost, length="2026-12-18").length == 0
+    for name in LENGTHS:
+        alone = measure(lost, length=name).length + measure(kept, length=name).length
+        assert measure(both, length=name).length == pytest.approx(alone, rel=1e-12)
+    assert measure(both).count == 2
+
+
+def test_the_width_is_read_at_the_skeleton_of_the_length_chosen():
+    i, j = np.mgrid[:80, :80]
+    band = (i - j >= 0) & (i - j < 2) & (i + j >= 11) & (i + j < 150)
+    assert len(distance_width(band, length="2026-12-18")) == 1
+    new = distance_width(band)
+    assert len(new) > 60
+    assert np.all((new > 1.9) & (new < 3.1))  # two rows across at 45 degrees: 1.4 wide, read 2 to 3
+    assert measuring.skeleton(band).sum() == len(new)
+
+
+def test_the_weights_of_the_steps_are_the_kulpa_constants_and_are_not_changed():
+    """Reported, not tuned: a straight line along a row or a diagonal reads 5.2% short and one
+    at 20 to 25 degrees 2.5% long (see the module text)."""
+    assert (measuring.STRAIGHT_STEP, measuring.DIAGONAL_STEP) == (0.948, 1.340)
+    line = np.zeros((5, 1001), bool)
+    line[2] = True
+    assert skeleton_length(line) == pytest.approx(0.948 * 1000)
+    assert measuring.skeleton_length(line) == main_skeleton_length(line)
+
+
+def test_the_module_text_states_the_worst_and_mean_error_of_every_width():
+    lines = [line.split() for line in (measuring.__doc__ or "").splitlines()]
+    widths = next(line for line in lines if line[:2] == ["width", "px"])[2:]
+    worst = next(line for line in lines if line[:1] == ["worst"] and len(line) == 9)[1:]
+    mean = next(line for line in lines if line[:1] == ["mean"] and len(line) == 9)[1:]
+    assert widths == [f"{w:g}" for w in STATED]
+    assert worst == [f"{w:+.1%}" for w, _ in STATED.values()]
+    assert mean == [f"{m:+.1%}" for _, m in STATED.values()]

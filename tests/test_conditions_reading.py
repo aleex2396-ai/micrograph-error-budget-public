@@ -419,18 +419,22 @@ def test_the_command_writes_conditions_read_json_with_the_seed_and_prints_the_ta
     monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setattr(paths, "RESULTS", tmp_path)
-    asked = []
+    asked, named = [], []
 
-    def fake(sections, seed):
+    def fake(sections, seed, length):
         asked.append((sections, seed))
+        named.append(length)
         return {"seed": seed, "sections": {}}
 
     monkeypatch.setattr(coarse_reading, "run_conditions", fake)
     monkeypatch.setattr(coarse_reading, "conditions_table", lambda found: "THE TABLE")
     assert cli.main(["read-conditions", "initial", "cycled", "--seed", "7"]) == 0
-    assert asked == [(["initial", "cycled"], 7)]
+    assert asked == [(["initial", "cycled"], 7)] and named == ["2026-12-20"]
     written = json.loads((tmp_path / "conditions-read.json").read_text(encoding="utf-8"))
-    assert written["command"] == "errorbudget read-conditions initial cycled --seed 7"
+    assert written["command"] == (
+        "errorbudget read-conditions initial cycled --seed 7 --length 2026-12-20"
+    )
+    assert written["result"]["length"] == "2026-12-20"
     assert written["exit_code"] == 0
     assert written["result"]["seed"] == 7
     for key in ("commit", "start", "end", "output_sha256"):

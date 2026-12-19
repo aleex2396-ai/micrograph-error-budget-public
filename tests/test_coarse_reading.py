@@ -508,16 +508,51 @@ def test_the_prediction_2_reading_gives_the_result_it_gave_before_conditions_wer
     """The hashes were computed on `main` (commit ecf71b7) by the same fixture, before any change.
 
     They fix every field of the result of `run` on a stand-in reader (grid, the three sections'
-    totals at full sharpness and at each size, both ways, the score) and the printed table.
+    totals at full sharpness and at each size, both ways, the score) and the printed table. The
+    length is named: "2026-12-18" is the measurement `main` had then.
     """
     monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
     lay_models(tmp_path / "results")
     lengths = {"initial": 20, "cycled": 30, "stored": 40}
     built(monkeypatch, {s: pinned_image(n) for s, n in lengths.items()}, numbers=(0, 1, 2, 32, 66))
-    result = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in)
+    result = coarse_reading.run(
+        list(cracks.SECTIONS), load=lambda s, f: stand_in, length="2026-12-18"
+    )
     assert result["sections"]["initial"]["tiles_used"] == 3  # tiles 0, 2 and 66
     assert output_hash(result) == PINNED_RESULT_HASH
     assert output_hash(coarse_reading.table(result)) == PINNED_TABLE_HASH
+
+
+def diagonal_image(n: int) -> np.ndarray:
+    """A band two pixel rows wide along the diagonal of a 64 x 64 black image, white (255), about
+    `n` pixels long: the shape the thinning named "2026-12-18" reads at about half its length."""
+    i, j = np.mgrid[:64, :64]
+    band = (i - j >= 0) & (i - j < 2) & (i + j >= 11) & (i + j < 11 + 2 * n)
+    return np.where(band, 255, 0).astype(np.uint8)
+
+
+PINNED_DIAGONAL_RESULT_HASH = "1dc926bb5c184a13b67ec2ec578f5122c471960e771d0322f690cfd6ef861685"
+
+
+def test_the_prediction_2_reading_with_the_length_of_20_december_is_pinned(monkeypatch, tmp_path):
+    """A second pinned reading, on diagonal bands, made at the commit that added the length
+    "2026-12-20" and fixed there. The bands are read at about half their length by "2026-12-18"; the
+    default and "2026-12-20" are the same measurement; the totals differ only in length."""
+    monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
+    lay_models(tmp_path / "results")
+    lengths = {"initial": 20, "cycled": 25, "stored": 30}
+    built(monkeypatch, {s: diagonal_image(n) for s, n in lengths.items()}, numbers=(0, 1, 32))
+    new = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in)
+    named = coarse_reading.run(
+        list(cracks.SECTIONS), load=lambda s, f: stand_in, length="2026-12-20"
+    )
+    old = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in, length="2026-12-18")
+    assert output_hash(new) == output_hash(named) == PINNED_DIAGONAL_RESULT_HASH
+    assert output_hash(new) != output_hash(old)
+    sharp_new = new["totals"]["full_sharpness"]["in_grain"]
+    sharp_old = old["totals"]["full_sharpness"]["in_grain"]
+    assert sharp_old["length_nm"] < 0.6 * sharp_new["length_nm"]
+    assert sharp_new["area_nm2"] == sharp_old["area_nm2"] and sharp_new["count"] == 3
 
 
 # ---------------------------------------------------------------- the command and the table
@@ -535,10 +570,19 @@ def test_the_command_writes_its_result_through_the_results_file_and_prints_the_t
     monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setattr(paths, "RESULTS", tmp_path)
-    monkeypatch.setattr(coarse_reading, "run", lambda sections: fake_result())
+    asked = []
+
+    def fake(sections, length):
+        asked.append(length)
+        return fake_result()
+
+    monkeypatch.setattr(coarse_reading, "run", fake)
     assert cli.main(["coarsen-read", "initial", "cycled", "stored"]) == 0
     written = json.loads((tmp_path / "coarsen-read.json").read_text(encoding="utf-8"))
-    assert written["command"] == "errorbudget coarsen-read initial cycled stored"
+    assert (
+        written["command"] == "errorbudget coarsen-read initial cycled stored --length 2026-12-20"
+    )
+    assert asked == ["2026-12-20"] and written["result"]["length"] == "2026-12-20"
     assert written["exit_code"] == 0
     assert written["result"]["score"]["types_passing"] == 2
     for key in ("commit", "start", "end", "output_sha256"):

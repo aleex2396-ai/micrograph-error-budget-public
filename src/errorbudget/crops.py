@@ -314,13 +314,14 @@ def read_labels(folder: Path, key: dict) -> dict:
     return {"labels": labels, "missing": missing}
 
 
-def weighted_totals(labels: dict, key: dict) -> dict:
+def weighted_totals(labels: dict, key: dict, length: str = measure.DEFAULT_LENGTH) -> dict:
     """Estimated total crack area (nm squared) and length (nm) over each section's frame.
 
     Each crop's labels are measured, converted with the section's pixel size, multiplied by the
     crop's weight and added up, per section and class (and "any"). A total from only some of the
     labelled crops would be too small, so a missing label raises. `crops` is the number of
     crops behind a section's totals, `crops_marked` how many of them mark that class at all.
+    `length` names how the length is measured (`measure.LENGTHS`).
     """
     if labels["missing"]:
         raise ValueError(f"no label for {labels['missing']}")
@@ -337,7 +338,7 @@ def weighted_totals(labels: dict, key: dict) -> dict:
         )
         here["crops"] += 1
         for k, layer in zip(SCORE_NAMES, [*mask, mask.any(0)], strict=True):
-            found = measure.measure(layer)
+            found = measure.measure(layer, length=length)
             here[k]["area_nm2"] += found.area * nm**2 * about["weight"]
             here[k]["length_nm"] += found.length * nm * about["weight"]
             here[k]["crops_marked"] += int(layer.any())

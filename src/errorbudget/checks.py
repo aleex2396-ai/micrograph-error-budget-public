@@ -13,7 +13,7 @@ from skimage.filters import threshold_otsu
 
 from errorbudget import cracks
 from errorbudget.cracks import CLASSES, COLUMNS, SECTIONS, STRIDE, TILE, Tile
-from errorbudget.measure import distance_width
+from errorbudget.measure import DEFAULT_LENGTH, distance_width
 from errorbudget.paths import RESULTS
 
 PAPER_TILES = {"initial": 162, "cycled": 160, "stored": 81}
@@ -112,11 +112,13 @@ def seeds() -> dict:
     }
 
 
-def channels() -> dict:
+def channels(length: str = DEFAULT_LENGTH) -> dict:
     """Do the three mask pages hold the classes in the stated order?
 
     The published score table names its classes and gives labelled pixels per tile, so the
     pages are matched to it. Widths are a second sign: open cracks should be the widest.
+    The widths are read at the skeleton that `length` names (`measure.LENGTHS`), recorded as
+    `skeleton`.
     """
     table = scores()
     table = table[table["first_version"] == 0]
@@ -128,11 +130,12 @@ def channels() -> dict:
             totals[f"{tile.stem}.png"] = mask.sum((1, 2))
             if tile in _separate(cracks.tiles(section)):
                 for name, page in zip(CLASSES, mask, strict=True):
-                    widths[name].append(distance_width(page))
+                    widths[name].append(distance_width(page, length))
     pages = np.array([totals[name] for name in table["image"]])
     published = table[[f"{c}_labelled" for c in _CSV_CLASSES]].to_numpy()
     match = [[int((pages[:, i] == published[:, j]).sum()) for j in range(3)] for i in range(3)]
     return {
+        "skeleton": length,
         "tiles_whose_page_total_equals_the_published_class_total": match,
         "median_label_width_px": {
             name: float(np.median(np.concatenate(w))) for name, w in widths.items()
