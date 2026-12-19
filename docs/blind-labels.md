@@ -13,6 +13,10 @@ coatings (top, bottom or both). A coating spans a range of rows and every column
 whole image. Squares are laid from the coating's first row and the left edge, side by side without
 overlap; a strip too narrow for a whole square is left out. Every crop in the frame can be picked.
 
+The crop size should divide 1,024, the side of the window the model reads. A size that does not
+divide it is refused when the section is mapped if some crop then fits whole in no window; it is
+not refused otherwise, so choose a divisor.
+
 ## Groups, odds and weights
 
 1. **Score.** A model reads the whole section. A crop's score is the share of its pixels the model
@@ -54,9 +58,9 @@ as blind as that.
 ## Labels
 
 For `crop-0001.png`, the label is `crop-0001-label.png`: an RGB picture of the same size as the crop,
-in the same folder. Red above 0 marks an in-grain crack, green a hairline crack, blue an open crack,
-the order of the classes elsewhere in this repository. A label of another size, or not in colour, is
-refused. A crop with no label file is reported as missing, and totals are not computed until every
+black (0 in all three channels) wherever there is no crack, in the same folder. Red above 0 marks
+an in-grain crack, green a hairline crack, blue an open crack, the order of the classes elsewhere in
+this repository. A label of another size, or not in colour, is refused. A crop with no label file is reported as missing, and totals are not computed until every
 crop has one, because a total from some of the crops would be too small.
 
 Each label is measured as the model's marks are, converted with the section's pixel size, multiplied by
@@ -67,7 +71,7 @@ the crop's weight and added up. The result is the estimated total crack area (nm
 
 ```bash
 uv run errorbudget map initial                          # needs a trained model and the graphics card
-uv run errorbudget pick --plan plan.json --out blind    # draw, export, record
+uv run errorbudget pick --plan plan.json --out results/blind    # draw, export, record
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
@@ -86,9 +90,10 @@ it like every run. `pick` reads those files and a plan:
 ```
 
 The values above only show the shape of the file; none is chosen. `take` has one more entry than
-`cuts`. It writes the pictures to `blind/crops/`, the key to `blind/key.json`, and records the plan,
-the hashes of the map files and the number of crops in and taken from each group in
-`results/pick.json`, but not the key.
+`cuts`. It writes the pictures to `results/blind/crops/` and the key to `results/blind/key.json`
+(`results/` is ignored by Git), and records the plan, the hashes of the map files and the number of
+crops in and taken from each group in `results/pick.json`, but not the key. The folder given to
+`--out` must be new or empty.
 
 ## What is tested, and what is not
 

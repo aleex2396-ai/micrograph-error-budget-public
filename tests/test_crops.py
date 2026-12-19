@@ -584,6 +584,119 @@ def test_pick_draws_exports_and_records_without_the_key(tmp_path):
     assert "crop-0001" not in text and "weight" not in text
 
 
+def write_two_maps(results):
+    """Maps of two sections of 42 crops each, where the share marked as in_grain differs from the
+    share marked as any class: the model is said to see any crack in half the crops of one section
+    (the even frame positions) and in a third of the other (the multiples of three)."""
+    for section, step in (("initial", 2), ("cycled", 3)):
+        every = frame(section, 128, shape=EXPORT_SHAPE, rows=EXPORT_ROWS)
+        rows = []
+        for i, c in enumerate(every):
+            seen = i % step == 0
+            rows.append(
+                {
+                    "coating": c.coating,
+                    "row": c.row,
+                    "col": c.col,
+                    "in_grain": 0.1 if seen else 0.9,  # the other way round from "any"
+                    "hairline": 0.0,
+                    "open": 0.0,
+                    "any": 0.9 if seen else 0.1,
+                }
+            )
+        recorded(
+            f"map-{section}",
+            ["errorbudget", "map", section],
+            lambda section=section, rows=rows: {
+                "section": section,
+                "size": 128,
+                "model": {"file": "x.pt", "sha256": "0" * 64},
+                "crops": rows,
+            },
+            results=results,
+        )
+
+
+def test_pick_from_two_sections_and_one_coating_gives_the_hand_worked_answer(tmp_path):
+    results, out = tmp_path / "results", tmp_path / "out"
+    write_two_maps(results)
+    plan = {
+        "size": 128,
+        "coatings": ["bottom"],
+        "seed": 5,
+        "sections": {
+            "initial": {"cuts": [0.5], "take": [3, 2]},
+            "cycled": {"cuts": [0.5], "take": [4, 2]},
+        },
+    }
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    rng = np.random.default_rng(8)
+    images = {s: rng.integers(0, 256, EXPORT_SHAPE, dtype=np.uint8) for s in ("initial", "cycled")}
+
+    def cut(c):
+        return images[c.section][c.row : c.row + c.size, c.col : c.col + c.size]
+
+    crops.pick(plan_path, out, results=results, image_of=cut)
+    key = json.loads((out / "key.json").read_text(encoding="utf-8"))
+
+    # By hand. The bottom coating is rows 600 to 1100: three rows of squares (600, 728, 856) and
+    # six columns, 18 crops, numbered 24 to 41 in a frame of 42. A crop is in the upper group
+    # where the model marks "any" in it: frame positions that are even (initial), or multiples
+    # of three (cycled). So initial has 9 + 9 crops in its two groups, cycled has 12 + 6.
+    expected_odds = {
+        ("initial", 0): 3 / 9,
+        ("initial", 1): 2 / 9,
+        ("cycled", 0): 4 / 12,
+        ("cycled", 1): 2 / 6,
+    }
+    step = {"initial": 2, "cycled": 3}
+    seen = set()
+    for name, about in key.items():
+        assert about["coating"] == "bottom" and about["size"] == 128
+        assert about["row"] in (600, 728, 856) and about["col"] in range(0, 768, 128)
+        position = 24 + (about["row"] - 600) // 128 * 6 + about["col"] // 128
+        group = int(position % step[about["section"]] == 0)
+        assert about["group"] == group, name
+        odds = expected_odds[(about["section"], group)]
+        assert about["odds"] == pytest.approx(odds) and about["weight"] == pytest.approx(1 / odds)
+        crop = Crop(about["section"], "bottom", about["row"], about["col"], 128)
+        assert crop not in seen
+        seen.add(crop)
+        with Image.open(out / "crops" / name) as picture:
+            assert np.array_equal(np.asarray(picture), cut(crop))
+    found = sorted((a["section"], a["group"]) for a in key.values())
+    want = [("cycled", 0)] * 4 + [("cycled", 1)] * 2 + [("initial", 0)] * 3 + [("initial", 1)] * 2
+    assert found == want
+    assert len(list((out / "crops").iterdir())) == 11
+
+
+def test_pick_will_not_write_into_a_folder_that_already_holds_files(tmp_path):
+    results, out = tmp_path / "results", tmp_path / "out"
+    write_map(results, "initial", 128, np.where(np.arange(42) % 3 == 0, 0.0, 0.1))
+    plan = {
+        "size": 128,
+        "coatings": ["top", "bottom"],
+        "seed": 1,
+        "sections": {"initial": {"cuts": [0.05], "take": [2, 2]}},
+    }
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    out.mkdir()
+    (out / "key.json").write_text("an earlier key", encoding="utf-8")
+    with pytest.raises(ValueError, match="already holds files"):
+        crops.pick(
+            plan_path, out, results=results, image_of=lambda c: np.zeros((128, 128), np.uint8)
+        )
+    assert (out / "key.json").read_text(encoding="utf-8") == "an earlier key"
+    assert not (out / "crops").exists()
+    (out / "key.json").unlink()
+    done = crops.pick(
+        plan_path, out, results=results, image_of=lambda c: np.zeros((128, 128), np.uint8)
+    )
+    assert done["exported"] == 4  # an existing but empty folder is fine
+
+
 def test_pick_refuses_a_map_made_for_another_crop_size(tmp_path):
     write_map(tmp_path / "results", "initial", 128, np.zeros(42))
     plan = {
