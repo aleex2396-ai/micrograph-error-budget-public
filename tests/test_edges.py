@@ -5,7 +5,7 @@ import pytest
 from scipy import ndimage
 
 from errorbudget.cracks import CLASSES
-from errorbudget.edges import SCALE, _shift_fine, edge_line, shift_edges
+from errorbudget.edges import edge_line, shift_edges
 from errorbudget.implant import Line, draw
 from errorbudget.measure import measure
 
@@ -164,25 +164,14 @@ def test_a_shift_of_zero_returns_the_input_exactly():
 # 5. Out and back in ----------------------------------------------------------------------
 
 
-def _area_after(mask: np.ndarray, *steps: float) -> float:
-    fine = np.kron(mask, np.ones((SCALE, SCALE), bool)).astype(bool)
-    for by in steps:
-        fine = _shift_fine(fine, round(by * SCALE))
-    h, w = mask.shape
-    return float(fine.reshape(h, SCALE, w, SCALE).mean((1, 3)).sum())
-
-
 @pytest.mark.parametrize("width", [4, 6, 9])
 @pytest.mark.parametrize("degrees", [0, 30])
 def test_out_by_half_and_in_by_half_returns_the_area(width, degrees):
+    """The second shift takes the shares of the first, not a cut of them."""
     mask = crack(width, degrees=degrees)
-    assert _area_after(mask, 0.5, -0.5) == pytest.approx(mask.sum(), rel=0.01)
-
-
-def test_the_round_trip_on_the_fine_grid_is_the_shift_by_itself():
-    mask = crack(4, degrees=30)
-    assert _area_after(mask, 0.5) == pytest.approx(shift_edges(mask, 0.5).sum())
-    assert _area_after(mask, -1) == pytest.approx(shift_edges(mask, -1).sum())
+    out = shift_edges(mask, 0.5)
+    assert out.sum() > 1.1 * mask.sum()
+    assert shift_edges(out, -0.5).sum() == pytest.approx(mask.sum(), rel=0.01)
 
 
 def test_a_label_cut_at_half_coverage_between_two_shifts_is_not_the_original():
@@ -225,6 +214,28 @@ def test_a_gap_that_half_a_pixel_fills_half_from_each_side_counts_as_closed():
 def test_a_disc_of_radius_ten_grows_by_the_square_of_its_radius_ratio():
     mask = disc(10)
     assert shift_edges(mask, 1.0).sum() / mask.sum() == pytest.approx((11 / 10) ** 2, rel=0.02)
+
+
+def test_a_line_one_pixel_wide_is_not_lost_going_out_and_goes_coming_in():
+    """Too thin to survive the smoothing, so it is moved the plain way."""
+    mask = np.zeros(SHAPE, bool)
+    mask[100, 50:250] = True
+    report = edge_line(stack(mask), shifts=(-1, -0.5, 0.5, 1))
+    for by, ratio in ((0.5, 2.0), (1.0, 3.0)):
+        found = row(report, CLASSES[0], by)
+        assert (found["count"], found["removed"]) == (1, 0)
+        assert found["area_ratio"] == pytest.approx(ratio, rel=0.1)
+    for by in (-0.5, -1.0):
+        found = row(report, CLASSES[0], by)
+        assert (found["count"], found["removed"], found["area"]) == (0, 1, 0)
+
+
+def test_a_single_pixel_is_not_lost_going_out():
+    mask = np.zeros((30, 30), bool)
+    mask[15, 15] = True
+    share = shift_edges(mask, 0.5)
+    assert share.sum() > 2 and share[15, 15] == 1 and (share >= 0.5).sum() >= 5
+    assert shift_edges(mask, -0.5).sum() == 0
 
 
 # Each class on its own, and the shape of the result --------------------------------------
@@ -279,8 +290,8 @@ def test_an_empty_class_has_no_ratios_and_no_error():
 def test_a_wrong_shape_or_shift_is_refused():
     with pytest.raises(ValueError, match="three"):
         edge_line(crack(4))
-    with pytest.raises(ValueError, match="quarter"):
-        shift_edges(crack(4), 0.3)
+    with pytest.raises(ValueError, match="finite"):
+        shift_edges(crack(4), float("nan"))
     with pytest.raises(ValueError, match="two-dimensional"):
         shift_edges(stack(crack(4)), 0.5)
 
@@ -298,16 +309,27 @@ def test_a_crack_that_runs_off_the_picture_is_not_cut_short_there():
     assert shift_edges(np.zeros((8, 8), bool), 1).max() == 0
 
 
-def test_cutting_the_work_into_windows_gives_the_same_picture_as_one_window():
+def test_groups_of_cracks_far_apart_are_shifted_as_if_alone():
+    """The work is cut into windows; a window must not see, or change, another's pixels."""
     rng = np.random.default_rng(1)
-    mask = ndimage.binary_dilation(rng.random((90, 120)) > 0.985, iterations=2)
-    mask[:3, 10:50] = True  # runs along the top edge
-    mask[40:44, 100:] = True  # runs off the right edge
+    first = np.zeros((90, 120), bool)
+    second = np.zeros((90, 120), bool)
+    first[5:9, 3:50] = True  # near the top edge
+    first[70:73, 20:22] = True
+    second[40:44, 80:] = True  # runs off the right edge
+    second[60:80, 90:94] = ndimage.binary_dilation(rng.random((20, 4)) > 0.5)
     for by in (-1, -0.5, 0.5, 1):
-        whole = np.pad(mask, 3, mode="edge")
-        fine = _shift_fine(
-            np.kron(whole, np.ones((SCALE, SCALE), bool)).astype(bool), round(by * 4)
-        )
-        h, w = whole.shape
-        expect = fine.reshape(h, SCALE, w, SCALE).mean((1, 3))[3:-3, 3:-3]
-        assert np.array_equal(shift_edges(mask, by), expect.astype(np.float32)), by
+        both = shift_edges(first | second, by)
+        assert np.allclose(both, shift_edges(first, by) + shift_edges(second, by), atol=0.07), by
+
+
+def test_a_label_in_a_larger_picture_is_shifted_as_in_a_smaller_one_that_it_runs_off():
+    mask = np.zeros((40, 60), bool)
+    mask[10:16, :30] = True
+    mask[30:33, 45:] = True
+    big = np.pad(mask, 12, mode="edge")
+    for by in (-1, -0.5, 0.5, 1):
+        small = shift_edges(mask, by)
+        inner = shift_edges(big, by)[12:-12, 12:-12]
+        assert np.abs(small - inner).max() <= 0.07, by
+        assert np.abs(small - inner).mean() < 1e-3, by
