@@ -59,6 +59,39 @@ used and the difference is listed at the end.
 
 Measured by `errorbudget check`; the numbers are in [data.md](data.md).
 
+## Where the edge of a label is drawn
+
+A crack label is about four pixels wide, so a label edge drawn half a pixel too far out on each
+side adds a quarter to its area, and one pixel too far adds a half. `src/errorbudget/edges.py`
+puts a number on this, the edge line: the area, the length and the count of each crack class when
+every label edge is moved by half a pixel and by one pixel, outwards and inwards, each as a ratio
+to the label as drawn.
+
+- **Measured on the labels alone.** The edge line moves the edges of a label and measures what
+  changes. It looks at no image, no model and no second reader, so it says how sensitive the
+  numbers are to the edge, not where the edge truly lies. It has been tested on built pictures
+  only; its run on the labels of real sections is a separate, recorded step.
+- **Half a pixel is half a pixel.** The picture is worked on a grid four times finer and the
+  result is the share of each pixel covered. Area is the sum of the shares. Length and count are
+  measured on the pixels at least half covered, with the same functions as every other
+  measurement here.
+- **Each class on its own.** A shift never joins two classes. The masks of the public labels can
+  overlap, and each class is shifted without looking at the others.
+- **Cracks that come to touch are counted as the cut picture counts them.** Pixels that touch,
+  side by side or at a corner, are one crack, so cracks whose moved edges meet become one, and the
+  count falls. A pixel covered half from each side counts as covered: two cracks with two empty
+  pixel rows between them become one under +0.5 and two cracks with three empty rows stay two under
+  +1 (one empty row is left). Nothing keeps touching cracks apart.
+- **A crack the shift removes is counted as removed.** A crack of the label as drawn that has no
+  pixel at least half covered after the shift is reported in `removed`; a crack 2 pixels wide
+  goes under -1. A shift inwards can also split a crack at a thin neck, so the count can rise.
+- **The border of the picture is not an edge.** A label that runs off the picture is taken to
+  continue, so it is not shortened there.
+- **How exact the shift is.** On built cracks and discs the area after a shift is within 1% of the
+  ideal for a straight crack along a pixel row, within 2.7% at any angle, and within 1% for a disc of
+  radius 10 pixels; a disc of radius 5 pixels is within 4.5%. Anything thinner than about a pixel
+  is moved by a plainer rule.
+
 ## Version 1 against version 2
 
 | | Version 1, matches the public data | Version 2, used here |
