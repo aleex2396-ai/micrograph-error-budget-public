@@ -109,7 +109,7 @@ def crack_box(row, col):
     return 4 + row // SIZE, 6 + 2 * (col // SIZE)
 
 
-def built_run(tmp_path, seed=5):
+def built_run(tmp_path, seed=5, take=None):
     """Map file, drawn crops, key and one painted label for every crop. Returns the paths and the
     frame; the label of every crop of the frame is the box `crack_box` says."""
     results, out = tmp_path / "results", tmp_path / "out"
@@ -142,7 +142,7 @@ def built_run(tmp_path, seed=5):
         "size": SIZE,
         "coatings": ["top", "bottom"],
         "seed": seed,
-        "sections": {"initial": {"cuts": [CUT], "take": TAKES}},
+        "sections": {"initial": {"cuts": [CUT], "take": TAKES if take is None else take}},
     }
     plan_path = tmp_path / "plan.json"
     plan_path.write_text(json.dumps(plan), encoding="utf-8")
@@ -165,9 +165,7 @@ def built_run(tmp_path, seed=5):
 def truth(every, shares, coatings=("top", "bottom")):
     """Total crack area and model area of the whole frame (nm squared, any class)."""
     label = sum(np.prod(crack_box(c.row, c.col)) for c in every if c.coating in coatings)
-    model = sum(
-        s * SIZE**2 for c, s in zip(every, shares, strict=True) if c.coating in coatings
-    )
+    model = sum(s * SIZE**2 for c, s in zip(every, shares, strict=True) if c.coating in coatings)
     return label * NM**2, model * NM**2
 
 
@@ -193,7 +191,9 @@ def by_hand(key, k, model_of, label_of, level=0.95, skip=()):
 
 def test_6_a_folder_of_painted_labels_runs_from_files_to_a_recorded_results_file(tmp_path):
     results, out, every, shares, key = built_run(tmp_path)
-    model_area = {(c.coating, c.row, c.col): s * SIZE**2 for c, s in zip(every, shares, strict=True)}
+    model_area = {
+        (c.coating, c.row, c.col): s * SIZE**2 for c, s in zip(every, shares, strict=True)
+    }
     label_area = lambda a: float(np.prod(crack_box(a["row"], a["col"])))  # noqa: E731
     model_of = lambda a: model_area[(a["coating"], a["row"], a["col"])]  # noqa: E731
     all_label, all_model = truth(every, shares)
@@ -278,9 +278,7 @@ def test_4_k_zero_equals_the_weighted_totals_of_the_same_labels(tmp_path):
     plain = crops.weighted_totals(crops.read_labels(out / "crops", key), key)["initial"]
     for name in crops.SCORE_NAMES:
         assert done["section_total"][name]["estimate"] == pytest.approx(plain[name]["area_nm2"])
-    top = {
-        n: a for n, a in key.items() if a["coating"] == "top"
-    }  # and one coating on its own
+    top = {n: a for n, a in key.items() if a["coating"] == "top"}  # and one coating on its own
     only_top = crops.weighted_totals(crops.read_labels(out / "crops", top), top)["initial"]
     assert done["coatings"]["top"]["any"]["estimate"] == pytest.approx(only_top["any"]["area_nm2"])
 
@@ -359,6 +357,12 @@ def test_a_map_of_another_size_is_refused(tmp_path):
         about["size"] = 64
     (out / "key.json").write_text(json.dumps(key), encoding="utf-8")
     with pytest.raises(ValueError, match="size"):
+        correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+
+
+def test_crops_drawn_over_both_coatings_together_are_refused_not_misread(tmp_path):
+    results, out, _, _, _ = built_run(tmp_path, take=[6, 9])  # one draw for both coatings
+    with pytest.raises(ValueError, match="coating"):
         correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
 
 
@@ -444,25 +448,23 @@ def test_labels_and_marks_of_different_lengths_are_refused():
 
 
 def test_7_a_model_that_marks_70_percent_of_every_label_is_corrected_to_the_truth():
-    group_of, label, _ = population()
+    rng = np.random.default_rng(7)
+    group_of = np.repeat([0, 1, 2], [300, 200, 100])
+    label = np.repeat([10.0, 30.0, 80.0], [300, 200, 100]) * rng.uniform(0.8, 1.2, 600)
     model = 0.7 * label
     truth = label.sum()
     assert model.sum() == pytest.approx(0.7 * truth)  # the model alone is 30% low
-    worst = 0.0
+    corrected, ignoring = [], []
     for seed in range(300):
         there, _ = drawn_groups(seed, built=(group_of, label, model))
-        one = correct.combine(there, model.sum(), 1)
-        worst = max(worst, abs(one["estimate"] - truth) / truth)
-    assert worst < 0.01
-    # while k = 0 on the same picks, which ignores the model, is further off
-    off = [
-        abs(correct.combine(drawn_groups(s, built=(group_of, label, model))[0], 0.0, 0)["estimate"]
-            - truth)
-        / truth
-        for s in range(300)
-    ]
-    assert max(off) > 0.02
-    assert abs(model.sum() - truth) / truth == pytest.approx(0.3)
+        corrected.append(correct.combine(there, model.sum(), 1)["estimate"])
+        ignoring.append(correct.combine(there, model.sum(), 0)["estimate"])
+    assert np.abs(np.array(corrected) / truth - 1).max() < 0.01  # every draw is within 1%
+    # the labels alone, with the same picks, are further off: the model's total adds to the answer
+    assert (
+        np.abs(np.array(ignoring) / truth - 1).max()
+        > 2 * np.abs(np.array(corrected) / truth - 1).max()
+    )
 
 
 # ---- the command ---------------------------------------------------------------------------

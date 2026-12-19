@@ -49,6 +49,18 @@ def main(argv: list[str] | None = None) -> int:
         "--sections", nargs="+", choices=["initial", "cycled", "stored"], required=True
     )
     arrange.add_argument("--seed", type=int, default=0)
+    fix = commands.add_parser(
+        "correct",
+        help="correct a section's crack area with the labelled crops, with a first range",
+    )
+    fix.add_argument("section", choices=["initial", "cycled", "stored"])
+    fix.add_argument(
+        "--k", type=float, required=True, help="0 = the labels alone; 1 = model + difference"
+    )
+    fix.add_argument(
+        "--labels", required=True, help="the folder holding the crops and their labels"
+    )
+    fix.add_argument("--key", required=True, help="the key.json that `errorbudget pick` wrote")
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
     args = parser.parse_args(argv)
 
@@ -148,6 +160,26 @@ def main(argv: list[str] | None = None) -> int:
             f"chosen: cut at {done['chosen']['cuts_at']}, {done['chosen']['allocation']}; "
             f"worst relative standard error {done['worst_rse_any']:.3f}"
         )
+    elif args.command == "correct":
+        from errorbudget.correct import correct_section, table
+        from errorbudget.record import recorded
+
+        done = recorded(
+            f"correct-{args.section}",
+            [
+                "errorbudget",
+                "correct",
+                args.section,
+                "--k",
+                str(args.k),
+                "--labels",
+                args.labels,
+                "--key",
+                args.key,
+            ],
+            lambda: correct_section(args.section, args.k, args.labels, args.key),
+        )
+        print(table(done["result"]))
     elif args.command == "cell-timing":
         from errorbudget.cell import run
 
