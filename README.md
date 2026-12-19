@@ -16,6 +16,7 @@ sections yet.
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
 - [`docs/drawn-cracks.md`](docs/drawn-cracks.md): how test cracks are drawn, and how far they can be trusted.
+- [`docs/image-quality.md`](docs/image-quality.md): how pixels are made coarser, and the choices fixed in advance.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 - [`docs/checks.md`](docs/checks.md): how the work is checked, and the numbers fixed before the results.
 
@@ -28,6 +29,7 @@ uv sync
 uv run pytest
 uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never committed
 uv run errorbudget check    # every number in docs/data.md
+uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
 ```
 
 Tests that read the images are skipped until they are downloaded.

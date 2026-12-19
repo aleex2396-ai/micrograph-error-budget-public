@@ -19,6 +19,10 @@ def main(argv: list[str] | None = None) -> int:
     learn.add_argument("--seed", type=int, default=0)
     detect = commands.add_parser("detect", help="detection rate of drawn and of real cracks")
     detect.add_argument("held_out", choices=["initial", "cycled", "stored"])
+    coarse = commands.add_parser(
+        "coarsen", help="measure the published labels at coarser pixels against full sharpness"
+    )
+    coarse.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
     args = parser.parse_args(argv)
 
@@ -46,6 +50,17 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.detect import run
 
         run(args.held_out)
+    elif args.command == "coarsen":
+        from errorbudget.degrade import labels_against_themselves, table
+        from errorbudget.record import recorded
+
+        for section in args.sections:
+            done = recorded(
+                f"coarsen-{section}",
+                ["errorbudget", "coarsen", section],
+                lambda section=section: labels_against_themselves(section),
+            )
+            print(table(done["result"]))
     elif args.command == "cell-timing":
         from errorbudget.cell import run
 

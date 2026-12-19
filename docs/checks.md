@@ -18,6 +18,7 @@ It took 123 seconds on a laptop with the data present.
 | --- | --- | --- |
 | `ruff check .` | The code meets the lint rules in `pyproject.toml`. | That it is right. |
 | Tests with known answers (`test_cracks`, `test_measure`, `test_implant`, `test_place`) | Measuring and drawing code gives the known answer on built cases. | That real images behave like the built cases. |
+| Tests with known answers (`test_degrade`, `test_record`) | Coarsening gives the known answer on built blocks and strips, measurements are in nanometres, and the results file holds every field and a hash that follows the result. With the data present: ratios at full sharpness are exactly 1 and a real tile keeps its mean grey level. | That a coarsened image is what a coarser microscope would give. |
 | `test_real_data` | The downloaded data match what was published: grid, labels, repeats, coverage. | Anything about a model's results. |
 | A recorded run (training, detection, the final run) | What it printed, at that commit, as written to its results file. | Any other commit, or a run cut short. |
 
