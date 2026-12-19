@@ -119,7 +119,7 @@ def test_a_path_that_runs_into_a_dark_spot_is_refused():
     assert not fits(along(100, 60, 270), room)  # ends inside the margin
     # `middle` reads only the points within that many of the centre (column 150): not the patch.
     assert fits(crossing, room, middle=10)
-    assert not fits(crossing, room, middle=60)  # reaches column 210, which takes in the patch
+    assert not fits(crossing, room, middle=60)  # reaches column 209, which takes in the patch
 
 
 @pytest.mark.parametrize("kind", ["in_grain", "open"])

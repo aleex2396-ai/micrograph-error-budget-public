@@ -36,7 +36,7 @@ run: below 0.7 use freely; 0.7 to 0.9 only with a matching detection rate; **abo
 
 | Section | Unblurred crack (must be spotted) | Real path, painted elsewhere, ends hidden | New path, full view |
 |---|---|---|---|
-| Stored, scored once after the method was set | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
+| Stored, not used to improve the method | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
 | Initial, used for tuning | 1.00 | 0.88 (0.85 to 0.90) | **0.92 (0.90 to 0.94)** |
 | Cycled, used for tuning | 1.00 | 0.99 (0.98 to 0.99) | **0.99 (0.99 to 1.00)** |
 
@@ -72,7 +72,7 @@ with the same widths. The table gives the share of each crack's middle that it m
 Overall the rates agree within about 6 points. By width, the largest difference between real and drawn cracks in a
 row is 13 points among the 73 cracks below 1.5 px (86% real, 73% for a new path), 11 points among the 69 of 1.5 to
 2.5 px (89% real, 100% for the real path painted elsewhere), and 21 points among the 16 of 2.5 to 4 px (79% real,
-100%), a group whose own error is ± 10. Drawn cracks are somewhat harder than real ones when very thin and somewhat
+100% for the real path painted elsewhere), a group whose own error is ± 10. Drawn cracks are somewhat harder than real ones when very thin and somewhat
 easier when wider. The real cracks are all labelled ones, so they lean towards the easy side. One model and one section.
 
 ## What they may be used for
