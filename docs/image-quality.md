@@ -116,16 +116,16 @@ a degraded image, and no real image was degraded for this section, so it holds n
 | `blur` | extra blur: the standard deviation, in pixels, of a Gaussian | Smooths the image by that much more, on top of the blur it already has. Borders reflect. Blurring by `a`, then by `b`, is blurring by the square root of `a` squared plus `b` squared. | **The blur fitted on each section** (`appearance.fit_look`): its narrow Gaussian, whose standard deviation is in pixels of that section's own grid. `degrade.fitted_multiple(sigma, look)` gives a strength as a multiple of it once a section has been fitted. No fit was run for this piece, so this page states no fitted value. |
 | `noise` | standard deviation, in grey levels | Adds independent Gaussian noise to every pixel, from a seed or a NumPy generator. | **Simulated.** Nothing measured. |
 | `low_contrast` | a share from 0 to 1 | Pulls every grey level towards the image's mean by that share of its distance, so a difference between two levels shrinks to (1 minus the share) of itself and the mean stays. | **Simulated.** Nothing measured. |
-| `streaks` | strength, in grey levels | Along each scan row, a step from one pixel to the next leaves a trail on the pixels after it, in that row only: the dial times the step's height as a share of 255, dying away as `exp(-distance / 32)` with the length 32 pixels (the constant `STREAK_LENGTH`). A step to brighter leaves a bright trail, to darker a dark one; the trails of all earlier steps in the row add. | **Simulated.** No measured streak strength is used, and the length of 32 pixels was chosen, not measured. |
+| `streaks` | strength, in grey levels | Along each scan row, a step from one pixel to the next leaves a trail on the pixels after it (to its right, left to right along the row), in that row only: the dial times the step's height as a share of 255, dying away as `exp(-distance / 32)` with the length 32 pixels (the constant `STREAK_LENGTH`). A step to brighter leaves a bright trail, to darker a dark one; the trails of all earlier steps in the row add. | **Simulated.** No measured streak strength is used, and the length of 32 pixels was chosen, not measured. |
 | `stripes` | strength, in grey levels | Adds one value to every pixel of each column. The values come from seeded white noise smoothed over 16 columns (`STRIPE_SMOOTHING`), set to mean 0 and to a standard deviation across the columns equal to the dial, before rounding. | **Simulated.** No measured stripe strength is used, and the 16 columns were chosen, not measured. |
 
 Why the four are simulated: the published images were contrast-stretched and clipped at black (see [`data.md`](data.md)), so the dose
 and the detector noise that made them cannot be recovered from them. A noise level, a loss of contrast, a charging streak and a
 milling stripe cannot be read off them either, so no measured value of any of the four is used.
 
-On a textured image every small step between neighbouring pixels leaves a small trail, and the trails add: the effect of `streaks` is
-then the strength times the row's slope (as a share of 255), smoothed along the row with the length of 32 pixels. Only a clear step
-leaves a clear streak.
+On a textured image every small step between neighbouring pixels leaves a small trail, and the trails add: at each pixel the change
+is the strength times the pixel's grey level less a weighted mean of the grey levels before it in the row (weights dying away over
+32 pixels), as a share of 255. On a steady slope of g grey levels per pixel this comes to about 32.5 times the strength times g / 255.
 
 ### Rounding, keeping within range, and what is cut off
 
