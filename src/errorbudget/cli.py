@@ -23,6 +23,11 @@ def main(argv: list[str] | None = None) -> int:
         "coarsen", help="measure the published labels at coarser pixels against full sharpness"
     )
     coarse.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    read = commands.add_parser(
+        "coarsen-read",
+        help="score Prediction 2: each section's held-out model reads the coarsened images",
+    )
+    read.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     where = commands.add_parser(
         "map", help="read a whole section with a trained model: the marked share of every crop"
     )
@@ -82,6 +87,16 @@ def main(argv: list[str] | None = None) -> int:
                 lambda section=section: labels_against_themselves(section),
             )
             print(table(done["result"]))
+    elif args.command == "coarsen-read":
+        from errorbudget.coarse_reading import run, table
+        from errorbudget.record import recorded
+
+        done = recorded(
+            "coarsen-read",
+            ["errorbudget", "coarsen-read", *args.sections],
+            lambda: run(args.sections),
+        )
+        print(table(done["result"]))
     elif args.command == "map":
         from errorbudget.crops import map_section
         from errorbudget.record import recorded
