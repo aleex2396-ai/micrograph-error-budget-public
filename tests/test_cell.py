@@ -35,10 +35,16 @@ def step(result: dict, name: str) -> dict:
 
 
 @needs_pybamm
-@pytest.mark.parametrize("hold", [False, True])
-def test_1_no_resistance_loses_little_between_the_rates(hold):
-    slow = cellmodel.delivered(SLOW, 0.0, hold)["capacity_delivered_Ah"]
-    fast = cellmodel.delivered(FAST, 0.0, hold)["capacity_delivered_Ah"]
+@pytest.mark.parametrize(
+    ("hold", "charge"),
+    [(False, FAST), (True, FAST), (True, None)],
+    ids=["no hold, same charge", "hold, same charge", "hold, charge at the discharge rate"],
+)
+def test_1_no_resistance_loses_little_between_the_rates(hold, charge):
+    """The charge is the same for both discharges, or has a hold that evens it out: without
+    either, a charge at the discharge's own rate stops at a different state (see the page)."""
+    slow = cellmodel.delivered(SLOW, 0.0, hold, charge_rate=charge)["capacity_delivered_Ah"]
+    fast = cellmodel.delivered(FAST, 0.0, hold, charge_rate=charge)["capacity_delivered_Ah"]
     assert slow > 3.0  # a 3.4 Ah cell, so a real discharge and not a stub
     loss = 100 * (slow - fast) / slow
     assert 0 <= loss <= 3.0, f"lost {loss:.2f}% between C/15 and C/3"
@@ -70,7 +76,7 @@ def test_3_capacity_never_rises_with_resistance(rate, hold):
         assert result["complete"], (resistance, result["status"])
         delivered.append(result["capacity_delivered_Ah"])
     assert len(delivered) >= 6
-    assert all(later <= earlier + 5e-4 for earlier, later in pairwise(delivered)), delivered
+    assert all(later <= earlier for earlier, later in pairwise(delivered)), delivered
     assert delivered[-1] < delivered[0] - 0.05  # and it does fall: the test is not vacuous
 
 
@@ -153,7 +159,7 @@ def test_6_steps_missing_after_a_failure_are_reported_not_converged():
     kinds = ["charge", "rest", "discharge"]
     charge = FakeStep("event: Voltage > 4.2 [V] [experiment]", capacity=-2.0)
     rest = FakeStep("final time")
-    report = cellmodel._read_steps([charge, rest], kinds, hi=4.2, lo=2.5)
+    report = cellmodel._read_steps([charge, rest], kinds)
     assert report["status"].startswith("not converged")
     assert report["complete"] is False
     assert [s["name"] for s in report["steps"]] == ["charge", "rest"]  # what did run is kept
@@ -162,7 +168,7 @@ def test_6_steps_missing_after_a_failure_are_reported_not_converged():
 def test_6_a_step_ended_by_an_event_the_protocol_did_not_name_is_reported_as_stopped():
     kinds = ["charge", "rest", "discharge"]
     charge = FakeStep("event: Minimum positive particle surface concentration [mol.m-3]")
-    report = cellmodel._read_steps([charge], kinds, hi=4.2, lo=2.5)
+    report = cellmodel._read_steps([charge], kinds)
     assert report["status"].startswith("stopped early")
     assert report["converged"] is True and report["complete"] is False
 
