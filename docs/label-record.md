@@ -101,21 +101,23 @@ to the label as drawn.
   0, 10, 20, 30 and 45 degrees and two positions in the pixel grid. "Shift alone" is against the
   width the label itself has (its area, plus or minus the shift on both sides). "Against the
   drawn width" adds what cutting the drawing into pixels lost: the pixels of a strip are up to
-  6% too wide or 12% too narrow (a 4 pixel strip at 45 degrees), and no shift can recover that.
+  6% too wide or 12% too narrow (a 4 pixel strip at 45 degrees), and no shift can recover that;
+  at other sub-pixel positions a 2 px strip's own raster differs from its drawn width by up to
+  29%, which is the picture's doing, not the shift's.
 
   | Width | Shift alone | Against the drawn width |
   | --- | --- | --- |
-  | strip 2 px | 3% | 16% |
+  | strip 2 px | 7% | 56% |
   | strip 3 px | 4% | 17% |
   | strip 4 px | 2% | 23% |
   | strip 6 px | 1% | 10% |
-  | disc, radius 3 px | 6%, low | 6% |
+  | disc, radius 3 px | 9.5%, low | 6% |
   | disc, radius 5 px | 2.5%, low | 3.5% |
   | disc, radius 10 px | 0.6%, low | 1% |
   | disc, radius 20 px | 0.3%, low | 0.3% |
 
-  A strip errs either way. A small round label is always moved too little (its outline is
-  smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
+  A strip errs either way; under -1 a 3 px strip is about 1% low on average. A small round label
+  is always moved too little (its outline is smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
   outwards is about 2% under the area with rounded corners that an exact shift gives.
 
 ## Version 1 against version 2
