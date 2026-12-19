@@ -93,7 +93,9 @@ def main(imagej: Path) -> None:
             done = subprocess.run(command, capture_output=True, text=True, timeout=60, cwd=scratch)
             printed, code = done.stdout, done.returncode
         except subprocess.TimeoutExpired as stopped:
-            printed, code = (stopped.stdout or b"").decode(), "stopped after 60 s"
+            printed, code = stopped.stdout or "", "stopped after 60 s"
+            if isinstance(printed, bytes):
+                printed = printed.decode()
         print(printed)
         if "plan finished" not in printed:
             raise SystemExit(f"the plan did not finish (ImageJ ended with {code})")

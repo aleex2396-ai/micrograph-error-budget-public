@@ -51,6 +51,19 @@ function sessionOn() {
     return false;
 }
 
+// An error the labeller can act on. In a batch run nothing is shown: the text goes to the output.
+function fail(text) {
+    if (quiet) {
+        print("error: " + text);
+        exit();
+    }
+    exit(text);
+}
+
+function needSession() {
+    if (!sessionOn()) fail("No crop is open. Choose Plugins > Macros > Start labelling: it continues at the first crop with no label.");
+}
+
 function stamp() {
     getDateAndTime(year, month, dayOfWeek, dayOfMonth, hour, minute, second, msec);
     return "" + year + "-" + IJ.pad(month + 1, 2) + "-" + IJ.pad(dayOfMonth, 2) + " "
@@ -79,7 +92,7 @@ function listCrops(folder) {
 function startFolder(folder) {
     if (!endsWith(folder, "/") && !endsWith(folder, "\\")) folder = folder + File.separator;
     list = listCrops(folder);
-    if (list.length == 0) exit("There are no crops in that folder. Choose the folder that holds crop-0001.png.");
+    if (list.length == 0) fail("There are no crops in that folder. Choose the folder that holds crop-0001.png.");
     dir = folder;
     crops = list;
     // Continue where work stopped: the first crop with no label yet, else the first crop.
@@ -128,7 +141,7 @@ function showCrop(i, fresh) {
     shownID = getImageID();
     if (fresh) openedAt = stamp();
     showTitle();
-    if (!is("Batch Mode")) placeWindow(w, h);
+    if (!quiet) placeWindow(w, h);
 }
 
 // Enlarge so that the crop fills most of the screen height, and move it to the top left.
@@ -143,7 +156,7 @@ function saveLabel() {
     selectImage(shownID);
     path = dir + labelName(crops[at]);
     saveAs("PNG", path);
-    if (!File.exists(path)) exit("The label could not be saved. Check that the folder can be written to, then press n again.");
+    if (!File.exists(path)) fail("The label could not be saved. Check that the folder can be written to, then press n again.");
     return path;
 }
 
@@ -162,7 +175,7 @@ function leave() {
 
 // Save this crop and go to the next (d = 1) or the previous (d = -1) one.
 function step(d) {
-    if (!sessionOn()) exit("Start labelling first: Plugins > Macros > Start labelling.");
+    needSession();
     target = at + d;
     if (target < 0) {
         note("This is the first crop.");
@@ -179,15 +192,16 @@ function step(d) {
 }
 
 function finish() {
-    if (!sessionOn()) exit("Start labelling first: Plugins > Macros > Start labelling.");
+    needSession();
     leave();
     at = -1;
     note("Saved. You can close ImageJ.");
 }
 
+// Start the crop on screen again, discarding what is painted on it. The question "are you sure" is
+// asked by the key (below), never here, so a batch run never meets a dialog.
 function startAgain() {
-    if (!sessionOn()) exit("Start labelling first: Plugins > Macros > Start labelling.");
-    if (!quiet && !getBoolean("Start this crop again? Everything painted on it so far is lost.")) return;
+    needSession();
     selectImage(shownID);
     close();
     showCrop(at, false);
@@ -257,7 +271,7 @@ macro "Start labelling [s]" {
 }
 
 macro "Crack pencil Tool - C037L1e5aL5a9eD1e" {
-    if (!sessionOn()) exit("Start labelling first: Plugins > Macros > Start labelling.");
+    needSession();
     getCursorLoc(x, y, z, flags);
     strokeBegin(x, y);
     while ((flags & 16) != 0) {
@@ -272,10 +286,13 @@ macro "Hairline (green) [2]" { setColour(1); }
 macro "Open (blue) [3]" { setColour(2); }
 macro "Width 1, 2, 3 [w]" { nextWidth(); }
 macro "Undo last stroke [u]" {
-    if (!sessionOn()) exit("Start labelling first: Plugins > Macros > Start labelling.");
+    needSession();
     undoStroke();
 }
-macro "Start this crop again [r]" { startAgain(); }
+macro "Start this crop again [r]" {
+    needSession();
+    if (getBoolean("Start this crop again? Everything painted on it so far is lost.")) startAgain();
+}
 macro "Previous crop (saves) [p]" { step(-1); }
 macro "Next crop (saves) [n]" { step(1); }
 macro "Save and finish [q]" { finish(); }
@@ -290,6 +307,7 @@ macro "Save and finish [q]" { finish(); }
 //   undo | again | prev | next | finish        keys u, r, p, n, q
 //   show               print the window title; pixel x y   print the pixel at x, y
 function runPlan(planPath) {
+    setBatchMode(true);  // no window opens
     quiet = true;
     lines = split(File.openAsString(planPath), "\n");
     for (k = 0; k < lines.length; k++) {
@@ -311,7 +329,7 @@ function runPlan(planPath) {
         else if (cmd == "pixel") {
             v = getPixel(parseInt(word[1]), parseInt(word[2]));
             print("pixel " + word[1] + " " + word[2] + ": " + ((v >> 16) & 255) + " " + ((v >> 8) & 255) + " " + (v & 255));
-        } else exit("The plan has a line this macro does not know: " + line);
+        } else fail("The plan has a line this macro does not know: " + line);
     }
     print("plan finished");
 }
