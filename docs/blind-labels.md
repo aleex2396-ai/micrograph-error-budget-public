@@ -220,10 +220,10 @@ no labelled crop gives no total either, and neither does any total that holds it
 
 ## How often a range holds the truth
 
-`errorbudget coverage <population> --crops 60 --k 1 --method t --repeats 2000 --seed 0` counts how
+`errorbudget coverage <population> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman` counts how
 often each range holds the true total, on a population where the truth is known for every crop. It
-scores nothing and chooses nothing: `--crops`, `--k`, `--method`, `--repeats` and `--seed` have no
-default (`--draws`, for the bootstrap, defaults to 2,000; `--coating` names one coating when the file
+scores nothing and chooses nothing: `--crops`, `--k`, `--method`, `--repeats`, `--seed`, `--cuts` and
+`--allocation` have no default (the values above only show the form) (`--draws`, for the bootstrap, defaults to 2,000; `--coating` names one coating when the file
 holds both), and the result is written through the results file to `results/coverage-<file>-<method>-...json`.
 
 **The population** is either a `draw-map` results file ([`drawn-cracks.md`](drawn-cracks.md)) or a
@@ -235,10 +235,12 @@ drawing (`marked_after_px`), all in pixels. The stored section is not read.
 
 **One repeat.** The groups and the crops taken from each are made as `errorbudget plan` makes them
 for one coating, by the same functions: the crops with a score above zero are cut at their smallest
-score and at their 0.7 and 0.9 quantiles, the crops with a score of zero are a group of their own,
-and the crops asked are shared by Neyman's rule with at least 2 in a group (when the groups that have
-a spread cannot hold all the crops asked, the plan's own rule shares them by group size instead).
-The groups depend on the scores only, so they are made once. Then the crops are drawn from each group
+score and at the quantiles given by `--cuts`, the crops with a score of zero are a group of their own,
+and the crops asked are shared by the allocation given by `--allocation` (`proportional`, `equal` or
+`neyman`, as in `plan`) with at least 2 in a group. The rule is written into the recorded command and
+the result, and the plan's own function does the sharing. The plan's rule falls back to sharing by
+group size when the crops asked exceed what the groups with a spread can hold, and the result reports
+the crops per group actually used. The groups depend on the scores only, so they are made once. Then the crops are drawn from each group
 without replacement, the truth of the drawn crops stands for their labels, and the corrected estimate
 and range are worked out as `correct` does, for the `k` and the method given. Repeat `i` is drawn with
 the seed made from `--seed` and `i`.
@@ -268,7 +270,7 @@ uv run errorbudget map initial                          # needs a trained model 
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored
 uv run errorbudget pick --plan results/plan.json --out results/blind    # draw, export, record
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json
-uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0
+uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the

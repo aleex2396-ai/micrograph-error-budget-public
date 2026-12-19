@@ -5,6 +5,7 @@ import sys
 
 METHODS = ("t", "log-t", "rescaled-bootstrap")  # `ranges.METHODS`, spelt out to start fast
 BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
+ALLOCATIONS = ("proportional", "equal", "neyman")  # `plan.ALLOCATIONS`
 
 
 def _add_method(command: argparse.ArgumentParser) -> None:
@@ -100,6 +101,19 @@ def main(argv: list[str] | None = None) -> int:
         "--k", type=float, required=True, help="0 = the labels alone; 1 = model + difference"
     )
     count.add_argument("--repeats", type=int, required=True)
+    count.add_argument(
+        "--cuts",
+        type=float,
+        nargs="+",
+        required=True,
+        help="quantiles of the scores above zero where the groups are cut (no default)",
+    )
+    count.add_argument(
+        "--allocation",
+        choices=ALLOCATIONS,
+        required=True,
+        help="how the crops are shared over the groups, as in `plan` (no default)",
+    )
     count.add_argument(
         "--coating", choices=["top", "bottom"], help="for a file that holds both coatings"
     )
@@ -257,8 +271,10 @@ def main(argv: list[str] | None = None) -> int:
                     args.method,
                     args.repeats,
                     args.seed,
-                    args.draws,
-                    args.coating,
+                    cuts_at=args.cuts,
+                    allocation=args.allocation,
+                    draws=args.draws,
+                    coating=args.coating,
                 )["result"]
             )
         )

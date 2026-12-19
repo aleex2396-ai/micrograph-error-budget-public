@@ -18,6 +18,7 @@ from errorbudget.crops import Crop, draw, estimate
 from errorbudget.record import recorded
 
 METHODS = ("t", "log-t", "rescaled-bootstrap")
+RULE = ((0.7, 0.9), "neyman")  # the cut quantiles and the allocation, given to every call
 NO_SPREAD = "no spread among the labelled crops"
 
 
@@ -177,7 +178,7 @@ def scored_population():
 
 def test_the_groups_and_the_crops_in_each_are_worked_out_by_hand():
     population = scored_population()
-    group_of, take, cuts = coverage.design(population.score, 20)
+    group_of, take, cuts = coverage.design(population.score, 20, RULE[0], RULE[1])
     # cuts: the smallest score above zero, then the 0.7 and 0.9 quantiles of the scores above zero
     assert cuts == pytest.approx([1.0, 1 + 0.7 * 59, 1 + 0.9 * 59])
     assert np.bincount(group_of).tolist() == [40, 42, 12, 6]
@@ -196,7 +197,7 @@ def test_coverage_uses_the_functions_errorbudget_plan_uses(monkeypatch):
         population.score,
     )
     row = plan.evaluate({"built": stand}, (0.7, 0.9), "neyman", {"built": {"top": 20}})
-    group_of, take, cuts = coverage.design(population.score, 20)
+    group_of, take, cuts = coverage.design(population.score, 20, RULE[0], RULE[1])
     assert row["take"]["built"]["top"] == take
     assert row["cuts"]["built"] == cuts
     assert plan.groups(population.score, cuts).tolist() == group_of.tolist()
@@ -209,7 +210,7 @@ def test_coverage_uses_the_functions_errorbudget_plan_uses(monkeypatch):
         return real(*args, **more)
 
     monkeypatch.setattr(plan, "share_out", spy)
-    coverage.design(population.score, 20)
+    coverage.design(population.score, 20, RULE[0], RULE[1])
     assert len(called) == 1
     plan.evaluate({"built": stand}, (0.7, 0.9), "neyman", {"built": {"top": 20}})
     assert len(called) == 2
@@ -218,7 +219,7 @@ def test_coverage_uses_the_functions_errorbudget_plan_uses(monkeypatch):
 def test_a_population_the_model_marks_nowhere_cannot_be_planned_on():
     population = coverage.Population(np.ones(10), np.zeros(10), np.zeros(10), "built")
     with pytest.raises(ValueError, match="nothing to plan on"):
-        coverage.coverage(population, 6, 1, "t", 10, 0)
+        coverage.coverage(population, 6, 1, "t", 10, 0, cuts_at=RULE[0], allocation=RULE[1])
 
 
 # ---- 6: a population of mostly empty crops with a few large values -----------------------------
@@ -241,7 +242,17 @@ def test_6_the_command_runs_for_all_three_methods_on_few_skewed_labels_and_the_t
     method,
 ):
     population = sparse_population()
-    found = coverage.coverage(population, 8, 1, method, repeats=200, seed=4, draws=200)
+    found = coverage.coverage(
+        population,
+        8,
+        1,
+        method,
+        repeats=200,
+        seed=4,
+        cuts_at=RULE[0],
+        allocation=RULE[1],
+        draws=200,
+    )
     assert [g["drawn"] for g in found["rule"]["groups"]] != []
     assert all(2 <= g["drawn"] <= 4 for g in found["rule"]["groups"])
     assert found["method"] == method and found["repeats"] == 200
@@ -332,7 +343,7 @@ def test_the_stored_section_is_not_read(tmp_path):
 # ---- the command ---------------------------------------------------------------------------
 
 
-def test_the_command_needs_a_method_and_k_and_writes_a_recorded_results_file(
+def test_the_command_needs_method_k_cuts_and_allocation_and_writes_a_recorded_results_file(
     tmp_path, monkeypatch, capsys
 ):
     from errorbudget.cli import main
@@ -345,12 +356,22 @@ def test_the_command_needs_a_method_and_k_and_writes_a_recorded_results_file(
     ]
     table = write_plain(tmp_path, rows)
     arguments = ["coverage", str(table), "--crops", "8", "--repeats", "50", "--seed", "3"]
-    for missing in (["--k", "1"], ["--method", "t"]):  # each is required, neither has a default
+    needed = {
+        "--k": ["1"],
+        "--method": ["rescaled-bootstrap"],
+        "--cuts": ["0.7", "0.9"],
+        "--allocation": ["neyman"],
+    }
+
+    def given(*left_out):
+        return [x for name, v in needed.items() if name not in left_out for x in (name, *v)]
+
+    for name in needed:  # each is required, and none has a default
         with pytest.raises(SystemExit) as stopped:
-            main([*arguments, *missing])
+            main([*arguments, *given(name)])
         assert stopped.value.code == 2
     assert not (tmp_path / "results").exists()
-    assert main([*arguments, "--k", "1", "--method", "rescaled-bootstrap", "--draws", "300"]) == 0
+    assert main([*arguments, *given(), "--draws", "300"]) == 0
     files = list((tmp_path / "results").glob("coverage-*.json"))
     assert len(files) == 1
     written = json.loads(files[0].read_text(encoding="utf-8"))
@@ -369,3 +390,33 @@ def test_the_modules_need_no_pytorch():
         "sys.exit('torch' in sys.modules)"
     )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def test_the_rule_is_what_the_caller_gives_and_the_result_records_it():
+    population = scored_population()
+    one = coverage.coverage(population, 20, 1, "t", 20, 1, cuts_at=(0.5,), allocation="equal")
+    assert one["rule"]["cuts_at"] == [0.5] and one["rule"]["allocation"] == "equal"
+    assert len(one["rule"]["groups"]) == 3  # zero scores, then the marked crops cut at their median
+    other = coverage.coverage(
+        population, 20, 1, "t", 20, 1, cuts_at=(0.7, 0.9), allocation="neyman"
+    )
+    assert [g["drawn"] for g in other["rule"]["groups"]] == [2, 14, 2, 2]
+    assert [g["drawn"] for g in one["rule"]["groups"]] != [2, 14, 2, 2]
+    assert sum(g["drawn"] for g in one["rule"]["groups"]) == 20
+
+
+def test_a_rule_that_is_not_one_of_the_plans_is_refused():
+    score = scored_population().score
+    with pytest.raises(ValueError, match="allocation"):
+        coverage.design(score, 20, (0.7, 0.9), "random")
+    for bad in ((), (0.7, 1.2), (0,)):
+        with pytest.raises(ValueError, match="quantiles"):
+            coverage.design(score, 20, bad, "neyman")
+
+
+def test_the_command_lists_the_plans_allocations():
+    from errorbudget import cli
+
+    assert tuple(cli.ALLOCATIONS) == plan.ALLOCATIONS
+    assert tuple(cli.METHODS) == ranges.METHODS
+    assert cli.BOOTSTRAP_DRAWS == ranges.DRAWS

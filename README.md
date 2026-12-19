@@ -38,7 +38,7 @@ uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: e
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md
-uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0    # how often that range holds the true total, on a population where it is known; see docs/blind-labels.md
+uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman    # how often that range holds the true total, on a population where it is known; see docs/blind-labels.md
 ```
 
 Tests that read the images are skipped until they are downloaded.

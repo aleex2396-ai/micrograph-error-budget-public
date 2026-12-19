@@ -9,10 +9,11 @@ One repeat:
 
 1. The groups and the crops taken from each are those of one coating of `errorbudget plan`, made by
    the same functions (`plan.cuts_of`, `crops.groups`, `plan.share_out`): the crops with a score
-   above zero are cut at their smallest score and at their 0.7 and 0.9 quantiles, the crops with a
-   score of zero are a group of their own, and the number of crops asked is shared by Neyman's rule
-   with at least 2 crops in each group (`CUTS_AT`, `ALLOCATION`). The groups depend on the scores
-   only, so they are made once.
+   above zero are cut at their smallest score and at the given quantiles of those scores, the crops
+   with a score of zero are a group of their own, and the number of crops asked is shared by the
+   given allocation (one of `plan.ALLOCATIONS`) with at least 2 crops in each group. The cut
+   quantiles and the allocation are arguments with no default, written into the recorded command
+   and the result. The groups depend on the scores only, so they are made once.
 2. `crops.draw` takes that many crops from each group, at random and without replacement.
 3. The truth of the drawn crops stands for their labels. `correct.combine` gives the corrected
    estimate and range (the model's total over the whole population, corrected by the labels, with
@@ -53,10 +54,6 @@ from errorbudget import correct, plan, ranges
 from errorbudget.crops import draw
 from errorbudget.record import recorded
 
-CUTS_AT = (0.7, 0.9)
-"""Quantiles of the scores above zero where `plan.cuts_of` cuts, as `errorbudget plan` is told."""
-ALLOCATION = "neyman"
-"""How `plan.share_out` shares the crops over the groups."""
 LEVEL = correct.LEVEL
 KEPT_ASIDE = "stored"
 
@@ -171,13 +168,19 @@ def count_holds(true_total: float, found: Sequence[tuple[float, float] | None]) 
 # ---- the groups and the crops in each ------------------------------------------------------------
 
 
-def design(score: Sequence[float], crops: int) -> tuple[np.ndarray, list[int], list[float]]:
+def design(
+    score: Sequence[float], crops: int, cuts_at: Sequence[float], allocation: str
+) -> tuple[np.ndarray, list[int], list[float]]:
     """The group of each crop, the crops to take from each group, and the cut points: what
-    `errorbudget plan` makes for one coating with the rule `CUTS_AT` and `ALLOCATION`."""
+    `errorbudget plan` makes for one coating with the quantiles `cuts_at` and the `allocation`."""
+    if not cuts_at or not all(0 < q < 1 for q in cuts_at):
+        raise ValueError(f"the cut quantiles must be numbers between 0 and 1, not {list(cuts_at)}")
+    if allocation not in plan.ALLOCATIONS:
+        raise ValueError(f"unknown allocation {allocation!r}: use {', '.join(plan.ALLOCATIONS)}")
     score = np.asarray(score, dtype=float)
-    cuts = plan.cuts_of(score, CUTS_AT)
+    cuts = plan.cuts_of(score, cuts_at)
     group_of = plan.groups(score, cuts)
-    take = plan.share_out(score, group_of, len(cuts) + 1, ALLOCATION, crops)
+    take = plan.share_out(score, group_of, len(cuts) + 1, allocation, crops)
     return group_of, take, cuts
 
 
@@ -274,10 +277,14 @@ def coverage(
     method: str,
     repeats: int,
     seed: int,
+    *,
+    cuts_at: Sequence[float],
+    allocation: str,
     draws: int = ranges.DRAWS,
 ) -> dict:
-    """The groups and shares of `errorbudget plan` for `crops` crops, then `simulate`."""
-    group_of, take, cuts = design(population.score, crops)
+    """The groups and shares of `errorbudget plan` for `crops` crops, with the cut quantiles and
+    the allocation given, then `simulate`."""
+    group_of, take, cuts = design(population.score, crops, cuts_at, allocation)
     found = simulate(population, group_of, take, k, method, repeats, seed, draws)
     held = np.bincount(group_of, minlength=len(take))
     return {
@@ -285,14 +292,16 @@ def coverage(
         "units": population.units,
         "crops_per_repeat": crops,
         "rule": {
-            "cuts_at": list(CUTS_AT),
-            "allocation": ALLOCATION,
+            "cuts_at": list(cuts_at),
+            "allocation": allocation,
             "cuts": cuts,
             "how": (
                 "as `errorbudget plan` does for one coating: the crops scoring above zero are "
                 "cut at their smallest score and at the given quantiles of their scores, the "
                 "crops scoring zero are a group of their own, and the crops are shared out by "
-                "Neyman's rule with at least 2 in a group"
+                "the given allocation with at least 2 in a group; `groups` gives the crops "
+                "per group actually used (the plan's rule shares by group size instead when "
+                "the crops asked exceed what the groups with a spread can hold)"
             ),
             "groups": [
                 {"group": f"group/{g}", "crops_in_frame": int(held[g]), "drawn": int(take[g])}
@@ -311,8 +320,14 @@ def coverage(
 # ---- the command -------------------------------------------------------------------------------
 
 
-def name_of(path, method: str, k: float, crops: int, seed: int) -> str:
-    return f"coverage-{Path(path).stem}-{method}-k{format(k, 'g')}-n{crops}-seed{seed}"
+def name_of(
+    path, method: str, k: float, crops: int, seed: int, cuts_at: Sequence[float], allocation: str
+) -> str:
+    cuts = "_".join(format(q, "g") for q in cuts_at)
+    return (
+        f"coverage-{Path(path).stem}-{method}-k{format(k, 'g')}-n{crops}-cuts{cuts}-{allocation}"
+        f"-seed{seed}"
+    )
 
 
 def run(
@@ -322,6 +337,9 @@ def run(
     method: str,
     repeats: int,
     seed: int,
+    *,
+    cuts_at: Sequence[float],
+    allocation: str,
     draws: int = ranges.DRAWS,
     coating: str | None = None,
     results=None,
@@ -342,6 +360,10 @@ def run(
         str(repeats),
         "--seed",
         str(seed),
+        "--cuts",
+        *(format(q, "g") for q in cuts_at),
+        "--allocation",
+        allocation,
     ]
     if method == "rescaled-bootstrap":
         argv += ["--draws", str(draws)]
@@ -350,9 +372,19 @@ def run(
 
     def work() -> dict:
         population = read_population(path, coating)
-        return coverage(population, crops, k, method, repeats, seed, draws)
+        return coverage(
+            population,
+            crops,
+            k,
+            method,
+            repeats,
+            seed,
+            cuts_at=cuts_at,
+            allocation=allocation,
+            draws=draws,
+        )
 
-    return recorded(name_of(path, method, k, crops, seed), argv, work, results)
+    return recorded(name_of(path, method, k, crops, seed, cuts_at, allocation), argv, work, results)
 
 
 def summary(found: dict) -> str:
