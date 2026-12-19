@@ -39,6 +39,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     choose.add_argument("--plan", required=True, help="a JSON file: see docs/blind-labels.md")
     choose.add_argument("--out", required=True, help="a new folder for crops/ and key.json")
+    arrange = commands.add_parser(
+        "plan",
+        help="choose the cut points and crops per group for blind labelling, by a fixed rule",
+    )
+    arrange.add_argument("--crops", type=int, required=True)
+    arrange.add_argument("--coatings", nargs="+", choices=["top", "bottom"], required=True)
+    arrange.add_argument(
+        "--sections", nargs="+", choices=["initial", "cycled", "stored"], required=True
+    )
+    arrange.add_argument("--seed", type=int, default=0)
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
     args = parser.parse_args(argv)
 
@@ -114,6 +124,30 @@ def main(argv: list[str] | None = None) -> int:
             lambda: pick(args.plan, args.out),
         )
         print(f"{done['result']['exported']} crops written under {args.out}")
+    elif args.command == "plan":
+        from errorbudget.plan import plan
+        from errorbudget.record import recorded
+
+        done = recorded(
+            "plan",
+            [
+                "errorbudget",
+                "plan",
+                "--crops",
+                str(args.crops),
+                "--coatings",
+                *args.coatings,
+                "--sections",
+                *args.sections,
+                "--seed",
+                str(args.seed),
+            ],
+            lambda: plan(args.crops, args.coatings, args.sections, args.seed),
+        )["result"]
+        print(
+            f"chosen: cut at {done['chosen']['cuts_at']}, {done['chosen']['allocation']}; "
+            f"worst relative standard error {done['worst_rse_any']:.3f}"
+        )
     elif args.command == "cell-timing":
         from errorbudget.cell import run
 
