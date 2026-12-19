@@ -380,6 +380,11 @@ def map_section(section: str, seed: int = 0, size: int = 256, results: Path | No
 
 def _plan(path: Path) -> dict:
     plan = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(plan.get("result"), dict) and "plan" in plan["result"]:
+        # the results file `errorbudget plan` wrote: take the plan out of the finished record
+        if plan.get("exit_code") != 0:
+            raise ValueError(f"{path} is not the record of a finished run")
+        plan = plan["result"]["plan"]
     for field in ("size", "coatings", "seed", "sections"):
         if field not in plan:
             raise ValueError(f"the plan has no '{field}'")
@@ -388,11 +393,29 @@ def _plan(path: Path) -> dict:
     for section, how in plan["sections"].items():
         if section not in cracks.SECTIONS:
             raise ValueError(f"unknown section {section}")
-        if len(how["take"]) != len(how["cuts"]) + 1:
-            raise ValueError(
-                f"{section}: {len(how['cuts'])} cuts make {len(how['cuts']) + 1} groups"
-            )
+        if isinstance(how["take"], dict):
+            if set(how["take"]) != set(plan["coatings"]):
+                raise ValueError(
+                    f"{section}: take must hold one list for each of {plan['coatings']}"
+                )
+            lists = how["take"].values()
+        else:
+            lists = [how["take"]]
+        for take in lists:
+            if len(take) != len(how["cuts"]) + 1:
+                raise ValueError(
+                    f"{section}: {len(how['cuts'])} cuts make {len(how['cuts']) + 1} groups"
+                )
     return plan
+
+
+def read_map(folder: Path, section: str) -> tuple[Path, dict]:
+    """The file `<folder>/map-<section>.json` and the result in it, if it records a finished run."""
+    file = Path(folder) / f"map-{section}.json"
+    record = json.loads(file.read_text(encoding="utf-8"))
+    if record.get("exit_code") != 0 or record.get("result") is None:
+        raise ValueError(f"{file} is not the record of a finished run")
+    return file, record["result"]
 
 
 def pick(
@@ -407,6 +430,10 @@ def pick(
     is the share of it the model marks as any class. Reads `<results>/map-<section>.json`. The
     pictures go to `<out>/crops/` and the key to `<out>/key.json`. Returns what is recorded
     in the results file (the plan, the map files' hashes, the counts), never the key.
+
+    `take` is one list for the section, drawn over all the plan's coatings together, or a dict
+    with one list for each coating: then each coating of the section is drawn on its own, with
+    the same cut points. The results file `errorbudget plan` writes can be given as the plan.
     """
     if Path(out).exists() and any(Path(out).iterdir()):
         raise ValueError(f"{out} already holds files: pick into a new folder")
@@ -415,26 +442,32 @@ def pick(
     every: list[Crop] = []
     picks: list[Pick] = []
     maps, counts = {}, {}
-    for k, (section, how) in enumerate(plan["sections"].items()):
-        file = folder / f"map-{section}.json"
-        record = json.loads(file.read_text(encoding="utf-8"))
-        if record.get("exit_code") != 0 or record.get("result") is None:
-            raise ValueError(f"{file} is not the record of a finished run")
-        mapped = record["result"]
+    cell = 0
+    for section, how in plan["sections"].items():
+        file, mapped = read_map(folder, section)
         if mapped["size"] != plan["size"]:
             raise ValueError(
                 f"{file} is for crops of size {mapped['size']}, the plan says {plan['size']}"
             )
-        found = [c for c in mapped["crops"] if c["coating"] in plan["coatings"]]
-        here = [Crop(section, c["coating"], c["row"], c["col"], plan["size"]) for c in found]
-        group_of = groups([c["any"] for c in found], how["cuts"])
-        for p in draw(group_of, how["take"], [plan["seed"], 1, k]):
-            picks.append(replace(p, index=p.index + len(every)))
-        counts[section] = [
-            {"group": g, "crops": int((group_of == g).sum()), "taken": t}
-            for g, t in enumerate(how["take"])
-        ]
-        every += here
+        if isinstance(how["take"], dict):
+            parts = [(c, how["take"][c]) for c in COATINGS if c in plan["coatings"]]
+        else:
+            parts = [(None, how["take"])]
+        here_counts = {}
+        for coating, take in parts:
+            wanted = plan["coatings"] if coating is None else [coating]
+            found = [c for c in mapped["crops"] if c["coating"] in wanted]
+            here = [Crop(section, c["coating"], c["row"], c["col"], plan["size"]) for c in found]
+            group_of = groups([c["any"] for c in found], how["cuts"])
+            for p in draw(group_of, take, [plan["seed"], 1, cell]):
+                picks.append(replace(p, index=p.index + len(every)))
+            here_counts[coating] = [
+                {"group": g, "crops": int((group_of == g).sum()), "taken": t}
+                for g, t in enumerate(take)
+            ]
+            every += here
+            cell += 1
+        counts[section] = here_counts.get(None, here_counts)
         maps[section] = {"file": file.name, "sha256": _file_hash(file)}
     export(picks, every, image_of, Path(out) / "crops", Path(out) / "key.json", [plan["seed"], 2])
     return {"plan": plan, "maps": maps, "counts": counts, "exported": len(picks)}
