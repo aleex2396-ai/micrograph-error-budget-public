@@ -340,6 +340,7 @@ def test_a_label_in_a_larger_picture_is_shifted_as_in_a_smaller_one_that_it_runs
 
 POINTS = 16
 PHASES = ((0.37, 0.21), (0.11, 0.29), (0.13, 0.71))
+DISC_PHASES = (*PHASES, (0.5, 0.5))  # the last puts the centre of a disc on a pixel corner
 ANGLES = (0, 10, 20, 30, 45)
 EVERY_SHIFT = (-1.0, -0.5, 0.5, 1.0)
 
@@ -389,7 +390,7 @@ def round_disc(radius: float, phase, shape=None):
 # against the width the label itself has (the area of the mask plus or minus the shift on both
 # sides); "drawn" is against the width that was drawn, which adds what the pixels lost.
 STRIP_FIGURES = {2: (0.07, 0.56), 3: (0.04, 0.17), 4: (0.02, 0.23), 6: (0.01, 0.10)}
-DISC_FIGURES = {3: (0.095, 0.06), 5: (0.025, 0.035), 10: (0.006, 0.010), 20: (0.003, 0.003)}
+DISC_FIGURES = {3: (0.095, 0.25), 5: (0.025, 0.10), 10: (0.010, 0.025), 20: (0.003, 0.010)}
 # The width the pixels of a label have, against the width drawn, at the angles and positions
 # above: the label is the drawn shape cut at half coverage, so this is lost before any shift.
 RASTER = {2: 0.295, 3: 0.07, 4: 0.12, 6: 0.07}
@@ -419,7 +420,7 @@ def test_strips_move_by_the_shift_within_the_stated_errors(width):
 def test_discs_move_by_the_shift_within_the_stated_errors(radius):
     method, drawn = DISC_FIGURES[radius]
     found = [[], []]
-    for phase in PHASES:
+    for phase in DISC_PHASES:
         mask = round_disc(radius, phase)
         mine = np.sqrt(mask.sum() / np.pi)
         for by in EVERY_SHIFT:

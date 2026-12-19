@@ -98,9 +98,9 @@ to the label as drawn.
 - **How exact the shift is.** The shapes were drawn from exact geometry (a strip or a disc,
   cut into pixels at half coverage, `tests/test_edges.py`) and moved by -1, -0.5, +0.5 and +1.
   The table gives the largest error of the area after the shift, over those four shifts, strips at
-  0, 10, 20, 30 and 45 degrees and two positions in the pixel grid. "Shift alone" is against the
-  width the label itself has (its area, plus or minus the shift on both sides). "Against the
-  drawn width" adds what cutting the drawing into pixels lost: the pixels of a strip are up to
+  0, 10, 20, 30 and 45 degrees, at 3 sub-pixel positions (strips) and 4 (discs). "Shift alone" is
+  against the width the label itself has (its area, plus or minus the shift on both sides).
+  "Against the drawn width" adds what cutting the drawing into pixels lost: the pixels of a strip are up to
   6% too wide or 12% too narrow (a 4 pixel strip at 45 degrees), and no shift can recover that;
   at other sub-pixel positions a 2 px strip's own raster differs from its drawn width by up to
   29%, which is the picture's doing, not the shift's.
@@ -111,10 +111,10 @@ to the label as drawn.
   | strip 3 px | 4% | 17% |
   | strip 4 px | 2% | 23% |
   | strip 6 px | 1% | 10% |
-  | disc, radius 3 px | 9.5%, low | 6% |
-  | disc, radius 5 px | 2.5%, low | 3.5% |
-  | disc, radius 10 px | 0.6%, low | 1% |
-  | disc, radius 20 px | 0.3%, low | 0.3% |
+  | disc, radius 3 px | 9.5%, low | 25% |
+  | disc, radius 5 px | 2.5%, low | 10% |
+  | disc, radius 10 px | 1%, low | 2.5% |
+  | disc, radius 20 px | 0.3%, low | 1% |
 
   A strip errs either way; under -1 a 3 px strip is about 1% low on average. A small round label
   is always moved too little (its outline is smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
