@@ -396,3 +396,30 @@ def test_the_data_checks_command_takes_the_length_and_run_reads_the_widths_with_
     assert all(seen[n] is None for n in names if n != "channels")
     written = [p.name for p in (tmp_path / "results").iterdir()]
     assert written == ["data-checks.json" if length == OLD else f"data-checks-length-{length}.json"]
+
+
+def test_no_path_of_check_writes_to_the_packages_results_folder_when_another_is_passed(
+    monkeypatch, tmp_path
+):
+    """The package's results folder is pointed at one temporary folder and another is passed:
+    the first stays empty (not even created). `checks` holds no copy of the folder taken when it
+    was imported, which is how a report once reached the real one from a test."""
+    assert not hasattr(checks, "RESULTS")
+    package_folder, given = tmp_path / "package", tmp_path / "given"
+    package_folder.mkdir()
+    monkeypatch.setattr(paths, "RESULTS", package_folder)
+    for name in (
+        *("counts", "positions", "coverage", "seeds", "channels", "repeats"),
+        *("double_labels", "depth", "shared_pixels", "evenness", "grey_levels"),
+    ):
+        monkeypatch.setattr(checks, name, lambda length=None, name=name: {name: True})
+        getattr(checks, name).__name__ = name
+    for length in LENGTHS:
+        checks.run(length, folder=given)
+    assert sorted(p.name for p in given.iterdir()) == [
+        "data-checks-length-2026-12-20.json",
+        "data-checks.json",
+    ]
+    assert list(package_folder.iterdir()) == []
+    checks.write_report({}, folder=given)
+    assert list(package_folder.iterdir()) == []

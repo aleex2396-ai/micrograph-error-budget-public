@@ -78,7 +78,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy import ndimage
-from skimage.morphology import skeletonize
+from skimage.morphology import skeletonize, thin
 
 STRAIGHT_STEP = 0.948
 DIAGONAL_STEP = 1.340
@@ -138,19 +138,23 @@ def _crack_lengths(skeleton: np.ndarray, labelled: np.ndarray, count: int) -> np
     return STRAIGHT_STEP * straight + DIAGONAL_STEP * diagonal
 
 
-COLLAPSED = 0.75
-"""A crack counts as collapsed when `skeletonize` reads it shorter than this share of what the
-`lee` thinning reads it (see `skeleton`)."""
+SCREEN = 0.95
+"""A crack is screened when its `skeletonize` length is under this share of its
+`skeletonize(method="lee")` length (see `skeleton`). Fixed before any real section was measured."""
+MARGIN = 2
+"""Pixels of background kept round a screened crack when it is thinned alone, so that the result
+cannot depend on another crack and the border of the crop is no border of the crack."""
 
 
 def skeleton(mask: np.ndarray, length: str = DEFAULT_LENGTH) -> np.ndarray:
     """The one-pixel-wide skeleton of a mask, made the way `length` names (see `LENGTHS`).
 
     "2026-12-18" is `skeletonize` alone. "2026-12-20" is `skeletonize` for every crack (eight
-    neighbours) except one it has collapsed: where, by `skeleton_length`, the `skeletonize` skeleton
-    of a crack is shorter than `COLLAPSED` times the `skeletonize(method="lee")` skeleton of it, the
-    `lee` one is taken. So a crack `skeletonize` reads well keeps exactly its earlier length. Cracks
-    do not touch each other, so each is thinned as it would be alone.
+    neighbours) that it reads at `SCREEN` or more of what `skeletonize(method="lee")` reads, so
+    those keep exactly their earlier length. Each other crack, one `skeletonize` may have partly or
+    wholly lost, is thinned alone with `skimage.morphology.thin`, and the longer of the two
+    skeletons by `skeleton_length` is taken (`skeletonize` where they are equal). The `lee`
+    skeleton is only the screen, never the answer: it can jog and read 10% long.
     """
     if length == "2026-12-18":
         return skeletonize(mask)
@@ -158,11 +162,24 @@ def skeleton(mask: np.ndarray, length: str = DEFAULT_LENGTH) -> np.ndarray:
         raise ValueError(f"length must be one of {LENGTHS}, not {length!r}")
     mask = mask.astype(bool)
     labelled, count = ndimage.label(mask, structure=_EIGHT)
-    first, second = skeletonize(mask), skeletonize(mask, method="lee")
-    kept = _crack_lengths(first, labelled, count) >= COLLAPSED * _crack_lengths(
-        second, labelled, count
-    )
-    return np.where(kept[labelled], first, second)
+    first = skeletonize(mask)
+    if not count:
+        return first
+    screen = SCREEN * _crack_lengths(skeletonize(mask, method="lee"), labelled, count)[1:]
+    own = _crack_lengths(first, labelled, count)
+    boxes = ndimage.find_objects(labelled)
+    result = first  # changed in place, crack by crack
+    for number in np.flatnonzero(own[1:] < screen) + 1:
+        rows, cols = boxes[number - 1]
+        box = (
+            slice(max(rows.start - MARGIN, 0), rows.stop + MARGIN),
+            slice(max(cols.start - MARGIN, 0), cols.stop + MARGIN),
+        )
+        crack = labelled[box] == number
+        thinned = thin(crack)
+        if skeleton_length(thinned) > own[number]:
+            result[box][crack] = thinned[crack]
+    return result
 
 
 def measure(mask: np.ndarray, min_area: int = 0, length: str = DEFAULT_LENGTH) -> Crack:
