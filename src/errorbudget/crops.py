@@ -31,7 +31,6 @@ from errorbudget import cracks, measure, paths
 COATINGS = ("top", "bottom")
 WINDOW = 1024
 SCORE_NAMES = (*cracks.CLASSES, "any")
-LABEL_CHANNELS = {name: i for i, name in enumerate(cracks.CLASSES)}
 
 
 @dataclass(frozen=True)
@@ -367,6 +366,8 @@ def pick(
     pictures go to `<out>/crops/` and the key to `<out>/key.json`. Returns what is recorded
     in the results file (the plan, the map files' hashes, the counts), never the key.
     """
+    if Path(out).exists() and any(Path(out).iterdir()):
+        raise ValueError(f"{out} already holds files: pick into a new folder")
     folder = paths.RESULTS if results is None else Path(results)
     plan = _plan(plan_path)
     every: list[Crop] = []

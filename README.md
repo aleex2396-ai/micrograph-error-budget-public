@@ -31,7 +31,7 @@ uv run pytest
 uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never committed
 uv run errorbudget check    # every number in docs/data.md
 uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
-uv run errorbudget pick --plan plan.json --out blind    # crops for blind labelling; see docs/blind-labels.md
+uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 ```
 
 Tests that read the images are skipped until they are downloaded.
