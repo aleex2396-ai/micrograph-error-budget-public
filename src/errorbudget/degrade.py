@@ -38,7 +38,7 @@ def _weights(n: int, factor: float) -> np.ndarray:
 
 
 def coarsen(image: np.ndarray, factor: float, how: str = "average") -> np.ndarray:
-    """The image at pixels `factor` times larger, as floats. Any axes before the last two are kept."""
+    """The image at pixels `factor` times larger, as floats. Axes before the last two are kept."""
     if how not in WAYS:
         raise ValueError(f"how must be one of {WAYS}, not {how!r}")
     if not factor >= 1:
