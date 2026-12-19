@@ -57,11 +57,20 @@ as blind as that.
 
 ## Labels
 
-For `crop-0001.png`, the label is `crop-0001-label.png`: an RGB picture of the same size as the crop,
-black (0 in all three channels) wherever there is no crack, in the same folder. Red above 0 marks
-an in-grain crack, green a hairline crack, blue an open crack, the order of the classes elsewhere in
-this repository. A label of another size, or not in colour, is refused. A crop with no label file is reported as missing, and totals are not computed until every
-crop has one, because a total from some of the crops would be too small.
+For `crop-0001.png`, the label is `crop-0001-label.png` in the same folder: **the crop itself, in
+colour, with the cracks painted over in pure colour**, which is what ImageJ writes when the macro
+`tools/label-crops.ijm` is used (steps in [`labelling-protocol.md`](labelling-protocol.md)). There is
+one form only. A pixel is painted if one channel is at 200 or more and the other two at 60 or less:
+red is an in-grain crack, green a hairline crack, blue an open crack, the order of the classes
+elsewhere in this repository. Every other pixel must be grey (three equal channels) and within 2 of
+the crop's own value, so the reader needs the crop picture beside its label. A pixel carries one
+class; there is no way to give it two. A label identical to its crop, in grey or in colour, means no
+crack in that crop.
+
+Anything else is refused, with the file, how many pixels are wrong and the first one (`x`, `y`,
+counted from 0 at the top left): a smoothed edge, another colour, a picture of the wrong size or mode,
+or a label painted on a different crop. A crop with no label file is reported as missing, and totals
+are not computed until every crop has one, because a total from some of the crops would be too small.
 
 Each label is measured as the model's marks are, converted with the section's pixel size, multiplied by
 the crop's weight and added up. The result is the estimated total crack area (nm squared) and length
