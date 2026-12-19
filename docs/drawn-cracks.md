@@ -36,13 +36,14 @@ run: below 0.7 use freely; 0.7 to 0.9 only with a matching detection rate; **abo
 
 | Section | Unblurred crack (must be spotted) | Real path, painted elsewhere, ends hidden | New path, full view |
 |---|---|---|---|
-| Stored, not used to improve the method | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
+| Stored (see the note below) | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
 | Initial, used for tuning | 1.00 | 0.88 (0.85 to 0.90) | **0.92 (0.90 to 0.94)** |
 | Cycled, used for tuning | 1.00 | 0.99 (0.98 to 0.99) | **0.99 (0.99 to 1.00)** |
 
 The blur and black level of the drawn cracks are fitted to the labelled cracks of the section being tested, the stored
 one included. What was not done on the stored section is improving the drawing method by looking at it: that was done on the
-initial and cycled sections only.
+initial and cycled sections only. No record ties the stored row to a commit: its file was written on
+18 Dec 2026, before the drawing code was committed in its present form, so that statement rests on the working notes.
 
 To the eye the painting is close. The classifier still finds it, most easily in the cycled section, which
 has the least noise. Some of this is paint. Some is place: a real grain-boundary crack usually separates
