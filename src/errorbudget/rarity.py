@@ -122,7 +122,9 @@ def length_in_box(points: np.ndarray, row: int, col: int, size: int) -> float:
     """Length of the polyline `points` (row, column) inside the square of pixels from (row, col).
 
     The square spans row - 0.5 to row + size - 0.5, and likewise for columns. Every segment is cut
-    exactly at the edges.
+    exactly at the edges. A segment that runs along an edge, at a fixed row or column, belongs to
+    the square that starts at that edge and not to the one that ends there, so a centre line lying
+    exactly on the edge between two crops is counted once.
     """
     low = np.array([row, col], float) - 0.5
     high = low + size
@@ -136,7 +138,7 @@ def length_in_box(points: np.ndarray, row: int, col: int, size: int) -> float:
             a = (low[axis] - start[:, axis]) / d
             b = (high[axis] - start[:, axis]) / d
         near, far = np.where(moving, np.minimum(a, b), 0.0), np.where(moving, np.maximum(a, b), 1.0)
-        out = ~moving & ((start[:, axis] < low[axis]) | (start[:, axis] > high[axis]))
+        out = ~moving & ((start[:, axis] < low[axis]) | (start[:, axis] >= high[axis]))
         first, last = np.maximum(first, near), np.minimum(last, far)
         last = np.where(out, -1.0, last)
     return float((np.maximum(last - first, 0) * np.hypot(*step.T)).sum())
@@ -358,7 +360,8 @@ def draw_map(inputs: Inputs, share: float, seed: int, reader: Reader) -> dict:
         "shortfall": short,
         "shortfall_note": (
             f"asked {share:.4g} of the frame's area, reached {reached:.4g}: "
-            "no room was left for more cracks that fit the rules"
+            f"the tiles drawn last stopped after {GIVE_UP} cracks in a row could not be placed; "
+            "tiles already drawn are not revisited"
             if short
             else None
         ),

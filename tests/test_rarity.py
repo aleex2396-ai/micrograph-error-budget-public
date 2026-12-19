@@ -161,6 +161,18 @@ def test_the_length_cut_by_a_box_is_exact_for_a_line_through_a_corner():
     assert rarity.length_in_box(points, 100, 100, 10) == 0
 
 
+def test_a_centre_line_lying_exactly_on_a_crop_edge_is_counted_in_one_crop_only():
+    top = SIZE + 64  # the first row of the lower crop; its edge is half a pixel above it
+    line = np.array([[top - 0.5, 10.0], [top - 0.5, 160.0]])  # 150 px along the edge
+    upper = rarity.length_in_box(line, top - SIZE, 0, SIZE)
+    lower = rarity.length_in_box(line, top, 0, SIZE)
+    assert (upper, lower) == (0.0, pytest.approx(150.0))  # the edge belongs to the crop below
+    across = np.array([[10.0, top - 0.5], [160.0, top - 0.5]])  # the same, along the other axis
+    left = rarity.length_in_box(across, 0, top - SIZE, SIZE)
+    right = rarity.length_in_box(across, 0, top, SIZE)
+    assert (left, right) == (0.0, pytest.approx(150.0))
+
+
 # ---- 3 ------------------------------------------------------------------------------------------
 
 
@@ -190,6 +202,22 @@ def test_crop_areas_and_lengths_add_up_to_those_of_the_drawn_cracks():
         if sum(rarity.crop_truth([k], c.row, c.col, c.size)["area_px"] > 0 for c in field.crops) > 1
     ]
     assert crossing, "the check means nothing unless some crack crosses an edge between crops"
+
+
+def test_each_kinds_area_over_the_crops_equals_the_drawn_area_of_that_kind():
+    field = field_of(0)
+    inside = inside_of(field)
+    made = rarity.draw_in_tile(
+        built(0)[0], patterns(), 0.01 * inside.sum(), inside, np.random.default_rng(3)
+    )
+    for kind in cracks.CLASSES:
+        cracks_of_kind = [k for k in made.cracks if k.kind == kind]
+        assert cracks_of_kind, f"the check means nothing unless some {kind} crack is drawn"
+        over_crops = sum(
+            rarity.crop_truth(made.cracks, c.row, c.col, c.size)["area_px_by_kind"][kind]
+            for c in field.crops
+        )
+        assert over_crops == pytest.approx(sum(k.drawn.area for k in cracks_of_kind), rel=1e-6)
 
 
 def test_the_result_sums_equal_the_drawn_totals_it_states():
@@ -239,6 +267,12 @@ def test_when_there_is_no_room_the_share_reached_is_stated_and_called_a_shortfal
     said = rarity.summary(found)
     assert "shortfall" in said and f"{found['share_reached']:.4g}" in said
     assert "0.2" in said
+    # the tiles drawn last are the ones that ran out; the tiles drawn before are not revisited
+    assert (
+        "the tiles drawn last stopped after 40 cracks in a row could not be placed; "
+        "tiles already drawn are not revisited"
+    ) in said
+    assert "no room was left" not in said
 
 
 def test_a_share_outside_zero_to_one_is_refused():
