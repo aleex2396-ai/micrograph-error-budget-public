@@ -38,7 +38,8 @@ SOURCES = {
     "pybamm_version": "the installed package",
     "parameter_set": "the package's published set for an LG M50 cell (Chen2020); "
     "not the imaged cell",
-    "nominal_capacity_Ah": "the stored cell's rating (3.4 Ah, from the project's notes); "
+    "nominal_capacity_Ah": "the stored cell's rating (3.4 Ah, from the dataset paper, as cited in "
+    "docs/label-record.md); "
     "the set is rescaled to it by electrode width, so its own 5 Ah becomes this",
     "parameter_set_nominal_capacity_Ah": "the parameter set (Chen2020)",
     "electrode_width_m": "the set's electrode width times electrode_width_factor",

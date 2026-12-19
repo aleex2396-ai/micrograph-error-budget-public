@@ -1,7 +1,8 @@
 # The cell model: a charge, a rest and a discharge, with one added resistance
 
-The stored cell delivered 74% of its capacity at C/15 and 4% at C/3 ([label-record.md](label-record.md)).
-A standard model of a healthy cell loses about 2% between those two rates. The question this page
+The stored cell delivered 74% at C/15 and 4% at C/3 of the mean of two fresh cells at the same rate
+([label-record.md](label-record.md)). In this model a healthy cell loses about 1% between those two rates when
+both follow the same charge. The question this page
 belongs to is whether an added resistance, together with a stated way of charging, could produce both
 figures, and whether the answer depends on how the cell was charged. **This page does not answer it.**
 It describes the model that will be asked, the values it assumes and what was checked. Nothing is scored,
@@ -54,9 +55,11 @@ how each step ended (voltage limit, current cut-off, time limit), and:
 
 - **How it was charged before the tests** (current, whether it was held at the upper limit, to what voltage) is
   not published. The model's charge is therefore an assumption, and the figures below show it matters.
-- **The voltage limits during the tests.** The paper gives the cell as rated 3.0 to 4.35 V (and 60 milliohm when new); the limits used in the tests are not
+- **The voltage limits during the tests.** The paper gives the cell as rated 3.0 to 4.35 V (the maker's datasheet gives an internal impedance of
+  at most 60 milliohm at 1 kHz and 50% state of charge, as the paper quotes it); the limits used in the tests are not
   published. The model's upper limit (4.2 V) is lower than the rating.
-- **How long it was stored**, and in what state, is not published.
+- **How long it was stored** is not published; the paper gives the storage as at 45 degrees C, 4.35 V and 100% state of
+  charge.
 
 ## What was run on a healthy cell (no added resistance, 3.4 Ah)
 
