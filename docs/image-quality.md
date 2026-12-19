@@ -44,14 +44,38 @@ These were written in the issue for this piece before any result and are not tun
 - Crack width is reported in pixels: the mean width at full sharpness (area over length, in nanometres)
   divided by the pixel size. It says how many coarse pixels lie across a typical crack.
 
+## How Prediction 2 is scored
+
+Prediction 2 (see [`checks.md`](checks.md)): crack length holds within 25% at pixels at least 1.5 times
+coarser than crack area does, for at least 2 of 3 crack types. That pass mark does not say what is measured
+or how. The rule below was fixed on 19 December 2026, before any coarsening result on a real section was read.
+
+1. **A model's reading is scored, not the labels.** Each section is read by the model trained with that
+   section held out (seed 0), on the section's non-overlapping labelled tiles, at full sharpness and at 32,
+   45, 64, 90, 128 and 180 nm. The coarsened image is enlarged back to the full-sharpness grid before the
+   model reads it.
+2. **Averaging scores it.** Sampling is shown beside it.
+3. **What holds.** For each of the three crack types (in-grain, hairline, open; "any" is not a type) and for
+   each of length and area: the total over the three sections, as a ratio to the same total at full
+   sharpness. The quantity holds while that ratio stays between 0.75 and 1.25. Its limit is the coarsest
+   pixel size before the first failure: full sharpness if it already fails at 32 nm, 180 nm if it never fails.
+4. **When a type passes.** When the limit for length is at least two grid steps coarser than the limit for
+   area. One step is 1.41 times, so two steps (2 times) is the first that meets "at least 1.5 times". If
+   area never fails by 180 nm, the type does not pass.
+5. **Shown beside it, not scoring:** the labels coarsened with no model (what pixel size alone does, the
+   first piece below), models retrained at coarser pixels, and drawn cracks.
+
+How the coarsened image is enlarged is not settled by this rule. It is fixed in the issue for the
+model-reading piece, before that piece's first run.
+
 ## What the first piece can show
 
 `uv run errorbudget coarsen initial` (or `cycled`, `stored`) measures the published labels against
 themselves. It shows how much of what is counted, how long and how large the labelled cracks survive as
 pixels grow, per crack class. No model, no graphics card and no held-out section tuning is involved.
 
-It cannot show whether a model still finds cracks in a coarser image. That is the next piece, and it will
-read coarsened images with a segmentation model.
+It cannot show whether a model still finds cracks in a coarser image, and it does not score Prediction 2.
+That is the next piece, which reads coarsened images with a segmentation model.
 
 ## How it is checked
 
