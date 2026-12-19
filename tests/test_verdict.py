@@ -181,7 +181,8 @@ def test_swapping_the_sections_never_changes_the_verdict_on_500_random_ranges():
         one = v.verdict(low, high, tolerance)
         swapped = v.verdict(1 / high, 1 / low, tolerance)
         assert one.answer == swapped.answer, (low, high, tolerance)
-        assert one.detail == swapped.detail
+        if one.answer != v.REAL:  # a real difference is above for one order and below for the other
+            assert one.detail == swapped.detail
         if one.answer == v.REAL:
             assert {one.higher, swapped.higher} == {"A", "B"}
         else:
