@@ -287,8 +287,11 @@ def stripes(
 
     The column-to-column pattern is seeded white noise smoothed over STRIPE_SMOOTHING columns, set
     to mean 0 and to a standard deviation across columns of exactly `strength` before rounding.
+    An image narrower than two columns has no spread across columns and is refused.
     """
     image = _plane(image)
+    if image.shape[1] < 2:
+        raise ValueError(f"stripes need at least two columns, not {image.shape[1]}")
     if not _dial(strength, "strength"):
         return _untouched(image, count)
     rng = rng if isinstance(rng, np.random.Generator) else np.random.default_rng(rng)
