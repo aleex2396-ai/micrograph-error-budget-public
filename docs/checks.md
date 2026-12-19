@@ -8,9 +8,11 @@ What shows that a change is right, and the numbers the project has fixed in adva
 uv run ruff check . && uv run pytest -q
 ```
 
-Run from the top folder. Exit 0 means lint and every test passed; any other exit is not a pass.
-Tests that read the images are skipped until the data are downloaded, so a run with skipped tests has not checked the data: read the summary line.
-It took 123 seconds on a laptop with the data present.
+Run from the top folder. Exit 0 means lint passed and no test failed; any other exit is not a pass.
+The last line of the output counts the tests (`N passed in Xs`, or `N passed, M skipped in Xs`), and a short list above it gives the reason for each skipped test.
+Tests that read the images are skipped until the data are downloaded, so a run that reports any skipped test has not checked the data.
+The automatic run on GitHub does not download the images or install torch: its data tests and the classifier test are skipped, and that run does not check the data.
+How long the command takes depends on the machine and on whether the graphics card is busy.
 
 ## What each check proves
 
@@ -42,7 +44,7 @@ These were written before the results they judge. A failed prediction is a resul
 ## The deciding check for a change
 
 Check out the change's exact commit, with the data present, and run the one command.
-A pass is exit 0 with no test skipped for missing data.
+A pass is exit 0 and a summary line that reads `N passed in Xs`, with zero skipped: no test skipped for missing data.
 For a change that produces numbers, each number must trace to a results file from that commit.
 
 ## What no command can prove

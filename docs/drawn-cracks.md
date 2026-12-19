@@ -25,7 +25,8 @@ where none is meant.
   brightness. That figure is loosely known, because blur and black level can trade places in the fit.
 - **Labels of hairline cracks are wider than the gap.** Summed darkness gives a typical gap of 1.3 to 1.8
   pixels (30 to 40 nm). The labels are about 4 pixels wide. This rests on the fitted blur and black level.
-  On drawn cracks of known width such a fit read up to 15% too wide, so it is an estimate. It is the reason crack area is a weaker number than crack length here.
+  On drawn cracks of known width the fitted look reads widths back to within a fifth of the true width, the bound the test
+  `test_widths_read_with_a_fitted_look_are_within_a_fifth` in `tests/test_place.py` enforces, so it is an estimate. It is the reason crack area is a weaker number than crack length here.
 
 ## Can they be told from real ones?
 
@@ -35,9 +36,14 @@ run: below 0.7 use freely; 0.7 to 0.9 only with a matching detection rate; **abo
 
 | Section | Unblurred crack (must be spotted) | Real path, painted elsewhere, ends hidden | New path, full view |
 |---|---|---|---|
-| Stored, not used for tuning | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
+| Stored (see the note below) | 1.00 | 0.90 (0.86 to 0.93) | **0.93 (0.91 to 0.96)** |
 | Initial, used for tuning | 1.00 | 0.88 (0.85 to 0.90) | **0.92 (0.90 to 0.94)** |
 | Cycled, used for tuning | 1.00 | 0.99 (0.98 to 0.99) | **0.99 (0.99 to 1.00)** |
+
+The blur and black level of the drawn cracks are fitted to the labelled cracks of the section being tested, the stored
+one included. What was not done on the stored section is improving the drawing method by looking at it: that was done on the
+initial and cycled sections only. No record ties the stored row to a commit: its file was written on
+18 Dec 2026, before the drawing code was committed in its present form, so that statement rests on the working notes.
 
 To the eye the painting is close. The classifier still finds it, most easily in the cycled section, which
 has the least noise. Some of this is paint. Some is place: a real grain-boundary crack usually separates
@@ -64,9 +70,11 @@ with the same widths. The table gives the share of each crack's middle that it m
 | 2.5 to 4 px | 16 | 79% ± 10 | 100% | 93% ± 6 | 0 to 5% |
 | All, with 4 wider ones | 162 | 86% ± 3 | 92% ± 2 | 84% ± 3 | 0 to 1% |
 
-Overall the rates agree within about 6 points. By width they differ by up to 13 points for the groups
-with enough cracks: drawn cracks are somewhat harder than real ones when very thin and somewhat easier when
-wider. The real cracks are all labelled ones, so they lean towards the easy side. One model and one section.
+Overall the rates agree within about 6 points. By width, the largest difference between real and drawn cracks in a
+row is 13 points among the 73 cracks below 1.5 px (86% real, 73% for a new path), 11 points among the 69 of 1.5 to
+2.5 px (89% real, 100% for the real path painted elsewhere), and 21 points among the 16 of 2.5 to 4 px (79% real,
+100% for the real path painted elsewhere), a group whose own error is ± 10. Drawn cracks are somewhat harder than real ones when very thin and somewhat
+easier when wider. The real cracks are all labelled ones, so they lean towards the easy side. One model and one section.
 
 ## What they may be used for
 
@@ -74,5 +82,5 @@ wider. The real cracks are all labelled ones, so they lean towards the easy side
   that the truth is known and the model makes mistakes.
 - **Yes, for relative statements,** such as how a detection rate falls as pixels get coarser, shown beside the same
   curve for real labelled cracks.
-- **No:** as the only evidence for how many real cracks of a given width a model finds. The gap above, up
-  to 13 points, has to be quoted with any such number.
+- **No:** as the only evidence for how many real cracks of a given width a model finds. The gaps above, up
+  to 13, 11 and 21 points in the three width groups, have to be quoted with any such number.

@@ -42,7 +42,7 @@ def test_gap_width_is_recovered_below_the_blur_and_past_the_cut_off(width):
 
 
 def test_widths_read_with_a_fitted_look_are_within_a_fifth():
-    """Blur and black level trade off in the fit, so widths come out up to 15% too large here."""
+    """Blur and black level trade off in the fit, but widths read back within a fifth."""
     rng = np.random.default_rng(1)
     read = {}
     for width in (0.4, 0.6, 0.8, 1.0, 1.2, 1.5, 1.8, 2.2, 2.6, 3.2, 4.5, 5.5):
@@ -101,6 +101,25 @@ def test_new_cracks_have_the_asked_branches_and_stay_clear(kind, branches):
     assert drawn.area <= 2.0 * drawn.length + 4 * (branches + 1)
     assert all(fits(line.points, where.room) for line in drawn.lines)
     assert where.room[drawn.cover > 0].min() > CLEAR - 4
+
+
+def test_a_path_that_runs_into_a_dark_spot_is_refused():
+    """A hand-built room, all clear but for one small dark patch past the middle of a path."""
+    room = np.full((300, 300), 50.0)
+    room[148:152, 200:204] = 0.0  # a dark spot: distance 0, below CLEAR
+
+    def along(row, first, last):
+        return np.c_[np.full(last - first + 1, float(row)), np.arange(first, last + 1.0)]
+
+    clear = along(100, 60, 240)  # stays in clear ground
+    crossing = along(150, 60, 240)  # 181 points; the patch, columns 200-203, is in the last third
+    assert fits(clear, room)
+    assert not fits(crossing, room)
+    assert not fits(along(100, 20, 120), room)  # starts inside the 40 px margin
+    assert not fits(along(100, 60, 270), room)  # ends inside the margin
+    # `middle` reads only the points within that many of the centre (column 150): not the patch.
+    assert fits(crossing, room, middle=10)
+    assert not fits(crossing, room, middle=60)  # reaches column 209, which takes in the patch
 
 
 @pytest.mark.parametrize("kind", ["in_grain", "open"])
