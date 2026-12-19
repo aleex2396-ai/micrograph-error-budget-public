@@ -300,9 +300,12 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     elif args.command == "cell-timing":
-        from errorbudget.cell import run
+        from errorbudget.cell import timing
+        from errorbudget.record import recorded
 
-        run()
+        done = recorded("cell-timing", ["errorbudget", "cell-timing"], timing)
+        for line in done["result"]["runs"]:
+            print(line)
     return 0
 
 
