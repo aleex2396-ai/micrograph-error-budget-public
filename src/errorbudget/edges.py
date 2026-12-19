@@ -1,0 +1,242 @@
+"""Move the edges of a label by a fraction of a pixel, and measure what changes.
+
+Labels of narrow cracks are about four pixels wide, so where the edge of a label is drawn
+matters: half a pixel too far out on each side adds a quarter to the area of such a crack. The
+edge line says how much the area, the length and the count of each crack type move when every
+label edge is moved by half a pixel and by one pixel, outwards and inwards.
+
+Method. A label is a picture of whole pixels, so an edge can only be moved by less than a pixel
+by working on the outline of the label instead of on its pixels. One rule is applied in every
+place, whatever the width of the crack there:
+
+1. The outline is the half level of the label with linear interpolation between pixel centres
+   (marching squares). It keeps a line one pixel wide at one pixel, a row or column edge where
+   the pixels end, and a staircase edge as a zigzag.
+2. The outline is smoothed along its length with a filter that does not shrink round shapes
+   (a Gaussian of `SIGMA` pixels, applied as 2G - G*G), which takes the zigzag of a slope out.
+3. The signed distance of points to the outline is taken exactly, to the line and not to the
+   pixels, at `SAMPLES` (16) points spread evenly in every pixel, positive inside.
+4. A point is covered once the edge has moved out far enough to reach it, or while the edge
+   is still further in than that: its distance is at least minus the shift. The share of a
+   pixel is the fraction of its points covered, between 0 and 1.
+
+Area at a shift is the sum of the shares, so half a pixel is a real half pixel and not a
+rounding. Length and count are measured, with `measure.py` unchanged, on the pixels at least
+half covered, the same rule `implant.Drawn.mask` uses for the ideal label. Only pixels near an
+outline are worked on, so a picture with a few hundred small cracks is quick.
+
+How exact it is. The errors are measured by `tests/test_edges.py` on shapes drawn from exact
+geometry (16 x 16 points in every pixel, cut at half coverage), against two references: the
+width the label itself has (its area plus or minus the shift on both sides: the error of the
+shift alone) and the width that was drawn (which adds what cutting the drawing into pixels
+lost, up to 12% of a 4 px width at the worst angle, before any shift). Worst error of the area
+after a shift over the four shifts, strips at 0, 10, 20, 30 and 45 degrees and two positions:
+
+    width     shift alone     against the drawn width
+    2 px      3%              16%
+    3 px      4%              17%
+    4 px      2%              23%
+    6 px      1%              10%
+
+and discs: radius 3 px, 6% and 6%; radius 5, 2.5% and 3.5%; radius 10, 0.6% and 1%; radius
+20, 0.3%. The error of a disc is always on the low side. A strip two pixels wide or less is
+removed by a shift of -1, which is the measurement and not an error. Parts of a crack thinner
+than the shift are removed by a shift in, and are kept and widened by a shift out.
+
+Three things the edge line decides, and a page that quotes it has to say so:
+
+- Cracks that come to touch when the edges move out are counted as `measure.py` counts the
+  half-covered picture: pixels that touch, side by side or at a corner, are one crack. A pixel
+  half covered from each side counts as covered, so two cracks with two empty pixel rows
+  between them become one under +0.5, and with three empty rows they stay two. Nothing keeps
+  them apart.
+- Each class is shifted on its own. A shift never joins two classes into one, though the class
+  pictures of the public labels can overlap each other.
+- The picture's border is not an edge: a label that runs off the picture is taken to continue
+  beyond it (the border pixels are repeated), so it is not cut short or eroded there.
+
+This module reads no label from disk. Running it on real labels is a separate, recorded step.
+"""
+
+import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
+from skimage.measure import find_contours
+
+from errorbudget.cracks import CLASSES
+from errorbudget.measure import measure
+
+SAMPLES = 16
+SIGMA = 1.0
+STEP = 0.05
+MARGIN = 4
+"""Pixels of the picture's border repeated beyond reach, so the outline's smoothing meets no end."""
+SHIFTS = (-1, -0.5, 0.5, 1)
+_EIGHT = np.ones((3, 3), dtype=bool)
+_ALPHA = np.array([0.7548776662466927, 0.5698402909980532])
+OFFSETS = (np.arange(1, SAMPLES + 1)[:, None] * _ALPHA) % 1.0 - 0.5
+"""Where the sample points lie in a pixel, from a sequence that never lines up with a slope."""
+
+
+def _smoothed(loop: np.ndarray) -> np.ndarray:
+    """Points `STEP` apart along a closed outline, smoothed without shrinking round shapes."""
+    points = loop[:-1]
+    closed = np.vstack([points, points[:1]])
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(closed, axis=0).T))]
+    n = max(int(np.ceil(along[-1] / STEP)), 8)
+    where = np.arange(n) * along[-1] / n
+    line = np.c_[np.interp(where, along, closed[:, 0]), np.interp(where, along, closed[:, 1])]
+    # A small outline is smoothed less, so that a dot or a short end is not smoothed away.
+    sigma = min(SIGMA, along[-1] / (8 * np.pi)) * n / along[-1]
+
+    def blur(a):
+        return ndimage.gaussian_filter1d(a, sigma, axis=0, mode="wrap")
+
+    once = blur(line)
+    return 2 * once - blur(once)
+
+
+def _outline(block: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Points on the smoothed outline of a picture, and the unit direction of the line there."""
+    lines = [
+        _smoothed(line) - 1 for line in find_contours(np.pad(block, 1), 0.5, fully_connected="high")
+    ]
+    points = np.concatenate(lines)
+    along = np.concatenate([np.roll(line, -1, axis=0) - np.roll(line, 1, axis=0) for line in lines])
+    return points, along / np.maximum(np.hypot(*along.T), 1e-12)[:, None]
+
+
+def _window(block: np.ndarray, reach: int):
+    """The base share of every pixel of a block, and the signed distance at the sample points of
+    those within `reach` pixels of an edge. The outline has high values on its right, so the
+    inside lies where the cross product of the line direction and the offset is negative."""
+    block = block.astype(np.float32)
+    base = (block >= 0.5).astype(np.float32)
+    if not base.any():
+        return base, np.empty((0, 2), int), np.empty((0, SAMPLES), np.float32)
+    points, along = _outline(block)
+    binary = base.astype(bool)
+    ring = ndimage.binary_dilation(binary, structure=_EIGHT) ^ ndimage.binary_erosion(
+        binary, structure=_EIGHT, border_value=1
+    )
+    near = np.argwhere(ndimage.binary_dilation(ring, structure=_EIGHT, iterations=reach))
+    at = (near[:, None, :] + OFFSETS[None]).reshape(-1, 2)
+    distance, nearest = cKDTree(points).query(at)
+    offset = at - points[nearest]
+    cross = along[nearest, 0] * offset[:, 1] - along[nearest, 1] * offset[:, 0]
+    signed = np.where(cross < 0, distance, -distance).astype(np.float32)
+    return base, near, signed.reshape(-1, SAMPLES)
+
+
+def _fields(mask: np.ndarray, reach: int) -> tuple[np.ndarray, list]:
+    """Everything needed to cut a label at any shift up to `reach` pixels, worked out once.
+
+    Only the neighbourhoods of the labels are worked on, one window for each group of labels
+    that lie within reach of each other.
+    """
+    padded = np.pad(mask, reach + 1 + MARGIN, mode="edge")
+    near = ndimage.binary_dilation(padded > 0, structure=_EIGHT, iterations=reach + 1)
+    labelled, _ = ndimage.label(near, structure=_EIGHT)
+    windows = []
+    for index, box in enumerate(ndimage.find_objects(labelled), start=1):
+        windows.append((box, labelled[box] == index, *_window(padded[box], reach)))
+    return padded, windows
+
+
+def _cut(padded: np.ndarray, windows: list, by: float, reach: int) -> np.ndarray:
+    """The share of every pixel covered when the edges have moved `by` pixels."""
+    out = np.zeros(padded.shape, dtype=np.float32)
+    for box, mine, base, near, signed in windows:
+        share = base.copy()
+        share[near[:, 0], near[:, 1]] = (signed >= -by).mean(1)
+        window = out[box]
+        window[mine] = share[mine]
+    edge = reach + 1 + MARGIN
+    return out[edge:-edge, edge:-edge]
+
+
+def _reach(shifts) -> int:
+    largest = max((abs(float(by)) for by in shifts), default=0.0)
+    if not np.isfinite(largest):
+        raise ValueError(f"a shift must be a finite number, not {largest!r}")
+    return int(np.ceil(largest)) + 1
+
+
+def shift_edges(mask: np.ndarray, by: float) -> np.ndarray:
+    """The share of each pixel covered once the edges of a label move `by` pixels.
+
+    `mask` is a two-dimensional picture of whole pixels (boolean) or of shares between 0 and 1,
+    as this function returns, so that a shift out and a shift back in can follow each other.
+    `by` is positive for edges further out and negative for edges further in, in pixels. The
+    result is float32 between 0 and 1. A shift of zero returns the input as it is, as float32.
+    """
+    mask = np.asarray(mask)
+    if mask.ndim != 2:
+        raise ValueError(f"a label picture is two-dimensional, got shape {mask.shape}")
+    mask = mask.astype(bool) if mask.dtype == bool else mask.astype(np.float32)
+    reach = _reach([by])
+    if by == 0:
+        return mask.astype(np.float32)
+    padded, windows = _fields(mask, reach)
+    return _cut(padded, windows, by, reach)
+
+
+def _ratio(found: float, before: float) -> float | None:
+    return None if before == 0 else float(found / before)
+
+
+def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSES) -> dict:
+    """Area, length and count of every class at every shift, and each against unshifted.
+
+    `labels` is a stack of boolean class pictures, one per name, in the order of `names` (by
+    default `cracks.CLASSES`). Every class is shifted on its own. The result is plain numbers
+    and lists, ready for `record.recorded`:
+
+        {"shifts": [...], "classes": {name: {"unshifted": {area, length, count},
+                                             "shifts": [{shift, area, length, count, pixels,
+                                                         area_ratio, length_ratio, count_ratio,
+                                                         removed}, ...]}}}
+
+    Area at a shift is the sum of the shares of the pixels covered (`shift_edges`). Length,
+    count and `pixels` come from `measure.py` and from the pixels at least half covered. A ratio
+    is to the unshifted value and is None when that is 0. `removed` is the number of cracks of
+    the unshifted label (as `measure.py` counts them) left with no pixel at least half covered.
+    """
+    labels = np.asarray(labels)
+    if labels.ndim != 3 or labels.shape[0] != len(names):
+        raise ValueError(f"expected three label pictures, one per class, got shape {labels.shape}")
+    reach = _reach(shifts)
+    classes = {}
+    for name, mask in zip(names, labels.astype(bool), strict=True):
+        before = measure(mask)
+        original, number = ndimage.label(mask, structure=_EIGHT)
+        padded, windows = _fields(mask, reach)
+        rows = []
+        for by in shifts:
+            share = mask.astype(np.float32) if by == 0 else _cut(padded, windows, by, reach)
+            cut = share >= 0.5
+            now = measure(cut)
+            area = float(share.sum(dtype=np.float64))
+            left = np.bincount(original[cut], minlength=number + 1)[1:]
+            rows.append(
+                {
+                    "shift": by,
+                    "area": area,
+                    "length": float(now.length),
+                    "count": int(now.count),
+                    "pixels": int(cut.sum()),
+                    "area_ratio": _ratio(area, before.area),
+                    "length_ratio": _ratio(now.length, before.length),
+                    "count_ratio": _ratio(now.count, before.count),
+                    "removed": int((left == 0).sum()),
+                }
+            )
+        classes[name] = {
+            "unshifted": {
+                "area": float(before.area),
+                "length": float(before.length),
+                "count": int(before.count),
+            },
+            "shifts": rows,
+        }
+    return {"shifts": list(shifts), "classes": classes}
