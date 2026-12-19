@@ -7,10 +7,34 @@ Only the running time matters here. The parameters are a published set for anoth
 import json
 import platform
 import time
+from dataclasses import dataclass
 
 from errorbudget.paths import RESULTS
 
 WINDOW = "Discharge at {rate} until 3.0 V"
+
+
+@dataclass(frozen=True)
+class Cell:
+    parameter_set: str = "Chen2020"
+    nominal_capacity_Ah: float = 3.4
+    cathode_thickness_m: float | None = None
+    cathode_areal_loading: float | None = None
+
+
+DEFAULT_CELL = Cell()
+
+
+def delivered(rate, resistance, hold, cell=DEFAULT_CELL, **options):
+    return {}
+
+
+def discharge_voltage(rate, resistance, start_voltage, cell=DEFAULT_CELL):
+    return None
+
+
+def _read_steps(solutions, kinds, hi, lo):
+    return {}
 
 
 def discharge(model: str, rate: str) -> dict:
