@@ -23,6 +23,17 @@ def main(argv: list[str] | None = None) -> int:
         "coarsen", help="measure the published labels at coarser pixels against full sharpness"
     )
     coarse.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    where = commands.add_parser(
+        "map", help="read a whole section with a trained model: the marked share of every crop"
+    )
+    where.add_argument("section", choices=["initial", "cycled", "stored"])
+    where.add_argument("--seed", type=int, default=0)
+    where.add_argument("--size", type=int, default=256)
+    choose = commands.add_parser(
+        "pick", help="pick crops for blind labelling at random, from a plan and the map files"
+    )
+    choose.add_argument("--plan", required=True, help="a JSON file: see docs/blind-labels.md")
+    choose.add_argument("--out", required=True, help="a new folder for crops/ and key.json")
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
     args = parser.parse_args(argv)
 
@@ -61,6 +72,33 @@ def main(argv: list[str] | None = None) -> int:
                 lambda section=section: labels_against_themselves(section),
             )
             print(table(done["result"]))
+    elif args.command == "map":
+        from errorbudget.crops import map_section
+        from errorbudget.record import recorded
+
+        recorded(
+            f"map-{args.section}",
+            [
+                "errorbudget",
+                "map",
+                args.section,
+                "--seed",
+                str(args.seed),
+                "--size",
+                str(args.size),
+            ],
+            lambda: map_section(args.section, args.seed, args.size),
+        )
+    elif args.command == "pick":
+        from errorbudget.crops import pick
+        from errorbudget.record import recorded
+
+        done = recorded(
+            "pick",
+            ["errorbudget", "pick", "--plan", args.plan, "--out", args.out],
+            lambda: pick(args.plan, args.out),
+        )
+        print(f"{done['result']['exported']} crops written under {args.out}")
     elif args.command == "cell-timing":
         from errorbudget.cell import run
 
