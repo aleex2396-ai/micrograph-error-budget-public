@@ -18,12 +18,12 @@ Prediction 2 is scored") and is repeated here only as comments. This module does
 only `load_reader`, which builds the model, does, inside itself.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
 
-from errorbudget import cracks, paths
+from errorbudget import cracks, degrade, paths
 from errorbudget.crops import _file_hash
 from errorbudget.degrade import PIXEL_NM, WAYS, coarsen
 from errorbudget.measure import measure
@@ -159,30 +159,46 @@ def _add(into: dict, found: np.ndarray, nm: float) -> None:
         here["area_nm2"] += crack.area * nm**2
 
 
+def _not_overlapping(section: str) -> list[cracks.Tile]:
+    """The section's labelled tiles that do not overlap: even row and even column."""
+    return [t for t in cracks.tiles(section) if t.row % 2 == 0 and t.col % 2 == 0]
+
+
+def _checked(mark: Reader, shape: tuple[int, int]) -> Reader:
+    """The reader, refused if it does not give one plane of the tile's shape for each class."""
+
+    def read(handed: np.ndarray) -> np.ndarray:
+        found = np.asarray(mark(handed))
+        if found.shape != (len(cracks.CLASSES), *shape):
+            raise ValueError(f"the reader gave shape {found.shape} for an image {shape}")
+        return found
+
+    return read
+
+
+def _zero_totals(*totals: dict) -> None:
+    """A class with no crack still has its zero totals."""
+    for name in cracks.CLASSES:
+        for into in totals:
+            into.setdefault(name, {"count": 0, "length_nm": 0.0, "area_nm2": 0.0})
+
+
 def read_section(section: str, mark: Reader, pixel_nm=PIXEL_NM) -> dict:
     """One section read by `mark`: totals over its tiles that do not overlap, in nanometres."""
     native = cracks.SECTIONS[section].nm_per_px
-    tiles = [t for t in cracks.tiles(section) if t.row % 2 == 0 and t.col % 2 == 0]
+    tiles = _not_overlapping(section)
     sizes = [float(p) for p in pixel_nm]
     full: dict = {}
     coarse: dict = {how: {f"{s:g}": {} for s in sizes} for how in WAYS}
     for tile in tiles:
         image = cracks.tile_image(tile)
-
-        def read(handed: np.ndarray, image=image) -> np.ndarray:
-            found = np.asarray(mark(handed))
-            if found.shape != (len(cracks.CLASSES), *image.shape):
-                raise ValueError(f"the reader gave shape {found.shape} for an image {image.shape}")
-            return found
-
+        read = _checked(mark, image.shape)
         _add(full, read(at_pixel_size(image, 1, "average")), native)
         for size in sizes:
             for how in WAYS:
                 handed = at_pixel_size(image, size / native, how)
                 _add(coarse[how][f"{size:g}"], read(handed), native)
-    for name in cracks.CLASSES:  # a class with no crack still has its zero totals
-        for into in (full, *(per for ways in coarse.values() for per in ways.values())):
-            into.setdefault(name, {"count": 0, "length_nm": 0.0, "area_nm2": 0.0})
+    _zero_totals(full, *(per for ways in coarse.values() for per in ways.values()))
     return {
         "nm_per_px": native,
         "tiles_used": len(tiles),
@@ -259,25 +275,185 @@ def run(
 
 # ---------------------------------------------------------------- the reading under conditions
 
+MEASURES = ("count", "length_nm", "area_nm2")
+
 
 def tile_seed(seed: int, tile: cracks.Tile) -> int:
-    raise NotImplementedError
+    """The seed `degrade.apply` is given for one tile: from the command's seed and the tile alone.
+
+    The same tile of the same section gets the same noise whichever other tiles are read with it
+    and in whatever order; two tiles, or one tile number in two sections, get different noise.
+    """
+    entropy = [seed, tile.number, *tile.section.encode("ascii")]
+    high, low = (int(v) for v in np.random.SeedSequence(entropy).generate_state(2, np.uint64))
+    return high << 64 | low
+
+
+def _holds(ratio: float) -> bool:
+    return BAND[0] <= ratio <= BAND[1]  # a ratio on either edge holds; nothing is rounded
 
 
 def against_full_sharpness(full: dict, found: dict) -> dict:
-    raise NotImplementedError
+    """For each class and measure, the ratio of `found` to `full` and whether it is in the band.
+
+    Both are totals as `read_section` makes them. If the total at full sharpness is zero there is
+    no ratio (None) and the quantity does not hold, as in the rule for Prediction 2.
+    """
+    return {
+        name: {
+            m: {
+                "ratio": None if not full[name][m] > 0 else found[name][m] / full[name][m],
+                "holds": bool(full[name][m] > 0 and _holds(found[name][m] / full[name][m])),
+            }
+            for m in MEASURES
+        }
+        for name in cracks.CLASSES
+    }
 
 
-def read_conditions(section: str, mark: Reader, conditions, seed: int) -> dict:
-    raise NotImplementedError
+def _under(
+    image: np.ndarray, condition: degrade.Condition, seed: int, nm: float
+) -> tuple[np.ndarray, tuple[float, ...]]:
+    """The tile under one condition, on the tile's own grid, and the share cut off at each step."""
+    handed, shares = degrade.apply(image, condition, seed, nm, count=True)
+    factors = [s.strength / nm for s in condition.steps if s.function == degrade.COARSEN]
+    if len(factors) > 1:
+        raise ValueError(f"{condition.name} coarsens more than once")
+    if factors:  # brought back to the full grid before it is read, as Prediction 2 does
+        handed = enlarge(handed, image.shape, factors[0])
+    return handed, shares
 
 
-def run_conditions(sections, seed, results=None, load=load_reader, conditions=None) -> dict:
-    raise NotImplementedError
+def read_conditions(
+    section: str, mark: Reader, conditions: Sequence[degrade.Condition], seed: int
+) -> dict:
+    """One section read by `mark` under each condition: totals over its tiles that do not overlap.
+
+    Each tile is read once at full sharpness and once under each condition, with the same tiles,
+    the same measuring and the same totals as `read_section`. A condition that makes the pixels
+    larger is enlarged back to the tile's shape before it is read. Per condition the result has
+    the totals, each class's and measure's ratio to full sharpness and whether it holds
+    (`against_full_sharpness`), and the share of pixels cut off at black or white at each step: the
+    mean over the tiles, which are all of one size, of `degrade`'s own count. No limit is derived.
+    """
+    names = [c.name for c in conditions]
+    if len(set(names)) != len(names):
+        raise ValueError("each condition is read once: two have one name")
+    if not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"the seed must be a whole number of 0 or more, not {seed!r}")
+    native = cracks.SECTIONS[section].nm_per_px
+    tiles = _not_overlapping(section)
+    full: dict = {}
+    under: dict = {c.name: {} for c in conditions}
+    cut: dict = {c.name: [0.0] * len(c.steps) for c in conditions}
+    shape = None
+    for tile in tiles:
+        image = cracks.tile_image(tile)
+        if shape not in (None, image.shape):
+            raise ValueError(f"the tiles of {section} are not all of one size")
+        shape = image.shape
+        read = _checked(mark, image.shape)
+        _add(full, read(image), native)
+        for condition in conditions:
+            handed, shares = _under(image, condition, tile_seed(seed, tile), native)
+            _add(under[condition.name], read(handed), native)
+            cut[condition.name] = [a + b for a, b in zip(cut[condition.name], shares, strict=True)]
+    _zero_totals(full, *under.values())
+    return {
+        "seed": seed,
+        "nm_per_px": native,
+        "tiles_used": len(tiles),
+        "full_sharpness": full,
+        "conditions": {
+            c.name: {
+                "steps": [{"function": s.function, "strength": s.strength} for s in c.steps],
+                "totals": under[c.name],
+                "against_full_sharpness": against_full_sharpness(full, under[c.name]),
+                "share_cut_off": [total / len(tiles) if tiles else 0.0 for total in cut[c.name]],
+            }
+            for c in conditions
+        },
+    }
+
+
+def run_conditions(
+    sections: Sequence[str],
+    seed: int,
+    results: Path | None = None,
+    load: Callable[[str, Path], Reader] = load_reader,
+    conditions: Sequence[degrade.Condition] | None = None,
+) -> dict:
+    """Read the named sections, each with its own model, under every condition of the fixed list.
+
+    The sections are read in the order of SECTIONS; their totals are also added over the sections
+    named, and the ratios made on those sums, as Prediction 2 does. No limit is derived.
+    """
+    named = list(sections)
+    if not named or len(set(named)) != len(named) or not set(named) <= set(cracks.SECTIONS):
+        raise ValueError(f"name each section of {list(cracks.SECTIONS)} once, not {named}")
+    if not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"the seed must be a whole number of 0 or more, not {seed!r}")
+    listed = tuple(degrade.conditions() if conditions is None else conditions)
+    read: dict[str, dict] = {}
+    for section in cracks.SECTIONS:
+        if section not in named:
+            continue
+        file = model_file(section, results)
+        about = {"model": {"file": file.name, "sha256": _file_hash(file)}}
+        read[section] = about | read_conditions(section, load(section, file), listed, seed)
+    ordered = list(read.values())
+    full = _sum([r["full_sharpness"] for r in ordered])
+    over = {
+        c.name: {"totals": _sum([r["conditions"][c.name]["totals"] for r in ordered])}
+        for c in listed
+    }
+    for entry in over.values():
+        entry["against_full_sharpness"] = against_full_sharpness(full, entry["totals"])
+    return {
+        "seed": seed,
+        "conditions_read": [c.name for c in listed],
+        "sections": read,
+        "over_sections": {"sections": list(read), "full_sharpness": full, "conditions": over},
+    }
+
+
+def _cell(entry: dict, measure: str) -> str:
+    ratio = entry[measure]["ratio"]
+    if ratio is None:
+        return "   n/a"
+    return f"{ratio:5.2f}{' ' if entry[measure]['holds'] else '*'}"
 
 
 def conditions_table(found: dict) -> str:
-    raise NotImplementedError
+    """Per condition and crack class the ratios of count, length and area to full sharpness.
+
+    A star marks a ratio outside the band; the conditions are in the order of the fixed list, not
+    ordered by anything found, and no limit is derived.
+    """
+    lines = [
+        "A model reads each section under the fixed list of conditions; ratios to full sharpness "
+        f"(count, length, area), seed {found['seed']}.",
+        "A star marks a ratio outside 0.75 to 1.25 and n/a a zero total at full sharpness. "
+        "The conditions are in the order of the list; no limit is derived here.",
+    ]
+    where = found["sections"]
+    if "over_sections" in found:
+        where = {"all named": found["over_sections"]["conditions"]} | {
+            k: v["conditions"] for k, v in where.items()
+        }
+    else:
+        where = {k: v["conditions"] for k, v in where.items()}
+    for label, conditions in where.items():
+        lines.append(f"\n{label}")
+        for name, entry in conditions.items():
+            cells = []
+            for crack in cracks.CLASSES:
+                ratios = entry["against_full_sharpness"][crack]
+                cells.append(f"{crack} " + " ".join(_cell(ratios, m) for m in MEASURES))
+            share = entry.get("share_cut_off")
+            cut = "" if share is None else f"  cut off {max(share) * 100:4.1f}%"
+            lines.append(f"  {name:<22} " + " | ".join(cells) + cut)
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- the printed table

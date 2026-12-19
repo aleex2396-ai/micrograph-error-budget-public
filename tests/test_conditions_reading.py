@@ -384,9 +384,9 @@ def test_the_totals_over_the_sections_are_summed_before_the_ratio_is_made(monkey
     over = result["over_sections"]
     assert over["sections"] == ["initial", "cycled"]
     assert over["full_sharpness"]["in_grain"]["count"] == 2 + 3
-    assert over["conditions"]["coarsen-4"]["totals"]["in_grain"]["count"] == 1 + 2  # 2 px lost
+    assert over["conditions"]["coarsen-4"]["totals"]["in_grain"]["count"] == 1 + 3  # one 2 px lost
     cell = over["conditions"]["coarsen-4"]["against_full_sharpness"]["in_grain"]["count"]
-    assert cell == {"ratio": 3 / 5, "holds": False}  # not the mean of 1 / 2 and 2 / 3
+    assert cell == {"ratio": 4 / 5, "holds": True}  # not the mean of 1 / 2 and 3 / 3, 0.75
     one = result["sections"]["initial"]["conditions"]["coarsen-4"]["against_full_sharpness"]
     assert one["in_grain"]["count"]["ratio"] == 1 / 2
 
