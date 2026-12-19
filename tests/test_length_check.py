@@ -343,3 +343,56 @@ def test_on_a_real_tile_the_two_lengths_agree_within_a_quarter_where_the_fault_i
     assert new.count == old.count and new.area == old.area
     assert new.length >= old.length - 1e-9
     assert new.length == pytest.approx(old.length, rel=0.25)
+
+
+# ---------------------------------------------------------------- the data checks take the length
+
+
+@pytest.mark.parametrize(
+    ("length", "name"), [(OLD, "data-checks.json"), (NEW, "data-checks-length-2026-12-20.json")]
+)
+def test_the_report_of_the_data_checks_is_named_by_the_length_it_was_made_with(
+    tmp_path, length, name
+):
+    """The same rule as `coarsen`, `coarsen-read` and `read-conditions`: the earlier name only for
+    the earlier length. Called on a temporary folder; the command is not run."""
+    folder = tmp_path / "somewhere"
+    written = checks.write_report({"counts": {"initial": 1}}, length, folder)
+    assert written == folder / name
+    assert [p.name for p in folder.iterdir()] == [name]
+    assert json.loads(written.read_text(encoding="utf-8")) == {"counts": {"initial": 1}}
+    default = checks.write_report({}, folder=folder)
+    assert default.name == "data-checks-length-2026-12-20.json"
+
+
+@pytest.mark.parametrize("given", [None, OLD, NEW])
+def test_the_data_checks_command_takes_the_length_and_run_reads_the_widths_with_it(
+    monkeypatch, tmp_path, capsys, given
+):
+    """Every check is replaced by a stand-in, so that nothing is read and nothing is written but
+    the report, in the temporary results folder."""
+    seen = {}
+    # `checks` may hold its own copy of the results folder: send that to the temporary one too
+    monkeypatch.setattr(checks, "RESULTS", tmp_path / "results", raising=False)
+
+    def stand_in(name):
+        def check(length=None):
+            seen[name] = length
+            return {name: True}
+
+        check.__name__, check.__doc__ = name, "A stand-in."
+        return check
+
+    names = [
+        *("counts", "positions", "coverage", "seeds", "channels", "repeats"),
+        *("double_labels", "depth", "shared_pixels", "evenness", "grey_levels"),
+    ]
+    for name in names:
+        monkeypatch.setattr(checks, name, stand_in(name))
+    option = [] if given is None else ["--length", given]
+    assert cli.main(["check", *option]) == 0
+    length = given or NEW
+    assert seen["channels"] == length
+    assert all(seen[n] is None for n in names if n != "channels")
+    written = [p.name for p in (tmp_path / "results").iterdir()]
+    assert written == ["data-checks.json" if length == OLD else f"data-checks-length-{length}.json"]
