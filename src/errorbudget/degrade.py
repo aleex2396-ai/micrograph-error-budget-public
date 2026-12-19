@@ -154,3 +154,49 @@ def table(found: dict) -> str:
                 f"{size:>9}  {shown:>8}  {cell(average):^22}  {cell(ways['sample'][size]):^22}"
             )
     return "\n".join(lines)
+
+
+# --- other ways an image falls short (empty for now: the tests are written first) -----------
+
+STREAK_LENGTH = 32
+STRIPE_SMOOTHING = 16
+
+
+def blur(image, sigma, *, count=False):
+    return (image, 0.0) if count else image
+
+
+def noise(image, sigma, rng=0, *, count=False):
+    return (image, 0.0) if count else image
+
+
+def low_contrast(image, share, *, count=False):
+    return (image, 0.0) if count else image
+
+
+def streaks(image, strength, *, count=False):
+    return (image, 0.0) if count else image
+
+
+def stripes(image, strength, rng=0, *, count=False):
+    return (image, 0.0) if count else image
+
+
+def conditions():
+    return ()
+
+
+def apply(image, condition, seed, nm_per_px=None, *, count=False):
+    return (image, ()) if count else image
+
+
+def _streaks_values(image, strength):
+    return np.asarray(image, float)
+
+
+def _stripe_pattern(width, strength, rng):
+    return np.zeros(width)
+
+
+def fitted_multiple(sigma, look):
+    return 0.0
