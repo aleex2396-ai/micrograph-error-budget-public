@@ -155,23 +155,21 @@ def test_the_table_has_a_line_for_each_class(monkeypatch):
 # ---------------------------------------------------------------- the commands
 
 
-def test_the_command_writes_one_results_file_per_section_through_the_recorder(
-    monkeypatch, tmp_path, capsys
-):
+def test_the_command_writes_one_results_file_through_the_recorder(monkeypatch, tmp_path, capsys):
     lost = drawn_band(1.41, 45, (0.1, 0.3))
     built_tiles(monkeypatch, (0,), [three_classes(open_=lost)])
     monkeypatch.setattr(cracks, "tiles", lambda s, labels="assisted": [cracks.Tile(s, 0)])
     assert cli.main(["length-check", "initial", "cycled"]) == 0
-    for section in ("initial", "cycled"):
-        written = json.loads(
-            (tmp_path / "results" / f"length-check-{section}.json").read_text(encoding="utf-8")
-        )
-        assert written["command"] == f"errorbudget length-check {section}"
-        assert written["exit_code"] == 0 and written["result"]["section"] == section
-        assert written["output_sha256"] == output_hash(written["result"])
-        for key in ("commit", "start", "end"):
-            assert key in written
-    assert not (tmp_path / "results" / "length-check-stored.json").exists()
+    written = json.loads((tmp_path / "results" / "length-check.json").read_text(encoding="utf-8"))
+    assert written["command"] == "errorbudget length-check initial cycled"
+    assert written["exit_code"] == 0
+    assert list(written["result"]) == ["initial", "cycled"]
+    for section, found in written["result"].items():
+        assert found["section"] == section
+    assert written["output_sha256"] == output_hash(written["result"])
+    for key in ("commit", "start", "end"):
+        assert key in written
+    assert [p.name for p in (tmp_path / "results").iterdir()] == ["length-check.json"]
     shown = capsys.readouterr().out
     assert "initial:" in shown and "cycled:" in shown and "open" in shown
 
@@ -217,12 +215,54 @@ def test_every_command_that_measures_length_takes_the_name_passes_it_on_and_reco
     option = [] if given is None else ["--length", given]
     assert cli.main([*words, *option]) == 0
     used = given or NEW  # the default is the newer name
-    written = json.loads((tmp_path / "results" / f"{name}.json").read_text(encoding="utf-8"))
+    # the earlier name keeps the file name the earlier results have; any other gains the length
+    file = name if used == OLD else f"{name}-length-{used}"
+    assert [p.name for p in (tmp_path / "results").iterdir()] == [f"{file}.json"]
+    written = json.loads((tmp_path / "results" / f"{file}.json").read_text(encoding="utf-8"))
     assert asked == [used]
     assert written["command"].endswith(f"--length {used}")
     assert written["result"] == {"stand_in": True, "length": used}
     assert written["exit_code"] == 0
     capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    ("words", "module", "function", "name"),
+    [
+        (["coarsen", "initial"], degrade, "labels_against_themselves", "coarsen-initial"),
+        (["coarsen-read", "initial", "cycled", "stored"], coarse_reading, "run", "coarsen-read"),
+        (
+            ["read-conditions", "initial", "--seed", "3"],
+            coarse_reading,
+            "run_conditions",
+            "conditions-read",
+        ),
+    ],
+)
+def test_a_run_with_the_newer_length_never_takes_the_file_of_an_earlier_one(
+    monkeypatch, tmp_path, words, module, function, name
+):
+    results = tmp_path / "results"
+    results.mkdir()
+    earlier = results / f"{name}.json"
+    earlier.write_text('{"result": "scored with the earlier length"}', encoding="utf-8")
+    monkeypatch.setattr(module, function, lambda *args, length, **kwargs: {"stand_in": True})
+    for table_name in ("table", "conditions_table"):
+        if hasattr(module, table_name):
+            monkeypatch.setattr(module, table_name, lambda found: "A TABLE")
+    assert cli.main([*words, "--length", NEW]) == 0
+    assert earlier.read_text(encoding="utf-8") == '{"result": "scored with the earlier length"}'
+    assert (results / f"{name}-length-{NEW}.json").exists()
+    assert sorted(p.name for p in results.iterdir()) == sorted(
+        [earlier.name, f"{name}-length-{NEW}.json"]
+    )
+    # a repeat under the same name keeps the recorder's rule: the earlier file is set aside
+    assert cli.main([*words, "--length", NEW]) == 0
+    assert len(list(results.glob(f"{name}-length-{NEW}.*.json"))) == 1
+    # the earlier length writes the earlier name, setting aside what is there
+    assert cli.main([*words, "--length", OLD]) == 0
+    assert json.loads(earlier.read_text(encoding="utf-8"))["command"].endswith(f"--length {OLD}")
+    assert len(list(results.glob(f"{name}.*.json"))) == 1
 
 
 @pytest.mark.parametrize(

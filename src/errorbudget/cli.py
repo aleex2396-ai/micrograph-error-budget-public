@@ -31,9 +31,17 @@ def _add_length(command: argparse.ArgumentParser) -> None:
         choices=LENGTHS,
         default=LENGTHS[-1],
         help="how the length is measured, named by the day it was made (see `measure.LENGTHS`); "
-        "the result file records it. 2026-12-18 reproduces every length measured before "
-        "20 Dec 2026",
+        "the result file records it, and carries it in its name unless it is 2026-12-18 "
+        "(coarsen-read-length-2026-12-20.json). 2026-12-18 reproduces every length measured "
+        "before 20 Dec 2026, in the file names those runs have",
     )
+
+
+def _file_name(base: str, length: str) -> str:
+    """The results file of a command that measures length: its own name for the length of
+    2026-12-18, which the earlier results files carry, and the name with the length for any
+    other, so that a file never comes to mean a different measurement."""
+    return base if length == LENGTHS[0] else f"{base}-length-{length}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -183,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for section in args.sections:
             done = recorded(
-                f"coarsen-{section}",
+                _file_name(f"coarsen-{section}", args.length),
                 ["errorbudget", "coarsen", section, "--length", args.length],
                 lambda section=section: {
                     **labels_against_themselves(section, length=args.length),
@@ -196,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.record import recorded
 
         done = recorded(
-            "coarsen-read",
+            _file_name("coarsen-read", args.length),
             ["errorbudget", "coarsen-read", *args.sections, "--length", args.length],
             lambda: {**run(args.sections, length=args.length), "length": args.length},
         )
@@ -206,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.record import recorded
 
         done = recorded(
-            "conditions-read",
+            _file_name("conditions-read", args.length),
             [
                 "errorbudget",
                 "read-conditions",
@@ -226,13 +234,13 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.length_check import compare, table
         from errorbudget.record import recorded
 
+        done = recorded(
+            "length-check",
+            ["errorbudget", "length-check", *args.sections],
+            lambda: {section: compare(section) for section in args.sections},
+        )
         for section in args.sections:
-            done = recorded(
-                f"length-check-{section}",
-                ["errorbudget", "length-check", section],
-                lambda section=section: compare(section),
-            )
-            print(table(done["result"]))
+            print(table(done["result"][section]))
     elif args.command == "map":
         from errorbudget.crops import map_section
         from errorbudget.record import recorded

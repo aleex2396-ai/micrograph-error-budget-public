@@ -32,6 +32,10 @@ Worst error (the one of largest size), then mean signed error, per width, for th
     worst      -8.0%   -8.0%  -8.0%  -8.9%  -8.9%  -10.2%  -10.2%  -11.8%
     mean       -1.8%   -1.8%  -2.0%  -2.2%  -2.0%   -2.2%   -2.0%   -1.2%
 
+The worst raw error is 8.0% at 1 to 2 pixels, 8.9% at 2.83 and 3, 10.2% at 4 and 4.24 and 11.8% at
+6; about one width of it is the skeleton stopping short of the ends, and the direction weights alone
+read a line along a row or a diagonal 5.2% short and one at 20 to 25 degrees 2.5% long.
+
 Other ways of making the skeleton, on the same bands, each with the same direction weights:
 
     skeletonize (2026-12-18)       -100% worst, 19 bands more than 25% off, all at 45 degrees

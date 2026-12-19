@@ -578,7 +578,9 @@ def test_the_command_writes_its_result_through_the_results_file_and_prints_the_t
 
     monkeypatch.setattr(coarse_reading, "run", fake)
     assert cli.main(["coarsen-read", "initial", "cycled", "stored"]) == 0
-    written = json.loads((tmp_path / "coarsen-read.json").read_text(encoding="utf-8"))
+    written = json.loads(
+        (tmp_path / "coarsen-read-length-2026-12-20.json").read_text(encoding="utf-8")
+    )
     assert (
         written["command"] == "errorbudget coarsen-read initial cycled stored --length 2026-12-20"
     )
