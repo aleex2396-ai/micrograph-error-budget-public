@@ -166,7 +166,8 @@ uses are fixed elsewhere, before any run on a real section.
 - **Frame.** The 256 px crops that `crops.frame` lays on the section and that lie wholly inside one of its separate
   labelled tiles (the tiles that do not overlap). The parts of a tile that no such crop covers stay empty.
 - **What is drawn.** Each crack is one of the real labelled cracks of the section, sampled at random, as the detection
-  test takes them: its kind, the length along its centre line and the widths along it. It is painted with the look
+  test takes them (except that the detection test also requires the real crack to stand clear of others, which is not
+  required here): its kind, the length along its centre line and the widths along it. It is painted with the look
   fitted to the section as in the sections above. It is placed by the same rules as the cracks of the tests above,
   with one difference: it keeps its centre line 8 pixels clear of every label and dark spot, which the cracks of the
   "new path" columns do not, since those end at dark spots. A crack is also kept only if it is clear of every crack
@@ -179,7 +180,9 @@ uses are fixed elsewhere, before any run on a real section.
   exceed the area asked by up to one crack; it also stops after 40 sampled cracks in a row that could not be placed.
   The result states the share asked, the share reached and, when the reached is below the asked, a shortfall with
   both numbers. The mix of kinds drawn, the number tried and placed of each kind, and the least distances to labels
-  or dark spots and between cracks (measured up to 10 pixels) are written into the result.
+  or dark spots and between cracks are written into the result; "measured up to 10 pixels" holds for the distance
+  between drawn cracks only, which is given as 10 when every pair is farther apart, while the distance to labels and
+  dark spots is measured in full.
 - **Truth, crop by crop.** The drawn area inside each crop is the sum of the drawn share of its pixels, so it is cut
   exactly at the crop's edges; the drawn length is the length of the centre lines inside it, cut exactly at the same
   edges. Both are given in all and for each kind, in pixels. Over the crops they add up to the area and the length of

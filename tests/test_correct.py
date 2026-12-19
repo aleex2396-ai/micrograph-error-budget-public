@@ -7,6 +7,7 @@ project is read or written.
 
 import json
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ from errorbudget.record import recorded
 
 # ---- a built population, drawn in groups ------------------------------------------------------
 
+NO_SPREAD = "no spread among the labelled crops: the width is not known to be zero"
 TAKE = [40, 80, 60]  # of 300, 200 and 100: a large share, so the finite-population factor matters
 DRAWS = 4000
 
@@ -59,7 +61,7 @@ def test_1_over_4000_draws_the_estimate_and_its_variance_are_right_for_k0_and_k1
     for seed in range(DRAWS):
         there, _ = drawn_groups(seed, built=(group_of, label, model))
         for k in (0, 1):
-            one = correct.combine(there, model.sum(), k)
+            one = correct.combine(there, model.sum(), k, method="t")
             found[k].append(one["estimate"])
             variances[k].append(one["variance"])
     for k in (0, 1):
@@ -74,14 +76,15 @@ def test_1_over_4000_draws_the_estimate_and_its_variance_are_right_for_k0_and_k1
     assert np.var(found[1], ddof=1) < np.var(found[0], ddof=1)
 
 
-def test_2_model_equal_to_the_labels_gives_the_model_total_and_a_range_of_no_width():
+def test_2_model_equal_to_the_labels_gives_the_model_total_and_no_range_with_the_reason():
     group_of, label, _ = population()
     there, _ = drawn_groups(3, built=(group_of, label, label))
-    one = correct.combine(there, label.sum(), 1)
+    one = correct.combine(there, label.sum(), 1, method="t")
     assert one["estimate"] == pytest.approx(label.sum())
     assert one["variance"] == 0
-    assert one["lower"] == one["upper"] == one["estimate"]
-    assert one["range_status"] == "ok"
+    # the groups are not labelled whole, so a spread of zero is not a width of zero
+    assert one["lower"] is None and one["upper"] is None
+    assert one["range_status"] == NO_SPREAD
 
 
 @pytest.mark.parametrize("k", [0, 0.5, 1, 2])
@@ -89,7 +92,7 @@ def test_3_model_zero_everywhere_gives_the_plain_weighted_estimate_for_any_k(k):
     group_of, label, _ = population()
     zero = np.zeros_like(label)
     there, picks = drawn_groups(4, built=(group_of, label, zero))
-    one = correct.combine(there, 0.0, k)
+    one = correct.combine(there, 0.0, k, method="t")
     assert one["estimate"] == pytest.approx(crops.estimate(label[[p.index for p in picks]], picks))
 
 
@@ -203,7 +206,7 @@ def test_6_a_folder_of_painted_labels_runs_from_files_to_a_recorded_results_file
             "correct-initial",
             ["errorbudget", "correct", "initial", "--k", str(k)],
             lambda k=k: correct.correct_section(
-                "initial", k, out / "crops", out / "key.json", results=results
+                "initial", k, out / "crops", out / "key.json", results=results, method="t"
             ),
             results=results,
         )
@@ -263,9 +266,11 @@ def test_6_a_folder_of_painted_labels_runs_from_files_to_a_recorded_results_file
         assert one["estimate"] == pytest.approx(top["estimate"] + bottom["estimate"])
         assert one["variance"] == pytest.approx(top["variance"] + bottom["variance"])
         assert one["model_total"] == pytest.approx(top["model_total"] + bottom["model_total"])
-        # a class nobody painted: estimate k x model total (zero here), range of no width
+        # a class nobody painted: estimate k x model total (zero here); the labelled crops show
+        # no spread, which is not a width of zero
         quiet = result["section_total"]["hairline"]
-        assert quiet["estimate"] == 0 and quiet["lower"] == quiet["upper"] == 0
+        assert quiet["estimate"] == 0 and quiet["lower"] is None and quiet["upper"] is None
+        assert quiet["range_status"] == NO_SPREAD
         # the label sits in the in-grain class and in "any" alike
         assert result["section_total"]["in_grain"]["estimate"] == pytest.approx(estimate)
         # the truth is far from the model's total, and the estimate is nearer it than the model
@@ -274,7 +279,9 @@ def test_6_a_folder_of_painted_labels_runs_from_files_to_a_recorded_results_file
 
 def test_4_k_zero_equals_the_weighted_totals_of_the_same_labels(tmp_path):
     results, out, _, _, key = built_run(tmp_path, seed=9)
-    done = correct.correct_section("initial", 0, out / "crops", out / "key.json", results=results)
+    done = correct.correct_section(
+        "initial", 0, out / "crops", out / "key.json", results=results, method="t"
+    )
     plain = crops.weighted_totals(crops.read_labels(out / "crops", key), key)["initial"]
     for name in crops.SCORE_NAMES:
         assert done["section_total"][name]["estimate"] == pytest.approx(plain[name]["area_nm2"])
@@ -289,7 +296,9 @@ def test_5_a_group_with_one_labelled_crop_still_gives_a_total_but_no_range(tmp_p
     assert len(in_group) == 4
     for name in in_group[1:]:  # three of the four labels are not there
         (out / "crops" / name.replace(".png", "-label.png")).unlink()
-    done = correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+    done = correct.correct_section(
+        "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+    )
     top, bottom = done["coatings"]["top"]["any"], done["coatings"]["bottom"]["any"]
     section = done["section_total"]["any"]
     assert top["estimate"] is not None and section["estimate"] is not None
@@ -318,7 +327,9 @@ def test_missing_labels_are_computed_from_those_that_exist_and_say_how_many(tmp_
     in_group = [n for n, a in key.items() if a["coating"] == "bottom" and a["group"] == 1]
     assert len(in_group) == 5
     (out / "crops" / in_group[0].replace(".png", "-label.png")).unlink()
-    done = correct.correct_section("initial", 0, out / "crops", out / "key.json", results=results)
+    done = correct.correct_section(
+        "initial", 0, out / "crops", out / "key.json", results=results, method="t"
+    )
     one = done["coatings"]["bottom"]["any"]
     here = next(g for g in one["groups"] if g["group"] == "bottom/1")
     assert (here["drawn"], here["labelled_used"]) == (5, 4)
@@ -334,7 +345,9 @@ def test_a_group_with_no_labelled_crop_gives_no_total_at_all(tmp_path):
     for name, about in key.items():
         if about["coating"] == "bottom" and about["group"] == 0:
             (out / "crops" / name.replace(".png", "-label.png")).unlink()
-    done = correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+    done = correct.correct_section(
+        "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+    )
     bottom = done["coatings"]["bottom"]["any"]
     assert bottom["estimate"] is None and bottom["lower"] is None
     assert bottom["range_status"].startswith("not enough labels")
@@ -348,7 +361,9 @@ def test_a_key_that_does_not_fit_the_map_is_refused(tmp_path):
     key[name]["odds"] = key[name]["odds"] / 2  # a size of the group that no frame has
     (out / "key.json").write_text(json.dumps(key), encoding="utf-8")
     with pytest.raises(ValueError, match="odds"):
-        correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+        correct.correct_section(
+            "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+        )
 
 
 def test_a_map_of_another_size_is_refused(tmp_path):
@@ -357,20 +372,26 @@ def test_a_map_of_another_size_is_refused(tmp_path):
         about["size"] = 64
     (out / "key.json").write_text(json.dumps(key), encoding="utf-8")
     with pytest.raises(ValueError, match="size"):
-        correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+        correct.correct_section(
+            "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+        )
 
 
 def test_crops_drawn_over_both_coatings_together_are_refused_not_misread(tmp_path):
     results, out, _, _, _ = built_run(tmp_path, take=[6, 9])  # one draw for both coatings
     with pytest.raises(ValueError, match="coating"):
-        correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+        correct.correct_section(
+            "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+        )
 
 
 def test_the_labels_of_another_section_are_not_read(tmp_path):
     results, out, _, _, key = built_run(tmp_path)
     key["crop-9999.png"] = {**next(iter(key.values())), "section": "stored"}  # no files for it
     (out / "key.json").write_text(json.dumps(key), encoding="utf-8")
-    done = correct.correct_section("initial", 1, out / "crops", out / "key.json", results=results)
+    done = correct.correct_section(
+        "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+    )
     assert done["section"] == "initial"
 
 
@@ -384,7 +405,7 @@ def two_groups():
 
 
 def test_estimate_variance_degrees_of_freedom_and_range_by_hand():
-    one = correct.combine(two_groups(), 0.0, 0)
+    one = correct.combine(two_groups(), 0.0, 0, method="t")
     assert one["estimate"] == pytest.approx(10 * 2 + 20 * 5)
     term_a = 10**2 * (1 - 2 / 10) * 2 / 2  # s squared of [1, 3] is 2
     term_b = 20**2 * (1 - 3 / 20) * 13 / 3  # s squared of [2, 4, 9] is 13
@@ -402,7 +423,7 @@ def test_estimate_variance_degrees_of_freedom_and_range_by_hand():
 
 def test_with_k_the_model_total_is_added_and_its_value_taken_from_each_labelled_crop():
     a = correct.Group("top/0", 10, 2, np.array([1.0, 3.0]), np.array([0.5, 2.5]))
-    one = correct.combine([a], 100.0, 2)
+    one = correct.combine([a], 100.0, 2, method="t")
     # k x model total + N x mean of (label - k x model) = 200 + 10 x mean(0, -2)
     assert one["estimate"] == pytest.approx(200 + 10 * -1.0)
     assert one["variance"] == pytest.approx(10**2 * (1 - 2 / 10) * 2 / 2)
@@ -410,8 +431,8 @@ def test_with_k_the_model_total_is_added_and_its_value_taken_from_each_labelled_
 
 def test_a_group_labelled_whole_adds_no_variance_even_when_it_holds_one_crop():
     alone = correct.Group("top/0", 1, 1, np.array([5.0]), np.array([4.0]))
-    one = correct.combine([alone, *two_groups()], 0.0, 0)
-    plain = correct.combine(two_groups(), 0.0, 0)
+    one = correct.combine([alone, *two_groups()], 0.0, 0, method="t")
+    plain = correct.combine(two_groups(), 0.0, 0, method="t")
     assert one["estimate"] == pytest.approx(plain["estimate"] + 5.0)
     assert one["variance"] == pytest.approx(plain["variance"])
     assert one["range_status"] == "ok"
@@ -419,7 +440,7 @@ def test_a_group_labelled_whole_adds_no_variance_even_when_it_holds_one_crop():
 
 def test_one_labelled_crop_of_a_larger_group_gives_the_total_but_no_range_and_never_zero_width():
     thin = correct.Group("top/2", 8, 3, np.array([4.0]), np.zeros(1))
-    one = correct.combine([*two_groups(), thin], 0.0, 0)
+    one = correct.combine([*two_groups(), thin], 0.0, 0, method="t")
     assert one["estimate"] == pytest.approx(120 + 8 * 4.0)
     assert one["range_status"] == "not enough labels: top/2 has 1 labelled crop"
     assert one["lower"] is None and one["upper"] is None and one["variance"] is None
@@ -427,7 +448,7 @@ def test_one_labelled_crop_of_a_larger_group_gives_the_total_but_no_range_and_ne
 
 def test_a_range_is_never_given_from_a_sample_variance_of_nothing():
     empty = correct.Group("top/2", 8, 3, np.array([]), np.array([]))
-    one = correct.combine([*two_groups(), empty], 0.0, 0)
+    one = correct.combine([*two_groups(), empty], 0.0, 0, method="t")
     assert one["estimate"] is None
     assert one["range_status"].startswith("not enough labels")
 
@@ -435,13 +456,13 @@ def test_a_range_is_never_given_from_a_sample_variance_of_nothing():
 def test_a_group_with_more_labels_than_the_frame_holds_is_refused():
     too_many = correct.Group("top/0", 2, 2, np.array([1.0, 2.0, 3.0]), np.zeros(3))
     with pytest.raises(ValueError, match="top/0"):
-        correct.combine([too_many], 0.0, 0)
+        correct.combine([too_many], 0.0, 0, method="t")
 
 
 def test_labels_and_marks_of_different_lengths_are_refused():
     broken = correct.Group("top/0", 5, 3, np.array([1.0, 2.0]), np.zeros(3))
     with pytest.raises(ValueError, match="top/0"):
-        correct.combine([broken], 0.0, 0)
+        correct.combine([broken], 0.0, 0, method="t")
 
 
 # ---- the model carries part of the answer ---------------------------------------------------
@@ -457,8 +478,8 @@ def test_7_a_model_that_marks_70_percent_of_every_label_is_corrected_to_the_trut
     corrected, ignoring = [], []
     for seed in range(300):
         there, _ = drawn_groups(seed, built=(group_of, label, model))
-        corrected.append(correct.combine(there, model.sum(), 1)["estimate"])
-        ignoring.append(correct.combine(there, model.sum(), 0)["estimate"])
+        corrected.append(correct.combine(there, model.sum(), 1, method="t")["estimate"])
+        ignoring.append(correct.combine(there, model.sum(), 0, method="t")["estimate"])
     assert np.abs(np.array(corrected) / truth - 1).max() < 0.01  # every draw is within 1%
     # the labels alone, with the same picks, are further off: the model's total adds to the answer
     assert (
@@ -483,15 +504,17 @@ def test_the_command_writes_its_results_file_and_needs_k_stated(tmp_path, monkey
         "--key",
         str(out / "key.json"),
     ]
-    with pytest.raises(SystemExit) as stopped:
-        main(arguments)  # no --k
-    assert stopped.value.code == 2
+    for missing in (["--method", "t"], ["--k", "1"]):  # each of the two is required
+        with pytest.raises(SystemExit) as stopped:
+            main([*arguments, *missing])
+        assert stopped.value.code == 2
     assert not (results / "correct-initial.json").exists()
-    assert main([*arguments, "--k", "1"]) == 0
+    assert main([*arguments, "--k", "1", "--method", "log-t"]) == 0
     written = json.loads((results / "correct-initial.json").read_text(encoding="utf-8"))
     assert written["exit_code"] == 0
     assert written["result"]["k"] == 1
-    assert "--k 1" in written["command"]
+    assert written["result"]["method"] == "log-t"
+    assert "--k 1" in written["command"] and "--method log-t" in written["command"]
     shown = capsys.readouterr().out
     assert "nm" in shown and "any" in shown
     assert re.search(r"top|bottom|section", shown)
@@ -508,3 +531,98 @@ def test_the_command_is_there_and_the_module_needs_no_pytorch():
     assert stopped.value.code == 0
     code = "import sys, errorbudget.correct, errorbudget.cli; sys.exit('torch' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+# ---- a spread of zero is not a width of zero -------------------------------------------------
+
+
+def test_a_class_no_labelled_crop_shows_gives_no_range_with_k_zero_and_says_why(tmp_path):
+    results, out, _, _, _ = built_run(tmp_path)
+    done = correct.correct_section(
+        "initial", 0, out / "crops", out / "key.json", results=results, method="t"
+    )
+    for one in (done["section_total"]["open"], done["coatings"]["top"]["open"]):
+        assert one["estimate"] == 0  # nobody painted it, and k is 0
+        assert one["variance"] == 0
+        assert one["lower"] is None and one["upper"] is None
+        assert one["range_status"] == NO_SPREAD
+
+
+def test_the_page_says_when_a_spread_of_zero_happens():
+    page = (Path(__file__).resolve().parents[1] / "docs" / "blind-labels.md").read_text(
+        encoding="utf-8"
+    )
+    assert NO_SPREAD in page
+    assert "model equals the labels" in page and "no labelled crop shows that class" in page
+
+
+# ---- a key that holds only some of the map's coatings --------------------------------------------
+
+
+def test_a_key_of_one_coating_gives_that_coating_and_no_section_total_and_says_so(tmp_path):
+    results, out, _, _, key = built_run(tmp_path)
+    top = {n: a for n, a in key.items() if a["coating"] == "top"}
+    (tmp_path / "top-key.json").write_text(json.dumps(top), encoding="utf-8")
+    done = correct.correct_section(
+        "initial", 1, out / "crops", tmp_path / "top-key.json", results=results, method="t"
+    )
+    assert set(done["coatings"]) == {"top"}
+    assert done["coatings"]["top"]["any"]["estimate"] is not None
+    assert done["coatings"]["top"]["any"]["range_status"] == "ok"
+    for name in crops.SCORE_NAMES:
+        total = done["section_total"][name]
+        assert total["estimate"] is None and total["lower"] is None and total["upper"] is None
+        assert total["range_status"].startswith("no section total")
+        assert "top" in total["range_status"] and "bottom" in total["range_status"]
+    assert "no section total" in correct.table(done)
+    # the whole key still gives one
+    whole = correct.correct_section(
+        "initial", 1, out / "crops", out / "key.json", results=results, method="t"
+    )
+    assert whole["section_total"]["any"]["estimate"] is not None
+
+
+# ---- the method is carried through --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", ["t", "log-t", "rescaled-bootstrap"])
+def test_every_method_gives_the_same_estimate_on_a_folder_of_labels(tmp_path, method):
+    results, out, _, _, _ = built_run(tmp_path, seed=9)
+    args = ("initial", 1, out / "crops", out / "key.json")
+    base = correct.correct_section(*args, results=results, method="t")
+    done = correct.correct_section(*args, results=results, method=method, seed=2, draws=400)
+    assert done["method"] == method
+    assert done["range_note"] != base["range_note"] or method == "t"
+    for name in crops.SCORE_NAMES:
+        assert done["section_total"][name]["estimate"] == base["section_total"][name]["estimate"]
+        assert done["section_total"][name]["variance"] == base["section_total"][name]["variance"]
+    one = done["section_total"]["any"]
+    assert one["lower"] < one["estimate"] < one["upper"]
+    assert one["method"] == method
+
+
+def test_two_totals_of_one_run_do_not_share_one_bootstrap_stream(tmp_path):
+    results, out, _, _, _ = built_run(tmp_path, seed=9)
+    done = correct.correct_section(
+        "initial",
+        1,
+        out / "crops",
+        out / "key.json",
+        results=results,
+        method="rescaled-bootstrap",
+        seed=2,
+        draws=400,
+    )
+    again = correct.correct_section(
+        "initial",
+        1,
+        out / "crops",
+        out / "key.json",
+        results=results,
+        method="rescaled-bootstrap",
+        seed=2,
+        draws=400,
+    )
+    assert done == again  # the same seed gives the same ranges, total by total
+    top, bottom = done["coatings"]["top"]["any"], done["coatings"]["bottom"]["any"]
+    assert top["bootstrap"]["seed"] != bottom["bootstrap"]["seed"]
