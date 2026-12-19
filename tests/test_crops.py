@@ -3,9 +3,11 @@ hand labels back to a total. Nothing here loads a model, so nothing here needs P
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -406,14 +408,14 @@ def test_a_folder_that_already_holds_files_is_refused(tmp_path):
 # ---- the labels and the weighted totals ------------------------------------------------------
 
 
-def key_of(*rows):
+def key_of(*rows, size=256):
     return {
         name: {
             "section": section,
             "coating": "top",
             "row": 0,
             "col": 0,
-            "size": 256,
+            "size": size,
             "group": 0,
             "odds": 1 / weight,
             "weight": weight,
@@ -422,11 +424,36 @@ def key_of(*rows):
     }
 
 
-def label(folder, name, red=None, green=None, blue=None, size=256):
-    picture = np.zeros((size, size, 3), np.uint8)
+def grey_of(size=256, shift=0):
+    """A built crop that runs through dark and bright greys, 0 and 255 among them."""
+    row, col = np.mgrid[0:size, 0:size]
+    return ((3 * row + col + shift) % 256).astype(np.uint8)
+
+
+PURE = {"red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255)}
+
+
+def write_crop(folder, name, shift=0, size=256):
+    Image.fromarray(grey_of(size, shift)).save(folder / name)
+
+
+def label(folder, name, red=None, green=None, blue=None, size=256, shift=0):
+    """Write the crop and its label: the crop in colour with boxes painted over in pure colour."""
+    write_crop(folder, name, shift, size)
+    picture = np.repeat(grey_of(size, shift)[..., None], 3, axis=2)
     for channel, box in enumerate((red, green, blue)):
         if box is not None:
+            picture[(*box, slice(None))] = 0
             picture[(*box, channel)] = 255
+    Image.fromarray(picture).save(folder / name.replace(".png", "-label.png"))
+
+
+def spoil(folder, name, pixels, shift=0):
+    """Write the crop and a label whose painted-over pixels are given as {(x, y): (r, g, b)}."""
+    write_crop(folder, name, shift)
+    picture = np.repeat(grey_of(256, shift)[..., None], 3, axis=2)
+    for (x, y), value in pixels.items():
+        picture[y, x] = value
     Image.fromarray(picture).save(folder / name.replace(".png", "-label.png"))
 
 
@@ -452,9 +479,96 @@ def test_a_drawn_label_reads_back_as_the_three_classes(tmp_path):
     assert tuple(cracks.CLASSES) == ("in_grain", "hairline", "open")
 
 
+def test_a_label_identical_to_its_crop_is_no_crack_and_not_missing(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0), ("crop-0002.png", "initial", 2.0))
+    label(tmp_path, "crop-0001.png")  # an RGB copy of the crop
+    write_crop(tmp_path, "crop-0002.png", shift=7)
+    # a greyscale copy of the crop is the same thing
+    Image.fromarray(grey_of(256, 7)).save(tmp_path / "crop-0002-label.png")
+    crop = np.asarray(Image.open(tmp_path / "crop-0001.png"))
+    assert crop.min() == 0 and crop.max() == 255  # dark and bright greys are in the test
+    found = crops.read_labels(tmp_path, key)
+    assert found["missing"] == []
+    for mask in found["labels"].values():
+        assert mask.shape == (3, 256, 256) and not mask.any()
+    totals = crops.weighted_totals(found, key)
+    assert totals["initial"]["crops"] == 2 and totals["initial"]["any"]["area_nm2"] == 0.0
+
+
+def test_grey_within_two_of_the_crop_is_unpainted_and_three_away_is_refused(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    for off in (-2, 2):
+        picture = np.repeat(grey_of()[..., None].astype(int), 3, axis=2)
+        picture = np.clip(picture + off, 0, 255).astype(np.uint8)
+        write_crop(tmp_path, "crop-0001.png")
+        Image.fromarray(picture).save(tmp_path / "crop-0001-label.png")
+        found = crops.read_labels(tmp_path, key)
+        assert not found["labels"]["crop-0001.png"].any()
+    # 3 away: use pixels in the middle of the range so that no clipping is involved
+    spoil(tmp_path, "crop-0001.png", {(9, 9): (grey_of()[9, 9] + 3,) * 3})
+    with pytest.raises(ValueError, match=r"1 pixel\(s\) .*x=9, y=9"):
+        crops.read_labels(tmp_path, key)
+
+
+def test_the_colour_rule_is_a_channel_at_200_and_the_other_two_at_60(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    accepted = {(1, 1): (200, 60, 60), (3, 1): (60, 200, 60), (5, 1): (60, 60, 255)}
+    spoil(tmp_path, "crop-0001.png", accepted)
+    mask = crops.read_labels(tmp_path, key)["labels"]["crop-0001.png"]
+    assert [int(m.sum()) for m in mask] == [1, 1, 1]
+    assert mask[0, 1, 1] and mask[1, 1, 3] and mask[2, 1, 5]
+    for refused in [(199, 0, 0), (255, 61, 0), (255, 0, 61), (255, 255, 0), (255, 120, 0)]:
+        spoil(tmp_path, "crop-0001.png", {(4, 2): refused})
+        with pytest.raises(ValueError, match=r"x=4, y=2"):
+            crops.read_labels(tmp_path, key)
+
+
+def test_a_smoothed_edge_is_refused_with_the_file_the_count_and_the_first_place(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    soft = {  # red blended into grey, as a smoothing brush leaves it
+        (7, 3): (230, 128, 128),
+        (9, 3): (200, 100, 100),
+        (2, 5): (255, 130, 130),
+        (20, 20): (255, 0, 0),  # a clean painted pixel among them
+    }
+    spoil(tmp_path, "crop-0001.png", soft)
+    with pytest.raises(ValueError) as why:
+        crops.read_labels(tmp_path, key)
+    message = str(why.value)
+    assert "crop-0001-label.png" in message
+    assert "3 pixel(s)" in message
+    assert "x=7, y=3" in message  # first in reading order: row 3 comes before row 5
+
+
+def test_a_label_painted_on_a_different_crop_is_refused(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    label(tmp_path, "crop-0001.png", shift=40, red=(slice(10, 12), slice(10, 50)))
+    # the label is for another picture: put this crop's own picture beside it instead
+    write_crop(tmp_path, "crop-0001.png", shift=0)
+    with pytest.raises(
+        ValueError, match=r"crop-0001-label.png holds \d+ pixel\(s\) that are neither"
+    ) as why:
+        crops.read_labels(tmp_path, key)
+    wrong = int(re.search(r"holds (\d+) pixel", str(why.value)).group(1))
+    # every pixel differs from the crop by 40 (mod 256) except the 2 x 40 painted ones
+    assert wrong == 256 * 256 - 2 * 40
+    # the right crop beside it reads fine
+    write_crop(tmp_path, "crop-0001.png", shift=40)
+    assert crops.read_labels(tmp_path, key)["labels"]["crop-0001.png"].sum() == 80
+
+
+def test_a_label_with_no_crop_beside_it_cannot_be_checked(tmp_path):
+    key = key_of(("crop-0001.png", "initial", 2.0))
+    label(tmp_path, "crop-0001.png", red=(slice(0, 3), slice(0, 100)))
+    (tmp_path / "crop-0001.png").unlink()
+    with pytest.raises(ValueError, match="crop-0001.png"):
+        crops.read_labels(tmp_path, key)
+
+
 def test_a_missing_label_is_reported_not_skipped(tmp_path):
     key = key_of(("crop-0001.png", "initial", 2.0), ("crop-0002.png", "initial", 4.0))
     label(tmp_path, "crop-0001.png", red=(slice(0, 3), slice(0, 100)))
+    write_crop(tmp_path, "crop-0002.png")  # a crop with no label file is missing, not empty
     found = crops.read_labels(tmp_path, key)
     assert found["missing"] == ["crop-0002.png"]
     assert list(found["labels"]) == ["crop-0001.png"]
@@ -464,16 +578,94 @@ def test_a_missing_label_is_reported_not_skipped(tmp_path):
 
 def test_a_label_of_the_wrong_size_is_refused(tmp_path):
     key = key_of(("crop-0001.png", "initial", 2.0))
-    label(tmp_path, "crop-0001.png", size=100)
-    with pytest.raises(ValueError):
+    write_crop(tmp_path, "crop-0001.png")
+    Image.fromarray(np.zeros((100, 100, 3), np.uint8)).save(tmp_path / "crop-0001-label.png")
+    with pytest.raises(ValueError, match=r"100 x 100, not 256 x 256"):
+        crops.read_labels(tmp_path, key)
+    label(tmp_path, "crop-0001.png", size=100)  # a crop of the wrong size is refused as well
+    with pytest.raises(ValueError, match=r"crop-0001.png is 100 x 100, not 256 x 256"):
         crops.read_labels(tmp_path, key)
 
 
-def test_a_label_that_is_not_in_colour_is_refused(tmp_path):
+def test_a_label_that_is_not_the_crop_in_grey_or_colour_is_refused(tmp_path):
     key = key_of(("crop-0001.png", "initial", 2.0))
+    write_crop(tmp_path, "crop-0001.png")
     Image.fromarray(np.zeros((256, 256), np.uint8)).save(tmp_path / "crop-0001-label.png")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="neither pure red"):
         crops.read_labels(tmp_path, key)
+    rgba = np.dstack(
+        [np.repeat(grey_of()[..., None], 3, axis=2), np.full((256, 256), 255, np.uint8)]
+    )
+    Image.fromarray(rgba).save(tmp_path / "crop-0001-label.png")
+    with pytest.raises(ValueError, match="RGBA"):
+        crops.read_labels(tmp_path, key)
+    Image.fromarray(grey_of()).convert("P").save(tmp_path / "crop-0001-label.png")
+    with pytest.raises(ValueError, match="is P"):
+        crops.read_labels(tmp_path, key)
+
+
+FIXTURE = Path(__file__).parent / "imagej_fixture"
+
+
+def test_labels_painted_by_imagej_itself_are_read_as_painted(tmp_path):
+    """The files in tests/imagej_fixture were written by ImageJ through tools/label-crops.ijm,
+    run by make_fixture.py (see there): three crops of 64 x 64, painted with the macro's pencil."""
+    key = key_of(*[(f"crop-000{n}.png", "initial", 3.0) for n in (1, 2, 3)], size=64)
+    found = crops.read_labels(FIXTURE, key)
+    assert found["missing"] == []
+    one, two, three = (found["labels"][f"crop-000{n}.png"] for n in (1, 2, 3))
+    # crop 1: a width-2 stroke along row 5 from x=5 to x=50 draws rows 4 and 5, columns 4 to 50
+    # (47 columns); a width-3 stroke down column 10 from y=20 to y=40 draws columns 9 to 11, rows 19
+    # to 41 (23 rows); a width-1 stroke from (30, 30) to (55, 55) is 26 pixels; a fourth stroke
+    # was undone and left no pixel
+    assert [int(m.sum()) for m in one] == [47 * 2, 3 * 23, 26]
+    assert one[0, 4:6, 4:51].all() and one[1, 19:42, 9:12].all()
+    assert one[2][np.arange(30, 56), np.arange(30, 56)].all()
+    assert not (one.sum(0) > 1).any()  # no pixel carries two classes
+    assert not one[:, 8:14, 58:63].any()  # where the undone stroke was
+    # crop 2 was passed over: its label is the crop and holds no crack
+    assert not two.any()
+    # crop 3: a red stroke was started again and discarded; one blue stroke of 11 pixels is left
+    assert [int(m.sum()) for m in three] == [0, 0, 11]
+    assert three[2, 40, 40:51].all()
+    for n in (1, 2, 3):  # everything not painted is the crop's own grey, exactly
+        crop = np.asarray(Image.open(FIXTURE / f"crop-000{n}.png")).astype(int)
+        picture = np.asarray(Image.open(FIXTURE / f"crop-000{n}-label.png"))
+        assert picture.shape == (64, 64, 3)
+        unpainted = ~found["labels"][f"crop-000{n}.png"].any(0)
+        assert (picture[unpainted] == crop[unpainted][:, None]).all()
+    # the pictures are small, and weighted by hand: 69 pixels of hairline at weight 3
+    assert sum(f.stat().st_size for f in FIXTURE.iterdir()) < 12_000
+    totals = crops.weighted_totals(found, key)["initial"]
+    nm = cracks.SECTIONS["initial"].nm_per_px
+    assert totals["hairline"]["area_nm2"] == pytest.approx(69 * 3 * nm**2)
+    assert totals["open"]["area_nm2"] == pytest.approx((26 + 11) * 3 * nm**2)
+
+
+def test_the_fixtures_label_is_refused_beside_another_crop(tmp_path):
+    for n in (1, 2, 3):
+        shutil.copy(FIXTURE / f"crop-000{n}-label.png", tmp_path)
+    for n, m in ((1, 2), (2, 3), (3, 1)):  # each label beside the next crop's picture
+        shutil.copy(FIXTURE / f"crop-000{m}.png", tmp_path / f"crop-000{n}.png")
+    key = key_of(("crop-0001.png", "initial", 3.0), size=64)
+    with pytest.raises(ValueError, match="crop-0001-label.png holds"):
+        crops.read_labels(tmp_path, key)
+
+
+def test_the_log_the_macro_wrote_has_one_line_per_visit():
+    lines = (FIXTURE / "labelling-log.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "crop,opened,saved"
+    visits = [line.split(",") for line in lines[1:]]
+    # crop 1, crop 2, crop 3, back to crop 2, on to crop 3 again
+    assert [v[0] for v in visits] == ["crop-0001.png", "crop-0002.png", "crop-0003.png"] + [
+        "crop-0002.png",
+        "crop-0003.png",
+    ]
+    for _, opened, saved in visits:
+        assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", opened)
+        assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", saved)
+        assert opened <= saved
+    assert not any(name in line for line in lines for name in ("/", "\\", "key"))
 
 
 def test_weighted_totals_add_up_area_and_length_by_hand(tmp_path):

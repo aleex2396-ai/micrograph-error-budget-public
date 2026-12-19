@@ -246,12 +246,35 @@ def export(
     return key
 
 
+PAINT_HIGH = 200  # a painted pixel has one channel at or above this ...
+PAINT_LOW = 60  # ... and the other two at or below this
+GREY_TOLERANCE = 2  # an unpainted pixel is the crop's own grey, give or take this much
+
+
+def _crop_pixels(path: Path, size: int) -> np.ndarray:
+    with Image.open(path) as picture:
+        if picture.mode != "L":
+            raise ValueError(f"{path} is {picture.mode}: a crop is an 8-bit greyscale picture")
+        pixels = np.asarray(picture)
+    if pixels.shape != (size, size):
+        raise ValueError(f"{path} is {pixels.shape[1]} x {pixels.shape[0]}, not {size} x {size}")
+    return pixels
+
+
 def read_labels(folder: Path, key: dict) -> dict:
     """Read the hand-drawn label of every crop in the key: crop-0001-label.png for crop-0001.png.
 
-    A label is an RGB picture the size of its crop: red above 0 is in_grain, green hairline, blue
-    open (the order of `cracks.CLASSES`). Returns {"labels": name -> bool array (3, size, size),
-    "missing": names with no label file}. A label of the wrong size or not in colour raises.
+    One form only: the label is the crop itself with the cracks painted over in pure colour, as
+    ImageJ writes it. A pixel is painted if one channel is at least 200 and the other two at most
+    60: red is in_grain, green hairline, blue open (the order of `cracks.CLASSES`). Every other
+    pixel must be grey (three equal channels) and within 2 of the crop's own value, so the crop
+    picture must lie beside its label. A label identical to its crop, greyscale or RGB, has no
+    crack in it. A pixel carries one class here, never two.
+
+    Returns {"labels": name -> bool array (3, size, size), "missing": names with no label file}.
+    A label that is not an RGB or greyscale picture, is the wrong size, or holds any other pixel
+    (a smoothed edge, another colour, a picture painted on a different crop) raises, naming the
+    file, how many pixels are wrong and the first of them. A crop file that is missing raises too.
     """
     labels, missing = {}, []
     for name, about in key.items():
@@ -259,16 +282,33 @@ def read_labels(folder: Path, key: dict) -> dict:
         if not path.exists():
             missing.append(name)
             continue
-        with Image.open(path) as picture:
-            if picture.mode not in ("RGB", "RGBA"):
-                raise ValueError(f"{path} is {picture.mode}: a label is an RGB picture")
-            pixels = np.asarray(picture.convert("RGB"))
         size = about["size"]
+        crop_path = Path(folder) / name
+        if not crop_path.exists():
+            raise ValueError(f"{path} cannot be checked: its crop {crop_path} is not beside it")
+        crop = _crop_pixels(crop_path, size).astype(int)
+        with Image.open(path) as picture:
+            if picture.mode not in ("RGB", "L"):
+                raise ValueError(f"{path} is {picture.mode}: save the label as an RGB picture")
+            pixels = np.asarray(picture.convert("RGB")).astype(int)
         if pixels.shape != (size, size, 3):
             raise ValueError(
                 f"{path} is {pixels.shape[1]} x {pixels.shape[0]}, not {size} x {size}"
             )
-        labels[name] = np.moveaxis(pixels > 0, -1, 0)
+        high, low = pixels >= PAINT_HIGH, pixels <= PAINT_LOW
+        painted = np.stack([high[..., c] & np.delete(low, c, axis=-1).all(-1) for c in range(3)])
+        grey = (pixels[..., 0] == pixels[..., 1]) & (pixels[..., 1] == pixels[..., 2])
+        unpainted = grey & (np.abs(pixels[..., 0] - crop) <= GREY_TOLERANCE)
+        wrong = ~(painted.any(0) | unpainted)
+        if wrong.any():
+            y, x = (int(v) for v in np.argwhere(wrong)[0])
+            raise ValueError(
+                f"{path} holds {int(wrong.sum())} pixel(s) that are neither pure red, green or "
+                f"blue nor the crop's own grey; the first is at x={x}, y={y} (counted from 0 at "
+                f"the top left) "
+                f"and reads {tuple(int(v) for v in pixels[y, x])} where the crop has {crop[y, x]}"
+            )
+        labels[name] = painted
     return {"labels": labels, "missing": missing}
 
 
