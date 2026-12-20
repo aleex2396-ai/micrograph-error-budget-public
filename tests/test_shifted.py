@@ -7,6 +7,7 @@ model, and nothing uses the graphics card.
 
 import json
 import math
+import re
 from pathlib import Path
 
 import built_published as world
@@ -683,6 +684,7 @@ PAGE = (Path(__file__).resolve().parents[1] / "docs" / "error-budget.md").read_t
     encoding="utf-8"
 )
 HEADING = "Does the verdict change when label edges move?"
+TABLE_NAME = re.compile(r"<!-- table: (.+?) -->")
 
 
 def section(heading=HEADING):
@@ -702,6 +704,9 @@ def test_the_page_section_says_not_yet_read_until_the_recorded_run_exists():
     expected = shifted.markdown(
         read_file(results)
     )  # once the run exists, the tables are held equal
+    # the same tables, in the same order, none extra and none twice, anywhere on the page
+    on_page = [n for n in TABLE_NAME.findall(PAGE) if n.startswith("shifted verdicts")]
+    assert on_page == TABLE_NAME.findall(expected) and on_page
     for block in expected.split("<!-- end table -->")[:-1]:
         assert (block.strip("\n") + "\n<!-- end table -->") in section()
 
