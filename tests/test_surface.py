@@ -516,3 +516,112 @@ def test_the_table_on_the_page_is_the_commands_output_on_the_real_files_byte_for
 def test_no_surface_table_is_marked_twice_on_the_page():
     names = [n for n, _ in BLOCK.findall(PAGE.read_text(encoding="utf-8"))]
     assert len(set(names)) == len(names)
+
+
+# ------------------------------------------------------------ the two tables of text on the page
+# Text only: they check that the page keeps its own rules (every expectation sourced or marked,
+# the six explanations in order, the two named tests following from the table). They do not check
+# that a source says what a cell says; that was read by a person.
+
+TEXT_BLOCK = re.compile(r"<!-- text table: (.+?) -->\n(.*?)\n<!-- end text table -->", re.S)
+WORDS = "the project's reading, not checked against a source"
+SIX = (
+    "A fault in the tab, the weld or the test connection",
+    "Gas from hot storage at full charge pushing the layers of the pouch apart",
+    "A resistive film or rock-salt layer on the cathode grains",
+    "Lithium lost to the graphite's surface film",
+    "Electrolyte used up or dried out",
+    "Lost electrical contact between grains, or between coating and foil",
+)
+TESTS = (
+    "Remake the connections and repeat",
+    "Measure the pouch's thickness",
+    "Recharge slowly with a voltage hold",
+    "Impedance",
+    "Differential voltage analysis",
+    "Open the cell",
+)
+
+
+def text_tables() -> dict[str, list[list[str]]]:
+    found = {}
+    for name, text in TEXT_BLOCK.findall(PAGE.read_text(encoding="utf-8")):
+        lines = [line for line in text.splitlines() if line.startswith("|")]
+        found[name] = [[c.strip() for c in line.strip("|").split(" | ")] for line in lines[2:]]
+        assert all(len(r) == len(lines[0].strip("|").split(" | ")) for r in found[name]), name
+    return found
+
+
+def defined_sources() -> set[int]:
+    text = PAGE.read_text(encoding="utf-8")
+    tail = text[text.index("### Sources of this section") :]
+    return {int(n) for n in re.findall(r"^(\d+)\. ", tail, re.M)}
+
+
+def carries_a_source(part: str) -> bool:
+    numbers = {int(n) for n in re.findall(r"\[(\d+)\]", part)}
+    if numbers:
+        assert numbers <= defined_sources(), f"a source number that is not listed: {part!r}"
+        return True
+    return WORDS in part
+
+
+def test_the_six_explanations_are_in_the_order_the_project_names_them_in_both_tables():
+    tables = text_tables()
+    first, second = tables["the six explanations"], tables["tests and the six explanations"]
+    assert [r[0].split(". ", 1)[1] for r in first] == list(SIX)
+    assert len(second) == len(TESTS)
+    assert [r[0].split(". ", 1)[1].startswith(t) for r, t in zip(second, TESTS, strict=True)]
+    assert all(len(r) == 7 for r in second)  # a test and one cell for each of the six
+
+
+def test_every_expected_result_of_the_first_table_carries_a_source_or_the_words():
+    for row in text_tables()["the six explanations"]:
+        parts = re.split(r"(?:^|\. )(Rates|Image|Test): ", row[4])
+        labels = parts[1::2]
+        assert labels == ["Rates", "Image", "Test"], row[0]
+        for label, part in zip(labels, parts[2::2], strict=True):
+            assert carries_a_source(part), f"{row[0]}: {label} has no source and not the words"
+
+
+def test_every_expected_result_of_the_second_table_carries_a_source_or_the_words():
+    for row in text_tables()["tests and the six explanations"]:
+        for cell_text in row[1:]:
+            assert " - " in cell_text and ". Source: " in cell_text, cell_text
+            assert carries_a_source(cell_text.split(". Source: ", 1)[1]), cell_text
+
+
+def test_every_source_listed_is_used_and_none_is_used_unlisted():
+    text = PAGE.read_text(encoding="utf-8")
+    start = text.index("## The six explanations")
+    body = text[start : text.index("### Sources of this section")]
+    used = {int(n) for n in re.findall(r"\[(\d+)\]", body)}
+    assert used == defined_sources()
+
+
+def groups(row: list[str]) -> int:
+    """How many different results the six cells of a row give: the words before the first ' - '."""
+    return len({c.split(" - ", 1)[0] for c in row[1:]})
+
+
+def test_the_two_tests_named_for_a_customer_are_those_the_counts_of_the_table_give():
+    text = PAGE.read_text(encoding="utf-8")
+    second = text_tables()["tests and the six explanations"]
+    counts = [groups(r) for r in second]
+    assert counts == [2, 2, 2, 2, 3, 5]
+    # the first five tests leave the cell whole: most groups first, the cheaper first on a tie
+    order = sorted(range(5), key=lambda i: (-counts[i], i))
+    named = sorted(i + 1 for i in order[:2])
+    message = text[text.index("## What to say to a customer") :].split("\n\n")[1]
+    assert sorted(int(n) for n in re.findall(r"\(test (\d)\)", message)) == named
+    how = " ".join(text[text.index("## What to say to a customer") :].split()).lower()
+    for i, count in enumerate(counts, 1):
+        assert re.search(rf"test {i}(, which opens the cell,)? gives {count}\b", how), i
+
+
+def test_the_page_says_it_states_no_cause_ranks_none_and_that_the_stored_cell_is_one_cell():
+    text = PAGE.read_text(encoding="utf-8")
+    assert "state no cause" in text
+    assert "no order of\nlikelihood" in text
+    assert "the stored cell is one cell" in text
+    assert "not computed" in text  # the particles' outer surface
