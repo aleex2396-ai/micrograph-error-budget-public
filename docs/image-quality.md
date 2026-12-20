@@ -729,10 +729,29 @@ laboratory's images". With no pixel size the verdict is "returned: pixel size no
 
 **How to run it.** `uv run errorbudget nmc811 --layout-only` prints what the three files are (shape, type, whether the MD5 is the published one, the colours of the
 segmentation, the pixel size or "not given") and nothing else; it writes nothing. `uv run errorbudget nmc811 --seed 0` is the one reading: it writes
-`results/nmc811.json` through the recorder, and `uv run errorbudget result-tables` makes the table below from it. It is not yet read.
+`results/nmc811.json` through the recorder, and `uv run errorbudget result-tables` makes the table below from it. It was run once, recorded on 20 December from commit `c6024e4`; what the table shows is not yet written here.
 
 <!-- table: second image, pore area under each condition -->
-Not yet read: `results/nmc811.json` does not exist.
+| Condition | Ratio of pore share to the untouched image | Within 0.75 to 1.25 | Cut off at black or white, per step |
+| --- | --- | --- | --- |
+| `blur-0.5` | 1.00 | yes | 0.0% |
+| `blur-1` | 1.01 | yes | 0.0% |
+| `blur-2` | 1.00 | yes | 0.0% |
+| `noise-5` | 1.00 | yes | 0.3% |
+| `noise-10` | 1.00 | yes | 0.6% |
+| `noise-20` | 1.03 | yes | 1.5% |
+| `low-contrast-0.25` | 1.01 | yes | 0.0% |
+| `low-contrast-0.5` | 0.99 | yes | 0.0% |
+| `low-contrast-0.75` | 0.97 | yes | 0.0% |
+| `streaks-10` | 1.00 | yes | 0.3% |
+| `streaks-20` | 1.00 | yes | 0.6% |
+| `streaks-40` | 1.01 | yes | 1.2% |
+| `stripes-5` | 1.00 | yes | 0.3% |
+| `stripes-10` | 1.00 | yes | 0.7% |
+| `stripes-20` | 1.06 | yes | 1.6% |
+| `coarsen-45+noise-10` | 0.99 | yes | 0.0% / 0.6% |
+| `coarsen-45+blur-1` | 0.99 | yes | 0.0% / 0.0% |
+| `streaks-20+noise-10` | 1.01 | yes | 0.6% / 0.9% |
 <!-- end table -->
 
 **What this does not show.** That a threshold finds the pores of this image (only the Dice score does, once read), that the pixel size is anything in particular, or

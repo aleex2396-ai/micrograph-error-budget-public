@@ -180,9 +180,14 @@ zero shift, changes the area by 0.0% to -0.5%.
 effect of moving an edge, and its cause is not established.** Against the label re-drawn at zero shift, the length
 is lower at all four shifts, outward as well as inward, in every class and section (by 8.9% to 32.7%), which a shift
 alone cannot do; and the re-drawing alone lowers the length by 1.2% to 2.5%. A suspected cause, **a guess and not
-established**, is the default length measurement on diagonal runs. This line always uses the default length
-(`2026-12-18`): the files made with the length of 2026-12-20 hold the same figures for it. This page therefore does
-not say that length barely moves with the label edge.
+established**, was the default length measurement on diagonal runs. Since 20 December the line follows the length
+named for the budget, and the three budgets were run once more with the length of 2026-12-20 to test that guess, read
+by a rule fixed before the run: if the length rows at half a pixel outward and inward lay within 5% of the re-drawn
+label in all three sections, the cause would be the default length measurement. They do not: with the length of
+2026-12-20 they lie 10.7% to 20.3% below it, and the four shifts 8.9% to 32.8% below it, within 0.1 percentage points
+of the default length's figures. **So the line stays not readable for length, cause not established**, both sets of
+figures are on this page (the tables just below, and the tables beside them further down), and nothing more is tried.
+This page therefore does not say that length barely moves with the label edge.
 
 *Count.* Source: the rows "label edges" of the count tables below, as measured. One pixel inward changes the count
 by +2.0% to +43.9% (a rise in all nine class and section cases); half a pixel inward by -5.1% to +12.0% (the sign
@@ -485,9 +490,13 @@ Not measured:
 
 ### The same three with the length of 2026-12-20, beside
 
-In each pair of files the count and area tables are the same, and in the length tables the label-edge lines are the
-same; the lines of area imaged, segmentation (model against labels and between seeds), image quality and the
-combined line differ, each by 0.2 percentage points or less.
+In each pair of files the count and area tables are the same. In the length tables the lines of area imaged,
+segmentation (model against labels and between seeds), image quality and the combined line differ, each by 0.2
+percentage points or less, and the label-edge lines, which follow the named length since 20 December, by 0.1
+percentage points or less. The three tables below were made by `errorbudget budget <section> --width 2048 --top 320
+--bottom 1536 --share 0.9 --seeds 0 1 2 --length 2026-12-20`, recorded once more on 20 December from commit `c6024e4`
+after the label-edge line was made to follow the named length; the files of the first run with that length are kept
+under time-stamped names.
 
 <!-- table: budget, initial, length 2026-12-20 -->
 ### Count
@@ -531,10 +540,10 @@ Not measured:
 | segmentation, model against labels, seed 0 (bias) | -37.5% | -18.9% | -35.6% |
 | segmentation, between seeds (random) | 19.6% | 5.7% | 35.8% |
 | label edges, -1 px (bias) | -32.0% | -32.1% | -14.2% |
-| label edges, -0.5 px (bias) | -20.2% | -18.3% | -11.2% |
-| label edges, +0.5 px (bias) | -18.2% | -14.0% | -11.7% |
+| label edges, -0.5 px (bias) | -20.3% | -18.4% | -11.2% |
+| label edges, +0.5 px (bias) | -18.2% | -14.0% | -11.6% |
 | label edges, +1 px (bias) | -15.1% | -8.9% | -10.5% |
-| label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.5% |
+| label edges, re-drawing at zero shift (bias) | -2.5% | -1.6% | -1.5% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
 | labelling, person against person (not measured) | not measured | not measured | not measured |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
@@ -626,11 +635,11 @@ Not measured:
 | area imaged (random) | 8.6% | 14.4% | 17.7% |
 | segmentation, model against labels, seed 0 (bias) | -46.3% | -45.1% | -47.8% |
 | segmentation, between seeds (random) | 5.5% | 4.4% | 12.1% |
-| label edges, -1 px (bias) | -31.0% | -21.5% | -14.0% |
-| label edges, -0.5 px (bias) | -18.5% | -12.2% | -10.8% |
-| label edges, +0.5 px (bias) | -16.2% | -10.7% | -12.1% |
-| label edges, +1 px (bias) | -13.3% | -8.9% | -11.3% |
-| label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.2% |
+| label edges, -1 px (bias) | -31.1% | -21.5% | -14.0% |
+| label edges, -0.5 px (bias) | -18.6% | -12.3% | -10.8% |
+| label edges, +0.5 px (bias) | -16.2% | -10.7% | -12.0% |
+| label edges, +1 px (bias) | -13.4% | -9.0% | -11.3% |
+| label edges, re-drawing at zero shift (bias) | -2.4% | -1.7% | -1.1% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
 | labelling, person against person (not measured) | not measured | not measured | not measured |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
@@ -722,11 +731,11 @@ Not measured:
 | area imaged (random) | 9.7% | 8.1% | 25.5% |
 | segmentation, model against labels, seed 0 (bias) | -16.8% | -9.9% | -35.5% |
 | segmentation, between seeds (random) | 3.9% | 1.2% | 17.3% |
-| label edges, -1 px (bias) | -32.7% | -28.3% | -17.1% |
-| label edges, -0.5 px (bias) | -18.8% | -15.1% | -12.7% |
+| label edges, -1 px (bias) | -32.8% | -28.3% | -17.1% |
+| label edges, -0.5 px (bias) | -18.9% | -15.2% | -12.7% |
 | label edges, +0.5 px (bias) | -15.2% | -13.4% | -13.3% |
-| label edges, +1 px (bias) | -12.1% | -10.1% | -11.9% |
-| label edges, re-drawing at zero shift (bias) | -1.8% | -1.8% | -1.4% |
+| label edges, +1 px (bias) | -12.1% | -10.2% | -11.9% |
+| label edges, re-drawing at zero shift (bias) | -1.8% | -1.7% | -1.3% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
 | labelling, person against person (not measured) | not measured | not measured | not measured |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
