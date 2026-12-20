@@ -1,4 +1,4 @@
-"""The report (`docs/report.md`), first half: its sentences, its tables and its rules.
+"""The report (`docs/report.md`), the whole report: its sentences, its tables and its rules.
 
 Three kinds of test, each able to fail:
 
@@ -37,16 +37,20 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 def figures_outside_markers(text: str) -> list[str]:
     """The digits left on the page once the blocks, the tables, the code, the link targets, the
-    dates and the names (`Prediction 2`, `Study 1`) are taken out."""
+    names (`Prediction 2`, `Study 1`), the dates (a day, a month and a year; a year, a month and a
+    day) and the section numbers that follow a link are taken out. A year alone is not taken out:
+    "over 2000 repeats" is a figure. Neither is a section number that follows no link."""
     text = TEXT.sub("", text)
     text = TABLE.sub("", text)
     text = re.sub(r"```.*?```", "", text, flags=re.S)
     text = re.sub(r"`[^`]*`", "", text)
+    text = re.sub(r"(\]\([^)]*\)),? [Ss]ection \d+(?:, point \d+)?", r"\1", text)
     text = re.sub(r"\]\([^)]*\)", "]", text)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     months = "January|February|March|April|May|June|July|August|September|October|November|December"
     text = re.sub(rf"\b\d{{1,2}} (?:{months}) (?:19|20)\d\d\b", "", text)
-    text = re.sub(r"\b(?:Prediction|Study) \d\b|\b[Ss]ection \d+\b|\b(?:19|20)\d\d\b", "", text)
+    text = re.sub(r"\b(?:19|20)\d\d-\d\d-\d\d\b", "", text)
+    text = re.sub(r"\b(?:Prediction|Study) \d\b", "", text)
     return re.findall(r"\S*\d\S*", text)
 
 
@@ -246,7 +250,9 @@ def test_2_real_and_drawn_cracks_give_the_share_found_and_the_conditions_that_he
 
 SECOND = {
     "accept": {
-        "statement": "checked against limits made for another laboratory's images",
+        "statement": (
+            "checked against limits made for crack measurement on another laboratory's images"
+        ),
         "headline": "returned: pixel size not given",
         "limits": {
             "pixel_size_nm": {"limit": 22.28, "direction": "most", "unit": "nm"},
@@ -265,8 +271,8 @@ def test_2_the_second_image_is_written_from_its_verdict_agreement_and_conditions
     write(tmp_path, "nmc811.json", SECOND)
     assert text_of(tmp_path, "second image") == "\n".join(
         [
-            "- The second image, checked against limits made for another laboratory's images, "
-            "was returned: pixel size not given "
+            "- Checked against limits made for crack measurement on this dataset's images, the "
+            "second image (from another laboratory) was returned: pixel size not given "
             "(`results/nmc811.json`, `accept.statement, accept.headline`).",
             "- Its pore share by a threshold was 0.200 against 0.060 by the published "
             "segmentation, with a Dice score of 0.44 (`results/nmc811.json`, `agreement`).",
@@ -448,6 +454,39 @@ def test_2_the_area_line_is_given_as_a_spread_with_signs_over_the_nine_cases(tmp
     )
 
 
+def test_2_a_re_drawing_that_rounds_to_zero_is_printed_without_a_sign(tmp_path):
+    # the largest re-drawing value is -0.0004: it rounds to zero and is not "+0.0%"
+    for s in NAMES:
+        write(tmp_path, f"budget-{s}.json", budget(s, SHIFTS, {**REDRAWN, "open": -0.0004}))
+    again = text_of(tmp_path, "label edges, area").splitlines()[1]
+    assert "changes the area by -2.0% to 0.0% (" in again
+    assert "+0.0%" not in again and "-0.0%" not in again
+    assert [report._percent(v, signed=True) for v in (0.0004, -0.0004, 0.0006, -0.0006)] == [
+        "0.0%",
+        "0.0%",
+        "+0.1%",
+        "-0.1%",
+    ]
+
+
+def test_2_the_largest_lines_name_the_cases_that_are_not_the_most_common_winner(tmp_path):
+    write_budgets(tmp_path, 0.12)
+    changed = budget("cycled", SHIFTS, REDRAWN)
+    for line in changed["lines"]:
+        if line["measure"] == "area" and line["crack"] == "open" and line["name"] == "area imaged":
+            line["value"] = 0.01  # below the 0.05 between seeds
+        if (
+            line["measure"] == "count"
+            and line["crack"] == "in_grain"
+            and line["name"] == "area imaged"
+        ):
+            line["value"] = 0.01
+    write(tmp_path, "budget-cycled.json", changed)
+    second = text_of(tmp_path, "largest lines").splitlines()[1]
+    assert "area imaged in 25, segmentation, between seeds in 2 (" in second
+    assert "the 2: cycled section, count, in-grain; cycled section, area, open" in second
+
+
 def test_2_the_length_line_is_not_readable_when_the_rule_is_not_met(tmp_path):
     # with the length of 2026-12-20 the half-pixel rows are -0.12 outward... here 0.12 and 0.02
     write_budgets(tmp_path, 0.12)
@@ -583,11 +622,12 @@ def test_2_a_file_changed_after_it_was_written_is_refused(tmp_path):
 
 
 def test_2_a_refused_file_makes_the_command_exit_with_1_and_names_it(tmp_path, capsys):
-    write(tmp_path, "coarsen-read.json", COARSEN, exit_code=2)
+    results = tmp_path / "results"  # the output lies beside it, not inside it
+    write(results, "coarsen-read.json", COARSEN, exit_code=2)
     out = tmp_path / "elsewhere" / "t.md"
     out.parent.mkdir()
     code = cli.main(
-        ["report-text", "--results", str(tmp_path), "--only", "prediction 2", "--out", str(out)]
+        ["report-text", "--results", str(results), "--only", "prediction 2", "--out", str(out)]
     )
     assert code == 1
     assert "prediction 2: refused:" in capsys.readouterr().err
@@ -618,6 +658,18 @@ def test_4_the_command_refuses_to_write_inside_the_results_folder(tmp_path, monk
     assert not nested.exists() and sorted(p.name for p in results.iterdir()) == []
 
 
+def test_4_the_command_refuses_to_write_inside_a_folder_given_with_results(tmp_path):
+    folder = tmp_path / "r"
+    folder.mkdir()
+    for inside in (folder / "x.md", folder / "sub" / "x.md"):
+        assert cli.main(["report-text", "--results", str(folder), "--out", str(inside)]) == 1
+        assert not inside.exists()
+    assert list(folder.iterdir()) == []
+    outside = tmp_path / "x.md"
+    assert cli.main(["report-text", "--results", str(folder), "--out", str(outside)]) == 0
+    assert outside.exists()
+
+
 def test_4_the_command_writes_a_file_outside_the_results_folder(tmp_path, monkeypatch):
     results = tmp_path / "results"
     results.mkdir()
@@ -637,8 +689,8 @@ def test_3_the_report_holds_no_figure_outside_its_markers():
 
 def test_3_a_figure_typed_in_a_sentence_is_found_and_names_and_code_are_not():
     allowed = (
-        "See Prediction 2 and Study 1 and section 8, written in 2026 on 21 December 2026, "
-        "[a page](docs/p2.md) "
+        "See Prediction 2 and Study 1, written on 21 December 2026 and by the length of "
+        "2026-12-20, [a page](docs/p2.md), section 8, and [another](p.md), section 9, point 5, "
         "and `uv run x --length 2026-12-20` and\n```bash\nuv sync 1.2\n```\n"
         "<!-- text: a -->\n12 and 3.4\n<!-- end text -->\n"
         "<!-- table: b -->\n| 5 | 6 |\n<!-- end table -->\n"
@@ -650,6 +702,10 @@ def test_3_a_figure_typed_in_a_sentence_is_found_and_names_and_code_are_not():
         "Version 2 of it.",
         "Prediction 2 met in 3 of 3.",
         "A pixel of 22.28 nm.",
+        "Over 2000 repeats.",
+        "Written in 2026.",
+        "In section 12.",
+        "As the plan says in section 8.",
     ):
         assert figures_outside_markers(allowed + typed), typed
 
