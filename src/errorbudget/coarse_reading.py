@@ -707,3 +707,63 @@ def table(found: dict) -> str:
         f"({TYPES_NEEDED} needed)."
     )
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- the tables as Markdown
+
+TYPE_NAMES = {"in_grain": "in-grain", "hairline": "hairline", "open": "open"}
+"""The three crack types as the page writes them."""
+
+TABLE_NAMES = (
+    "conditions, initial and cycled",
+    "conditions, initial",
+    "conditions, cycled",
+    "conditions, stored",
+    "conditions, corrected length compared",
+    "prediction 2, scored, averaging",
+    "prediction 2, beside, sampling",
+    "labels against themselves, averaging",
+    "labels against themselves, sampling",
+    "retrained, beside the scored reading",
+)
+"""The tables the command makes, in the order of the page; each is marked with its name there."""
+
+
+def two(value: float) -> str:
+    return ""
+
+
+def conditions_over(found: dict, sections: Sequence[str]) -> dict:
+    return {}
+
+
+def conditions_markdown(entries: dict) -> str:
+    return ""
+
+
+def scored_markdown(types: dict, grid: Sequence[str]) -> str:
+    return ""
+
+
+def labels_markdown(files: dict, way: str) -> str:
+    return ""
+
+
+def retrained_markdown(found: dict) -> str:
+    return ""
+
+
+def compare_conditions(first: dict, second: dict) -> dict:
+    return {}
+
+
+def comparison_markdown(facts: dict) -> str:
+    return ""
+
+
+def result_tables(results: Path | None = None) -> dict[str, str]:
+    return {}
+
+
+def marked(tables: dict[str, str]) -> str:
+    return ""
