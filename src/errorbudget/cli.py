@@ -6,7 +6,7 @@ import sys
 METHODS = ("t", "log-t", "rescaled-bootstrap")  # `ranges.METHODS`, spelt out to start fast
 BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
 ALLOCATIONS = ("proportional", "equal", "neyman")  # `plan.ALLOCATIONS`
-LENGTHS = ("2026-12-18", "2026-12-20")  # `measure.LENGTHS`; the last is the default
+LENGTHS = ("2026-12-18", "2026-12-20")  # `measure.LENGTHS`; the first is the default
 
 
 def _add_method(command: argparse.ArgumentParser) -> None:
@@ -29,12 +29,25 @@ def _add_length(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--length",
         choices=LENGTHS,
-        default=LENGTHS[-1],
+        default=LENGTHS[0],
         help="how the length is measured, named by the day it was made (see `measure.LENGTHS`); "
-        "the result file records it, and carries it in its name unless it is 2026-12-18 "
-        "(coarsen-read-length-2026-12-20.json, data-checks-length-2026-12-20.json). 2026-12-18 "
-        "reproduces every length measured before 20 Dec 2026, in the file names those runs have",
+        "the result file records it, and carries it in its name unless it is 2026-12-18, the "
+        "default, which every length measured before 20 Dec 2026 used, in the file names those "
+        "runs have (2026-12-20 writes coarsen-read-length-2026-12-20.json, "
+        "data-checks-length-2026-12-20.json); the limits of 2026-12-20 are in the text of "
+        "`measure`",
     )
+
+
+def _length_kwargs(args: argparse.Namespace) -> dict:
+    """The length to hand to a function that measures it, empty for the default so that the call
+    is the one made before the length had a name."""
+    return {} if args.length == LENGTHS[0] else {"length": args.length}
+
+
+def _length_words(args: argparse.Namespace) -> list[str]:
+    """The same as words of the command line, for the record of the command."""
+    return [] if args.length == LENGTHS[0] else ["--length", args.length]
 
 
 def file_name(base: str, length: str) -> str:
@@ -173,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "check":
         from errorbudget.checks import run
 
-        run(args.length)
+        run(**_length_kwargs(args))
     elif args.command == "realism":
         from errorbudget.realism import run
 
@@ -193,9 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         for section in args.sections:
             done = recorded(
                 file_name(f"coarsen-{section}", args.length),
-                ["errorbudget", "coarsen", section, "--length", args.length],
+                ["errorbudget", "coarsen", section, *_length_words(args)],
                 lambda section=section: {
-                    **labels_against_themselves(section, length=args.length),
+                    **labels_against_themselves(section, **_length_kwargs(args)),
                     "length": args.length,
                 },
             )
@@ -206,8 +219,8 @@ def main(argv: list[str] | None = None) -> int:
 
         done = recorded(
             file_name("coarsen-read", args.length),
-            ["errorbudget", "coarsen-read", *args.sections, "--length", args.length],
-            lambda: {**run(args.sections, length=args.length), "length": args.length},
+            ["errorbudget", "coarsen-read", *args.sections, *_length_words(args)],
+            lambda: {**run(args.sections, **_length_kwargs(args)), "length": args.length},
         )
         print(table(done["result"]))
     elif args.command == "read-conditions":
@@ -222,11 +235,10 @@ def main(argv: list[str] | None = None) -> int:
                 *args.sections,
                 "--seed",
                 str(args.seed),
-                "--length",
-                args.length,
+                *_length_words(args),
             ],
             lambda: {
-                **run_conditions(args.sections, args.seed, length=args.length),
+                **run_conditions(args.sections, args.seed, **_length_kwargs(args)),
                 "length": args.length,
             },
         )
