@@ -5,9 +5,10 @@ puts the answer in one table for each measurement (crack count, crack length, cr
 column for each crack class (`in_grain`, `hairline`, `open`) and a row, called a line, for each source
 of error. The code is `src/errorbudget/budget.py` and the command is `errorbudget budget`.
 
-**The code is written and tested on built pictures and stand-in readers only. No budget of a real
-section has been computed, and this page holds no figure of one.** The example below is invented, to
-show the shape of a table; none of its numbers is a result.
+**The code is written and tested on built pictures and stand-in readers, and it has been run on the
+three sections: their budgets are under "The budgets of the three sections" below, each table printed from its
+recorded file by `errorbudget budget-tables`.** The example in the last section is invented, to show the shape of
+a table; none of its numbers is a result.
 
 ## What a line is
 
@@ -77,10 +78,12 @@ area after a shift is right to within 2%; against the width the label was drawn 
 carries the error of the length measurement too (`measure.py`): on built straight strips 4 pixels wide the
 length after a shift is within 2% of the re-drawn one for strips along the rows of 100 pixels or more and
 for strips along the columns of 400, but a strip along the columns of 100 to 200 pixels can differ by up to
-4%, and a band at 45 degrees can be read with half its length or none after a shift. A length line that is
+4.1%, and a band at 45 degrees can be read with half its length or none after a shift: for a 4-pixel band at
+45 degrees the length ratio to the re-drawn label comes out as about a half, about double or nothing, and up to
+28% off at 44 or 46 degrees, so the line cannot be read for cracks near 45 degrees. A length line that is
 a few per cent from zero is therefore not a finding by itself.
 
-**Label edges, re-drawing at zero shift** (`bias`, one setting). The label re-drawn with no shift over the
+**Label edges, re-drawing at zero shift** (`bias`). The label re-drawn with no shift over the
 label's own pixels, minus one (`edges.edge_line`, `redrawing`): what the re-drawing alone does to the
 measurement. It is the part that the four lines above leave out and that the ratio to the label's own pixels
 would have contained, listed so that nothing is hidden. On a straight strip it is near zero; on a label with a
@@ -139,9 +142,647 @@ the layout, the seeds, the models' hashes and the length in the file.
 
 The section name is only a name: no section is treated differently by the code.
 
-The command has been run only inside tests, with stand-in readers and a temporary results folder. Running
-it on a real section is a separate, recorded step that has not been taken, so there is no budget of a
-real section yet.
+The tests run the command with stand-in readers and a temporary results folder. The recorded runs on the
+three real sections are described in the next section; `errorbudget budget-tables <file> --section <section>
+[--length <name>]` prints the table of one of them between markers, from the named file, and refuses a file of
+another section or made with another length than asked for. It reads the file and writes nothing into the
+results folder.
+
+## The budgets of the three sections
+
+**Where they come from.** Six recorded runs of `errorbudget budget <section> --width 2048 --top 320
+--bottom 1536 --share 0.9 --seeds 0 1 2`, the layout fixed in [`analysis-plan.md`](analysis-plan.md), section 8,
+three with the default length (`2026-12-18`) and three with `--length 2026-12-20`, all at commit `9850874`, each
+with exit code 0 and a working tree clean at the start and at the end, on 20 December 2026 (laptop time). Each
+budget has 8 blocks of 2,048 columns and 3 seeds. The runs with the default length ran from 14:05:21 to 14:07:53
+(initial), 14:13:58 to 14:16:13 (cycled) and 14:16:45 to 14:18:27 (stored), and wrote `results/budget-initial.json`,
+`results/budget-cycled.json` and `results/budget-stored.json`; run records
+`results/runs/budget-<section>-redrawn-20261220.run.json`. The runs with the length of 2026-12-20 ran from 14:19:55 to
+14:22:37 (initial), 14:23:54 to 14:26:54 (cycled) and 14:37:31 to 14:39:54 (stored) and wrote
+`results/budget-<section>-length-2026-12-20.json`; run records
+`results/runs/budget-<section>-length-20261220.run.json`. All are outside Git, like all results.
+
+**A first run was set aside.** A first run of the three budgets on 20 December 2026 was read before the
+label-edge line was corrected ([`analysis-plan.md`](analysis-plan.md), section 8, point 5, and section 9). The
+runs above set its files aside under their time-stamped names (`budget-initial.20261220T103449+0800.json`,
+`budget-cycled.20261220T103725+0800.json`, `budget-stored.20261220T105344+0800.json`); this page is made from the
+files named above and reports nothing from those.
+
+### The label-edge line, in words
+
+*Area.* Source: the rows "label edges" of the area tables below. Over the three sections, half a pixel outward adds
+21.9% to 25.5% to the area of in-grain and hairline cracks and 13.5% to 16.3% to that of open cracks; one pixel
+outward adds 44.6% to 52.5% and 27.3% to 33.0%. Half a pixel inward takes away 21.4% to 24.4% (in-grain and
+hairline) and 13.4% to 16.0% (open); one pixel inward 41.9% to 46.8% and 26.7% to 31.7%. The re-drawing alone, at
+zero shift, changes the area by 0.0% to -0.5%.
+
+*Length.* Source: the rows "label edges" of the length tables below. **The length line cannot be read as the
+effect of moving an edge, and its cause is not established.** Against the label re-drawn at zero shift, the length
+is lower at all four shifts, outward as well as inward, in every class and section (by 8.9% to 32.7%), which a shift
+alone cannot do; and the re-drawing alone lowers the length by 1.2% to 2.5%. A suspected cause, **a guess and not
+established**, is the default length measurement on diagonal runs. This line always uses the default length
+(`2026-12-18`): the files made with the length of 2026-12-20 hold the same figures for it. This page therefore does
+not say that length barely moves with the label edge.
+
+*Count.* Source: the rows "label edges" of the count tables below, as measured. One pixel inward changes the count
+by +2.0% to +43.9% (a rise in all nine class and section cases); half a pixel inward by -5.1% to +12.0% (the sign
+differs between cases); half a pixel outward by -3.3% to -0.2% and one pixel outward by -21.7% to -8.1% (a fall in
+all nine). The re-drawing alone changes the count by 0.0% in all nine.
+
+### Initial section
+
+<!-- table: budget, initial -->
+### Count
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 10.5% | 18.2% | 25.4% |
+| segmentation, model against labels, seed 0 (bias) | -14.0% | -19.8% | -38.1% |
+| segmentation, between seeds (random) | 25.6% | 2.3% | 18.2% |
+| label edges, -1 px (bias) | +9.3% | +10.7% | +2.0% |
+| label edges, -0.5 px (bias) | +0.6% | -2.7% | -5.1% |
+| label edges, +0.5 px (bias) | -1.5% | -2.5% | -1.0% |
+| label edges, +1 px (bias) | -9.6% | -21.7% | -8.1% |
+| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 27.6% | 18.4% | 31.2% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Length
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 11.4% | 9.0% | 31.9% |
+| segmentation, model against labels, seed 0 (bias) | -37.7% | -19.1% | -35.6% |
+| segmentation, between seeds (random) | 19.7% | 5.7% | 35.8% |
+| label edges, -1 px (bias) | -32.0% | -32.1% | -14.2% |
+| label edges, -0.5 px (bias) | -20.2% | -18.3% | -11.2% |
+| label edges, +0.5 px (bias) | -18.2% | -14.0% | -11.7% |
+| label edges, +1 px (bias) | -15.1% | -8.9% | -10.5% |
+| label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.5% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.3% | -26.2% | +10.7% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 22.8% | 10.6% | 47.9% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Area
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 11.7% | 8.6% | 34.4% |
+| segmentation, model against labels, seed 0 (bias) | -19.6% | -0.2% | -25.4% |
+| segmentation, between seeds (random) | 19.5% | 6.5% | 36.4% |
+| label edges, -1 px (bias) | -42.8% | -46.8% | -31.7% |
+| label edges, -0.5 px (bias) | -22.3% | -24.4% | -16.0% |
+| label edges, +0.5 px (bias) | +23.3% | +25.5% | +16.3% |
+| label edges, +1 px (bias) | +48.4% | +52.5% | +33.0% |
+| label edges, re-drawing at zero shift (bias) | -0.5% | -0.5% | -0.1% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 22.7% | 10.8% | 50.1% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+<!-- end table -->
+
+### Cycled section
+
+<!-- table: budget, cycled -->
+### Count
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 6.8% | 11.8% | 16.6% |
+| segmentation, model against labels, seed 0 (bias) | -14.8% | -9.1% | -32.0% |
+| segmentation, between seeds (random) | 3.7% | 6.7% | 14.8% |
+| label edges, -1 px (bias) | +5.8% | +43.9% | +42.5% |
+| label edges, -0.5 px (bias) | +2.2% | +12.0% | +6.2% |
+| label edges, +0.5 px (bias) | -1.6% | -1.6% | -1.8% |
+| label edges, +1 px (bias) | -10.2% | -11.8% | -10.3% |
+| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 7.8% | 13.5% | 22.2% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Length
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 8.7% | 14.4% | 17.7% |
+| segmentation, model against labels, seed 0 (bias) | -46.5% | -45.2% | -47.8% |
+| segmentation, between seeds (random) | 5.4% | 4.4% | 12.1% |
+| label edges, -1 px (bias) | -31.0% | -21.5% | -14.0% |
+| label edges, -0.5 px (bias) | -18.5% | -12.2% | -10.8% |
+| label edges, +0.5 px (bias) | -16.2% | -10.7% | -12.1% |
+| label edges, +1 px (bias) | -13.3% | -8.9% | -11.3% |
+| label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.2% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.3% | -26.2% | +10.7% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 10.2% | 15.0% | 21.5% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Area
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 9.8% | 14.9% | 18.3% |
+| segmentation, model against labels, seed 0 (bias) | -39.4% | -45.1% | -50.2% |
+| segmentation, between seeds (random) | 8.0% | 3.2% | 11.7% |
+| label edges, -1 px (bias) | -42.2% | -41.9% | -26.7% |
+| label edges, -0.5 px (bias) | -21.9% | -21.4% | -13.4% |
+| label edges, +0.5 px (bias) | +22.9% | +21.9% | +13.5% |
+| label edges, +1 px (bias) | +47.2% | +44.6% | +27.3% |
+| label edges, re-drawing at zero shift (bias) | -0.5% | -0.2% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 12.7% | 15.3% | 21.7% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+<!-- end table -->
+
+### Stored section
+
+<!-- table: budget, stored -->
+### Count
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 9.1% | 8.6% | 28.0% |
+| segmentation, model against labels, seed 0 (bias) | +7.9% | -6.9% | -19.2% |
+| segmentation, between seeds (random) | 3.0% | 5.6% | 16.6% |
+| label edges, -1 px (bias) | +2.6% | +35.4% | +16.7% |
+| label edges, -0.5 px (bias) | +5.4% | +10.2% | +6.7% |
+| label edges, +0.5 px (bias) | -2.1% | -0.2% | -3.3% |
+| label edges, +1 px (bias) | -12.7% | -11.2% | -8.3% |
+| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 9.6% | 10.3% | 32.6% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Length
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 9.8% | 8.1% | 25.5% |
+| segmentation, model against labels, seed 0 (bias) | -16.9% | -9.9% | -35.5% |
+| segmentation, between seeds (random) | 3.9% | 1.1% | 17.3% |
+| label edges, -1 px (bias) | -32.7% | -28.3% | -17.1% |
+| label edges, -0.5 px (bias) | -18.8% | -15.1% | -12.7% |
+| label edges, +0.5 px (bias) | -15.2% | -13.4% | -13.3% |
+| label edges, +1 px (bias) | -12.1% | -10.1% | -11.9% |
+| label edges, re-drawing at zero shift (bias) | -1.8% | -1.8% | -1.4% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.3% | -26.2% | +10.7% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 10.5% | 8.1% | 30.8% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Area
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 10.6% | 8.2% | 23.6% |
+| segmentation, model against labels, seed 0 (bias) | +5.7% | -1.2% | -25.0% |
+| segmentation, between seeds (random) | 5.0% | 1.8% | 17.3% |
+| label edges, -1 px (bias) | -42.8% | -45.0% | -30.0% |
+| label edges, -0.5 px (bias) | -22.3% | -23.2% | -15.2% |
+| label edges, +0.5 px (bias) | +23.3% | +24.0% | +15.4% |
+| label edges, +1 px (bias) | +48.3% | +49.2% | +31.2% |
+| label edges, re-drawing at zero shift (bias) | -0.5% | -0.4% | -0.1% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 11.7% | 8.4% | 29.2% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+<!-- end table -->
+
+### The same three with the length of 2026-12-20, beside
+
+In each pair of files the count and area tables are the same, and in the length tables the label-edge lines are the
+same; the lines of area imaged, segmentation (model against labels and between seeds), image quality and the
+combined line differ, each by 0.2 percentage points or less.
+
+<!-- table: budget, initial, length 2026-12-20 -->
+### Count
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 10.5% | 18.2% | 25.4% |
+| segmentation, model against labels, seed 0 (bias) | -14.0% | -19.8% | -38.1% |
+| segmentation, between seeds (random) | 25.6% | 2.3% | 18.2% |
+| label edges, -1 px (bias) | +9.3% | +10.7% | +2.0% |
+| label edges, -0.5 px (bias) | +0.6% | -2.7% | -5.1% |
+| label edges, +0.5 px (bias) | -1.5% | -2.5% | -1.0% |
+| label edges, +1 px (bias) | -9.6% | -21.7% | -8.1% |
+| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 27.6% | 18.4% | 31.2% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Length
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 11.4% | 9.0% | 31.9% |
+| segmentation, model against labels, seed 0 (bias) | -37.5% | -18.9% | -35.6% |
+| segmentation, between seeds (random) | 19.6% | 5.7% | 35.8% |
+| label edges, -1 px (bias) | -32.0% | -32.1% | -14.2% |
+| label edges, -0.5 px (bias) | -20.2% | -18.3% | -11.2% |
+| label edges, +0.5 px (bias) | -18.2% | -14.0% | -11.7% |
+| label edges, +1 px (bias) | -15.1% | -8.9% | -10.5% |
+| label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.5% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 22.7% | 10.7% | 47.9% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Area
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 11.7% | 8.6% | 34.4% |
+| segmentation, model against labels, seed 0 (bias) | -19.6% | -0.2% | -25.4% |
+| segmentation, between seeds (random) | 19.5% | 6.5% | 36.4% |
+| label edges, -1 px (bias) | -42.8% | -46.8% | -31.7% |
+| label edges, -0.5 px (bias) | -22.3% | -24.4% | -16.0% |
+| label edges, +0.5 px (bias) | +23.3% | +25.5% | +16.3% |
+| label edges, +1 px (bias) | +48.4% | +52.5% | +33.0% |
+| label edges, re-drawing at zero shift (bias) | -0.5% | -0.5% | -0.1% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 22.7% | 10.8% | 50.1% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+<!-- end table -->
+
+<!-- table: budget, cycled, length 2026-12-20 -->
+### Count
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 6.8% | 11.8% | 16.6% |
+| segmentation, model against labels, seed 0 (bias) | -14.8% | -9.1% | -32.0% |
+| segmentation, between seeds (random) | 3.7% | 6.7% | 14.8% |
+| label edges, -1 px (bias) | +5.8% | +43.9% | +42.5% |
+| label edges, -0.5 px (bias) | +2.2% | +12.0% | +6.2% |
+| label edges, +0.5 px (bias) | -1.6% | -1.6% | -1.8% |
+| label edges, +1 px (bias) | -10.2% | -11.8% | -10.3% |
+| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 7.8% | 13.5% | 22.2% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Length
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 8.6% | 14.4% | 17.7% |
+| segmentation, model against labels, seed 0 (bias) | -46.3% | -45.1% | -47.8% |
+| segmentation, between seeds (random) | 5.5% | 4.4% | 12.1% |
+| label edges, -1 px (bias) | -31.0% | -21.5% | -14.0% |
+| label edges, -0.5 px (bias) | -18.5% | -12.2% | -10.8% |
+| label edges, +0.5 px (bias) | -16.2% | -10.7% | -12.1% |
+| label edges, +1 px (bias) | -13.3% | -8.9% | -11.3% |
+| label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.2% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 10.2% | 15.0% | 21.5% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Area
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 9.8% | 14.9% | 18.3% |
+| segmentation, model against labels, seed 0 (bias) | -39.4% | -45.1% | -50.2% |
+| segmentation, between seeds (random) | 8.0% | 3.2% | 11.7% |
+| label edges, -1 px (bias) | -42.2% | -41.9% | -26.7% |
+| label edges, -0.5 px (bias) | -21.9% | -21.4% | -13.4% |
+| label edges, +0.5 px (bias) | +22.9% | +21.9% | +13.5% |
+| label edges, +1 px (bias) | +47.2% | +44.6% | +27.3% |
+| label edges, re-drawing at zero shift (bias) | -0.5% | -0.2% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 12.7% | 15.3% | 21.7% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+<!-- end table -->
+
+<!-- table: budget, stored, length 2026-12-20 -->
+### Count
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 9.1% | 8.6% | 28.0% |
+| segmentation, model against labels, seed 0 (bias) | +7.9% | -6.9% | -19.2% |
+| segmentation, between seeds (random) | 3.0% | 5.6% | 16.6% |
+| label edges, -1 px (bias) | +2.6% | +35.4% | +16.7% |
+| label edges, -0.5 px (bias) | +5.4% | +10.2% | +6.7% |
+| label edges, +0.5 px (bias) | -2.1% | -0.2% | -3.3% |
+| label edges, +1 px (bias) | -12.7% | -11.2% | -8.3% |
+| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 9.6% | 10.3% | 32.6% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Length
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 9.7% | 8.1% | 25.5% |
+| segmentation, model against labels, seed 0 (bias) | -16.8% | -9.9% | -35.5% |
+| segmentation, between seeds (random) | 3.9% | 1.2% | 17.3% |
+| label edges, -1 px (bias) | -32.7% | -28.3% | -17.1% |
+| label edges, -0.5 px (bias) | -18.8% | -15.1% | -12.7% |
+| label edges, +0.5 px (bias) | -15.2% | -13.4% | -13.3% |
+| label edges, +1 px (bias) | -12.1% | -10.1% | -11.9% |
+| label edges, re-drawing at zero shift (bias) | -1.8% | -1.8% | -1.4% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 10.5% | 8.1% | 30.8% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+### Area
+
+8 blocks, 3 seeds (0, 1, 2). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.
+
+| Line | in_grain | hairline | open |
+| --- | --- | --- | --- |
+| area imaged (random) | 10.6% | 8.2% | 23.6% |
+| segmentation, model against labels, seed 0 (bias) | +5.7% | -1.2% | -25.0% |
+| segmentation, between seeds (random) | 5.0% | 1.8% | 17.3% |
+| label edges, -1 px (bias) | -42.8% | -45.0% | -30.0% |
+| label edges, -0.5 px (bias) | -22.3% | -23.2% | -15.2% |
+| label edges, +0.5 px (bias) | +23.3% | +24.0% | +15.4% |
+| label edges, +1 px (bias) | +48.3% | +49.2% | +31.2% |
+| label edges, re-drawing at zero shift (bias) | -0.5% | -0.4% | -0.1% |
+| image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
+| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
+| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
+| section to section and cell to cell (not measured) | not measured | not measured | not measured |
+| combined random lines | 11.7% | 8.4% | 29.2% |
+
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+
+Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
+
+Not measured:
+- labelling, person against person, in_grain, hairline and open: no second reader of the labels
+- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
+- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
+
+<!-- end table -->
+
+### What the tables leave out
+
+The line "labelling, person against person" is `not measured` in every recorded budget, with the reason "no second
+reader of the labels". The analysis plan ([`analysis-plan.md`](analysis-plan.md), section 8, point 4) says it is to
+be filled from the 123 places where the dataset's hand labels were drawn twice, named "the dataset's own repeat";
+the recorded budgets do not fill it.
 
 ## An invented example
 
