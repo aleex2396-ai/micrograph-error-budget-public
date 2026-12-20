@@ -330,7 +330,8 @@ def answer_text(files: dict) -> str:
         f"and {crops[1]} labelled crops and a tolerance of {_tolerance_percent()}: "
         f"{parts[0]}; {parts[1]}. "
         f"Each answer is from the first of the {entries[0]['over_repeats']['repeats']} repeated "
-        f"draws, as the plan fixes it; {same[0]} and {same[1]} of the draws give the same answer. "
+        f"draws, as the plan fixes it; {same[0]} and {same[1]} of the draws give the same answer "
+        f"({choose.WORDS}). "
         f"All {len(rows)} predictions were scored once and {met} were met; a prediction not met "
         "is a result."
     )
