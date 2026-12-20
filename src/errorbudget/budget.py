@@ -579,3 +579,38 @@ def run(
         ),
         **result(found),
     }
+
+
+# ---- the table of a recorded budget, for a page (`errorbudget budget-tables`) --------------------
+
+
+def table_marker(section: str, length: str) -> str:
+    """The name a budget's table is marked with on a page: the section, and the length when it is
+    not the default."""
+    return f"budget, {section}" + ("" if length == DEFAULT_LENGTH else f", length {length}")
+
+
+def recorded_table(record: dict, section: str, length: str, name: str = "the file") -> str:
+    """The `table` field of a recorded budget, which must be of `section` and made with `length`.
+
+    Refuses a record of a run that did not finish, one changed after it was written, one of
+    another section or another length, and one with no table. Nothing is worked out: the text is
+    the one the run wrote."""
+    from errorbudget.record import output_hash
+
+    result = record.get("result")
+    if record.get("exit_code") != 0 or not isinstance(result, dict):
+        raise ValueError(f"{name} records a run that did not finish: it is not a result")
+    if record.get("output_sha256") != output_hash(result):
+        raise ValueError(f"{name}: its recorded hash does not match its result")
+    if result.get("section") != section:
+        raise ValueError(
+            f"{name} is the budget of the {result.get('section')!r} section, not the {section!r}"
+        )
+    if result.get("length") != length:
+        raise ValueError(
+            f"{name} was made with the length {result.get('length')!r}, not {length!r}"
+        )
+    if not isinstance(result.get("table"), str):
+        raise ValueError(f"{name} holds no table")
+    return result["table"]

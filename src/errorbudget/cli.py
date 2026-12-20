@@ -378,6 +378,37 @@ def main(argv: list[str] | None = None) -> int:
         "--out", help="write to this file, which must lie outside the results folder, not print"
     )
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
+    cell_tables = commands.add_parser(
+        "cell-tables",
+        help="write the tables of Prediction 4 as Markdown, from cell-score.json; counts the rows "
+        "of that file and runs no simulation; refuses a trial; writes nothing into the results "
+        "folder",
+    )
+    cell_tables.add_argument(
+        "file", nargs="?", help="a results file of `cell-score` (default: cell-score.json)"
+    )
+    cell_tables.add_argument(
+        "--out", help="write to this file, which must lie outside the results folder, not print"
+    )
+    budget_tables = commands.add_parser(
+        "budget-tables",
+        help="write the table of a recorded error budget between markers; the file is named, and "
+        "it is refused when it is of another section or made with another length than asked for; "
+        "writes nothing into the results folder",
+    )
+    budget_tables.add_argument("file", help="a results file of `budget`")
+    budget_tables.add_argument(
+        "--section", choices=["initial", "cycled", "stored"], required=True, help="its section"
+    )
+    budget_tables.add_argument(
+        "--length",
+        choices=LENGTHS,
+        default=LENGTHS[0],
+        help="the length it was made with (default: the default length, 2026-12-18)",
+    )
+    budget_tables.add_argument(
+        "--out", help="write to this file, which must lie outside the results folder, not print"
+    )
     score = commands.add_parser(
         "cell-score",
         help="run every simulation of Prediction 4's rule (twenty cells, two ways of charging) and "
@@ -801,6 +832,48 @@ def main(argv: list[str] | None = None) -> int:
             made = prediction1.tables(prediction1.read_result(folder))
         except (FileNotFoundError, ValueError) as refused:
             print(refused, file=sys.stderr)
+            return 1
+        shown = marked(made)
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "cell-tables" or args.command == "budget-tables":
+        import json
+        from pathlib import Path
+
+        from errorbudget import paths
+        from errorbudget.coarse_reading import marked
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        if args.command == "cell-tables":
+            from errorbudget import cell, tables
+
+            path = Path(paths.RESULTS / "cell-score.json" if args.file is None else args.file)
+        else:
+            from errorbudget import budget
+
+            path = Path(args.file)
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if args.command == "cell-tables":
+                made = tables.cell_tables(cell.read_score_file(record, path.name))
+            else:
+                made = {
+                    budget.table_marker(args.section, args.length): budget.recorded_table(
+                        record, args.section, args.length, path.name
+                    )
+                }
+        except (OSError, ValueError, KeyError) as refused:
+            print(
+                f"{path.name}: {refused}" if isinstance(refused, KeyError) else refused,
+                file=sys.stderr,
+            )
             return 1
         shown = marked(made)
         if out is None:
