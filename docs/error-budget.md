@@ -901,6 +901,94 @@ the cycled section's first hand labels, the combined row with it and the row wit
 against the published labels" as `not measured` ("no new labels were made; the labelling kit in this repository was not
 used for any result"). What the line's figures show is not yet written here.
 
+## Does the verdict change when label edges move?
+
+**Run on 21 December 2026.** One recorded run, from a clean copy of `main` at commit `9a54423`, step `shifted-verdicts-20261221`, from 01:23:18 to 01:25:36 (laptop time), exit code 0: `uv run errorbudget shifted-verdicts initial cycled --k 0 --method log-t --repeats 2000 --seed 1` (no model and no graphics card; the time had been put beforehand at an estimate of about 16 minutes, from made-up tiles). It wrote `shifted-verdicts-initial-cycled.json`, and its rows with the published labels as they are reproduce the recorded verdicts. `uv run errorbudget shifted-verdicts initial cycled --layout-only` prints only the number of tiles to move, the number of crops in each set, the number of crops drawn and that estimate; it reads no label and no map value. The tables at the end of this section are `uv run errorbudget shifted-tables <file>` on that file, held equal to its output byte for byte; what they show is not yet written here.
+
+**What the scope promises, and what this adds.** The scope says, under the second study, that labels are shifted by half a pixel and one pixel each way and that the report shows whether the verdict changes. The label-edge line of the budgets above shows what moving every edge does to one section's **total**. This reading shows what it does to the **verdict** between the initial and the cycled section: the same corrected totals, the same ratio with its range and the same three answers at the same four tolerances (10%, 20%, 30% and 50%) as the recorded verdicts, with only the labels' edges moved. It re-scores nothing: Prediction 3's file and the recorded verdicts (`section-verdicts-k0-log-t-initial-cycled-stored.json`, the step `p3-verdicts-k0`) stay as they are. A verdict that changes with the label edge is a result and is written as one; so is one that does not.
+
+**What is read.**
+
+- The initial and the cycled section only. The analysis plan ([`analysis-plan.md`](analysis-plan.md), docs/analysis-plan.md, section 2) lets the stored section's published labels be read for its error budget, Prediction 3 and the corrected totals, "and for nothing else new". A verdict on moved labels is a new use, so the stored section is refused, by the functions and by the command, with a sentence.
+- The shifts of the label-edge line: -1, -0.5, +0.5 and +1 pixel, each class moved on its own, each whole tile moved and then cut into crops, so that a crack that crosses a crop's border is moved as the crack it is.
+- **The base is the label re-drawn at zero shift**, as for the label-edge line, because every shifted picture is a re-drawn label moved. The re-drawing's own effect is a row of its own: the labels re-drawn, against the published labels as they are.
+- The estimate the plan scores: `--k 0` (the labelled crops alone, the model choosing only where to look), range `log-t`, 2,000 repeats, seed 1, the guided choice of crops, 10 crops for the initial section and 11 for the cycled, as `label-draws` ran them. No example costs: the cost table is not part of this reading.
+- **Area only.** The corrected totals are crack areas. Length is not computed here (proposed, the project's own choice): the label-edge line can be read for area but not for length, because against the re-drawn label the length comes out lower at every shift, outward as well as inward, which moving an edge cannot do, and the cause is not established (issue 77). The alternative is corrected totals of length on shifted labels, shown with that caution; it was not taken because no corrected total of length exists in the project and the result could not be read.
+- For the class "all classes", the union of the three class pictures is moved as one label, as `coarsen` treats it (proposed, the project's own choice). The alternative is the sum of the three moved classes, which counts an overlap twice.
+- Besides the rows with both sections moved alike, four rows per class move one section and leave the other re-drawn: the initial section at +0.5 against the cycled re-drawn, the cycled at +0.5 against the initial re-drawn, and the same at -0.5 (proposed, the project's own choice). They are the case of a labeller who draws wider on one sample than on the other; a shift applied to both sections partly cancels in the ratio, and one applied to a single section does not. They cost no new draws: repeat `i` of one version is paired with repeat `i` of the other. The alternative is no such rows, which leaves out the case where moving edges most plausibly changes a ratio.
+
+**How it is held that only the labels change.** The crops drawn in each repeat do not depend on the labels: the guided choice cuts its groups and shares out its crops on the model's marked share of each crop, and each repeat is drawn with the seed of its number. So with the same crops, the same map, the same seed and the same numbers of crops, every repeat draws the same crops under every shift, and only each crop's label value changes. The population of each version is the section's published set with only its `label` replaced; a test holds the crops drawn in every repeat equal under every version. The run also computes the reading with the published labels as they are, and compares it, field for field (the ratio, its lower and upper ends, the answers at each tolerance, the tolerances where the answer flips and the shares of the repeats giving each answer), with the initial-and-cycled entries at the scored level of the recorded file. Equal: the result says "reproduces the recorded verdicts". Not equal: the command ends with exit code 2, the result lists each difference, and nothing of the shifted reading is put on this page until the cause is found. The recorded file is never written.
+
+**What each row says.** Each row also says whether its answer at any tolerance differs from the base's answer at that tolerance (both sections re-drawn, no shift), and which tolerances, and the same against the published labels as they are. Every corrected total is corrected towards the dataset's published labels, not towards the truth.
+
+<!-- table: shifted verdicts, in-grain -->
+| Labels | Initial: corrected total, share of the set's area (95% range) | Cycled: corrected total, share of the set's area (95% range) | Ratio cycled over initial (95% range) | Answer at 10% | Answer at 20% | Answer at 30% | Answer at 50% | Repeats giving the base's answer at 20% | Differs from zero shift |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| both as published | 0.085% (0.024% to 0.308%) | 0.408% (0.213% to 0.781%) | 4.78 (1.35 to 16.96) | real (B higher) | real (B higher) | real (B higher) | cannot tell | 5.6% | no |
+| both re-drawn, zero shift | 0.085% (0.023% to 0.307%) | 0.406% (0.210% to 0.784%) | 4.80 (1.35 to 17.08) | real (B higher) | real (B higher) | real (B higher) | cannot tell | 5.6% | no |
+| both -1 | 0.039% (0.010% to 0.151%) | 0.230% (0.105% to 0.505%) | 5.87 (1.60 to 21.56) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 7.0% | yes, at 50% |
+| both -0.5 | 0.060% (0.017% to 0.210%) | 0.315% (0.155% to 0.642%) | 5.30 (1.52 to 18.48) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 6.4% | yes, at 50% |
+| both +0.5 | 0.110% (0.030% to 0.412%) | 0.502% (0.271% to 0.930%) | 4.55 (1.25 to 16.55) | real (B higher) | real (B higher) | cannot tell | cannot tell | 5.5% | yes, at 30% |
+| both +1 | 0.137% (0.037% to 0.511%) | 0.604% (0.339% to 1.074%) | 4.40 (1.21 to 15.90) | real (B higher) | real (B higher) | cannot tell | cannot tell | 5.3% | yes, at 30% |
+| initial -0.5, cycled re-drawn | 0.060% (0.017% to 0.210%) | 0.406% (0.210% to 0.784%) | 6.82 (1.97 to 23.69) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 10.1% | yes, at 50% |
+| cycled -0.5, initial re-drawn | 0.085% (0.023% to 0.307%) | 0.315% (0.155% to 0.642%) | 3.72 (1.04 to 13.31) | cannot tell | cannot tell | cannot tell | cannot tell | 3.3% | yes, at 10%, 20%, 30% |
+| initial +0.5, cycled re-drawn | 0.110% (0.030% to 0.412%) | 0.406% (0.210% to 0.784%) | 3.68 (1.01 to 13.41) | cannot tell | cannot tell | cannot tell | cannot tell | 3.4% | yes, at 10%, 20%, 30% |
+| cycled +0.5, initial re-drawn | 0.085% (0.023% to 0.307%) | 0.502% (0.271% to 0.930%) | 5.93 (1.67 to 21.07) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 9.1% | yes, at 50% |
+
+Every corrected total is corrected towards the dataset's published labels, not towards the truth. k = 0, range log-t, 2000 repeats, seed 1; area only. The base is both sections' label re-drawn at zero shift; the re-drawing's own effect is the row of the re-drawn labels against the published labels as they are.
+<!-- end table -->
+
+<!-- table: shifted verdicts, hairline -->
+| Labels | Initial: corrected total, share of the set's area (95% range) | Cycled: corrected total, share of the set's area (95% range) | Ratio cycled over initial (95% range) | Answer at 10% | Answer at 20% | Answer at 30% | Answer at 50% | Repeats giving the base's answer at 20% | Differs from zero shift |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| both as published | 0.454% (0.366% to 0.562%) | 0.444% (0.267% to 0.739%) | 0.98 (0.59 to 1.64) | cannot tell | cannot tell | cannot tell | cannot tell | 97.7% | no |
+| both re-drawn, zero shift | 0.450% (0.363% to 0.558%) | 0.443% (0.266% to 0.737%) | 0.98 (0.59 to 1.65) | cannot tell | cannot tell | cannot tell | cannot tell | 97.7% | no |
+| both -1 | 0.228% (0.186% to 0.279%) | 0.257% (0.147% to 0.450%) | 1.13 (0.65 to 1.97) | cannot tell | cannot tell | cannot tell | cannot tell | 98.1% | no |
+| both -0.5 | 0.334% (0.270% to 0.414%) | 0.348% (0.205% to 0.591%) | 1.04 (0.61 to 1.77) | cannot tell | cannot tell | cannot tell | cannot tell | 98.1% | no |
+| both +0.5 | 0.572% (0.461% to 0.710%) | 0.541% (0.330% to 0.886%) | 0.95 (0.57 to 1.56) | cannot tell | cannot tell | cannot tell | cannot tell | 97.5% | no |
+| both +1 | 0.701% (0.565% to 0.869%) | 0.642% (0.397% to 1.039%) | 0.92 (0.56 to 1.49) | cannot tell | cannot tell | cannot tell | cannot tell | 97.3% | no |
+| initial -0.5, cycled re-drawn | 0.334% (0.270% to 0.414%) | 0.443% (0.266% to 0.737%) | 1.33 (0.79 to 2.22) | cannot tell | cannot tell | cannot tell | cannot tell | 97.9% | no |
+| cycled -0.5, initial re-drawn | 0.450% (0.363% to 0.558%) | 0.348% (0.205% to 0.591%) | 0.77 (0.45 to 1.32) | cannot tell | cannot tell | cannot tell | cannot tell | 95.0% | no |
+| initial +0.5, cycled re-drawn | 0.572% (0.461% to 0.710%) | 0.443% (0.266% to 0.737%) | 0.77 (0.46 to 1.30) | cannot tell | cannot tell | cannot tell | cannot tell | 94.9% | no |
+| cycled +0.5, initial re-drawn | 0.450% (0.363% to 0.558%) | 0.541% (0.330% to 0.886%) | 1.20 (0.73 to 1.98) | cannot tell | cannot tell | cannot tell | cannot tell | 98.0% | no |
+
+Every corrected total is corrected towards the dataset's published labels, not towards the truth. k = 0, range log-t, 2000 repeats, seed 1; area only. The base is both sections' label re-drawn at zero shift; the re-drawing's own effect is the row of the re-drawn labels against the published labels as they are.
+<!-- end table -->
+
+<!-- table: shifted verdicts, open -->
+| Labels | Initial: corrected total, share of the set's area (95% range) | Cycled: corrected total, share of the set's area (95% range) | Ratio cycled over initial (95% range) | Answer at 10% | Answer at 20% | Answer at 30% | Answer at 50% | Repeats giving the base's answer at 20% | Differs from zero shift |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| both as published | 0.000% (no range) | 0.334% (0.115% to 0.976%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 95.1% | no |
+| both re-drawn, zero shift | 0.000% (no range) | 0.334% (0.115% to 0.974%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 95.1% | no |
+| both -1 | 0.000% (no range) | 0.234% (0.082% to 0.669%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 95.0% | no |
+| both -0.5 | 0.000% (no range) | 0.284% (0.098% to 0.818%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 94.5% | no |
+| both +0.5 | 0.000% (no range) | 0.387% (0.133% to 1.132%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 92.0% | no |
+| both +1 | 0.000% (no range) | 0.443% (0.151% to 1.294%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 92.8% | no |
+| initial -0.5, cycled re-drawn | 0.000% (no range) | 0.334% (0.115% to 0.974%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 94.0% | no |
+| cycled -0.5, initial re-drawn | 0.000% (no range) | 0.284% (0.098% to 0.818%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 95.3% | no |
+| initial +0.5, cycled re-drawn | 0.000% (no range) | 0.334% (0.115% to 0.974%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 92.3% | no |
+| cycled +0.5, initial re-drawn | 0.000% (no range) | 0.387% (0.133% to 1.132%) | no range | cannot tell | cannot tell | cannot tell | cannot tell | 94.5% | no |
+
+Every corrected total is corrected towards the dataset's published labels, not towards the truth. k = 0, range log-t, 2000 repeats, seed 1; area only. The base is both sections' label re-drawn at zero shift; the re-drawing's own effect is the row of the re-drawn labels against the published labels as they are.
+<!-- end table -->
+
+<!-- table: shifted verdicts, all classes -->
+| Labels | Initial: corrected total, share of the set's area (95% range) | Cycled: corrected total, share of the set's area (95% range) | Ratio cycled over initial (95% range) | Answer at 10% | Answer at 20% | Answer at 30% | Answer at 50% | Repeats giving the base's answer at 20% | Differs from zero shift |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| both as published | 0.536% (0.443% to 0.650%) | 1.182% (0.848% to 1.648%) | 2.20 (1.58 to 3.08) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 4.3% | no |
+| both re-drawn, zero shift | 0.533% (0.439% to 0.646%) | 1.179% (0.844% to 1.648%) | 2.21 (1.58 to 3.10) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 4.4% | no |
+| both -1 | 0.268% (0.209% to 0.343%) | 0.724% (0.500% to 1.048%) | 2.70 (1.86 to 3.94) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 8.1% | no |
+| both -0.5 | 0.393% (0.318% to 0.486%) | 0.947% (0.667% to 1.346%) | 2.41 (1.69 to 3.43) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 6.2% | no |
+| both +0.5 | 0.678% (0.564% to 0.815%) | 1.421% (1.028% to 1.962%) | 2.10 (1.52 to 2.89) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 3.5% | no |
+| both +1 | 0.831% (0.695% to 0.994%) | 1.671% (1.224% to 2.283%) | 2.01 (1.47 to 2.74) | real (B higher) | real (B higher) | real (B higher) | cannot tell | 2.9% | yes, at 50% |
+| initial -0.5, cycled re-drawn | 0.393% (0.318% to 0.486%) | 1.179% (0.844% to 1.648%) | 3.00 (2.14 to 4.19) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 15.0% | no |
+| cycled -0.5, initial re-drawn | 0.533% (0.439% to 0.646%) | 0.947% (0.667% to 1.346%) | 1.78 (1.25 to 2.53) | real (B higher) | real (B higher) | cannot tell | cannot tell | 1.5% | yes, at 30%, 50% |
+| initial +0.5, cycled re-drawn | 0.678% (0.564% to 0.815%) | 1.179% (0.844% to 1.648%) | 1.74 (1.25 to 2.43) | real (B higher) | real (B higher) | cannot tell | cannot tell | 1.4% | yes, at 30%, 50% |
+| cycled +0.5, initial re-drawn | 0.533% (0.439% to 0.646%) | 1.421% (1.028% to 1.962%) | 2.67 (1.93 to 3.68) | real (B higher) | real (B higher) | real (B higher) | real (B higher) | 11.0% | no |
+
+Every corrected total is corrected towards the dataset's published labels, not towards the truth. k = 0, range log-t, 2000 repeats, seed 1; area only. The base is both sections' label re-drawn at zero shift; the re-drawing's own effect is the row of the re-drawn labels against the published labels as they are.
+<!-- end table -->
+
 ## An invented example
 
 The numbers below are invented to show the shape of the table.
