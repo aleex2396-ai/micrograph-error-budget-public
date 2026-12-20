@@ -140,10 +140,10 @@ def check_results_files(results: Path) -> Part:
                     f"results/{name} was set aside by the recorder (its name carries a time "
                     "stamp) but no file names it in `set_aside`"
                 )
-            if has:
-                part.recorded.add(name)
-            continue
-        if not has:
+            if not has:
+                continue
+            # a file set aside by the recorder holds the same fields: it is checked as any other
+        elif not has:
             part.no_record.append(name)
             continue
         good = True

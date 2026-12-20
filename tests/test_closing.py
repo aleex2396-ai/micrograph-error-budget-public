@@ -180,6 +180,24 @@ def test_1_a_file_set_aside_is_listed_and_the_file_that_names_it_must_exist(resu
     assert "no file names it" in part.failures[0]
 
 
+def test_1_a_recorded_file_set_aside_is_held_to_its_exit_code_and_its_hash(results):
+    stamp = "20261220T103725+0800"
+    recorded(results, "budget", set_aside=f"budget.{stamp}.json")
+    found = recorded(results, f"budget.{stamp}")
+    assert closing.check_results_files(results).failures == []
+    assert f"budget.{stamp}.json" in closing.check_results_files(results).recorded
+    path = results / f"budget.{stamp}.json"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace('"x": 1.5', '"x": 1.6'), encoding="utf-8")
+    part = closing.check_results_files(results)
+    assert len(part.failures) == 1 and "output_sha256" in part.failures[0]
+    assert f"budget.{stamp}.json" not in part.recorded
+    recorded(results, f"budget.{stamp}", exit_code=1)
+    assert found["output_sha256"] == output_hash(found["result"])
+    part = closing.check_results_files(results)
+    assert len(part.failures) == 1 and "exit code 1" in part.failures[0]
+
+
 def test_1_a_file_that_names_a_file_set_aside_that_is_not_there_fails(results):
     recorded(results, "budget", set_aside="budget.20261220T103725+0800.json")
     part = closing.check_results_files(results)
