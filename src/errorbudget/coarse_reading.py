@@ -25,6 +25,7 @@ only `load_reader`, which builds the model, does, inside itself.
 
 import json
 from collections.abc import Callable, Sequence
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import numpy as np
@@ -707,3 +708,406 @@ def table(found: dict) -> str:
         f"({TYPES_NEEDED} needed)."
     )
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- the tables as Markdown
+
+TYPE_NAMES = {"in_grain": "in-grain", "hairline": "hairline", "open": "open"}
+"""The three crack types as the page writes them."""
+MEASURE_WORDS = {"count": "count", "length_nm": "length", "area_nm2": "area"}
+
+TABLE_NAMES = (
+    "prediction 2, scored, averaging",
+    "prediction 2, beside, sampling",
+    "labels against themselves, averaging",
+    "labels against themselves, sampling",
+    "retrained, beside the scored reading",
+    "conditions, initial and cycled",
+    "conditions, initial",
+    "conditions, cycled",
+    "conditions, stored",
+    "conditions, corrected length compared",
+)
+"""The tables the command makes, in the order of the page; each is marked with its name there."""
+
+CONDITIONS_FILE = "conditions-read.json"
+CONDITIONS_CORRECTED_FILE = "conditions-read-length-2026-12-20.json"
+SCORED_FILE = "coarsen-read.json"
+RETRAINED_FILE = "coarsen-read-retrained.json"
+TOGETHER = ("initial", "cycled")
+"""The two sections the limits of the conditions reading are read from; the stored one sets none."""
+
+
+def _rounded(value: float, places: int) -> str:
+    """Rounded to `places` decimals, half away from zero, from the number as it is stored."""
+    return str(Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
+
+
+def two(value: float) -> str:
+    """A figure of a table: two decimals, half away from zero (the page says so)."""
+    return _rounded(value, 2)
+
+
+def _mark(entry: dict) -> str:
+    """A ratio as a table shows it: n/a for none, a star after one outside the band."""
+    if entry["ratio"] is None:
+        return "n/a"
+    return two(entry["ratio"]) + ("" if entry["holds"] else "*")
+
+
+def _table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
+    def line(cells: Sequence[str]) -> str:
+        return "| " + " | ".join(cells) + " |"
+
+    return "\n".join([line(head), line(["---"] * len(head)), *(line(r) for r in rows)])
+
+
+def _named(sections: Sequence[str], found: Sequence[str]) -> list[str]:
+    """The sections asked for, each once and each in `found`, in the order of the project."""
+    named = list(sections)
+    if not named or len(set(named)) != len(named) or not set(named) <= set(found):
+        raise ValueError(f"name each section of {list(found)} once, not {named}")
+    return [s for s in cracks.SECTIONS if s in named]
+
+
+def conditions_over(found: dict, sections: Sequence[str]) -> dict:
+    """The conditions reading added over the named sections, from each section's own totals.
+
+    The totals of the sections are summed first, at full sharpness and under each condition, and
+    the ratios are made on the sums: never the mean of the sections' ratios. The total the file
+    holds over all the sections it names is not used.
+    """
+    named = _named(sections, found["sections"])
+    parts = [found["sections"][s] for s in named]
+    full = _sum([r["full_sharpness"] for r in parts])
+    over = {
+        name: {"totals": _sum([r["conditions"][name]["totals"] for r in parts])}
+        for name in parts[0]["conditions"]
+    }
+    for entry in over.values():
+        entry["against_full_sharpness"] = against_full_sharpness(full, entry["totals"])
+    return {"sections": named, "full_sharpness": full, "conditions": over}
+
+
+def _ratio_cells(ratios: dict) -> list[str]:
+    return [_mark(ratios[crack][m]) for crack in cracks.CLASSES for m in MEASURES]
+
+
+def _share(shares: Sequence[float]) -> str:
+    return " / ".join(_rounded(share * 100, 1) + "%" for share in shares)
+
+
+def conditions_markdown(entries: dict) -> str:
+    """One row per condition: the ratios of count, length and area of each crack type to full
+    sharpness, a star after one outside 0.75 to 1.25, and, where the entries have it, the share of
+    pixels cut off at black or white at each step. The conditions are in the order given."""
+    cut = any("share_cut_off" in entry for entry in entries.values())
+    head = [
+        "Condition",
+        *(f"{TYPE_NAMES[crack]} {MEASURE_WORDS[m]}" for crack in cracks.CLASSES for m in MEASURES),
+        *(["Cut off at black or white, per step"] if cut else []),
+    ]
+    rows = []
+    for name, entry in entries.items():
+        extra = [_share(entry.get("share_cut_off", []))] if cut else []
+        rows.append([f"`{name}`", *_ratio_cells(entry["against_full_sharpness"]), *extra])
+    return _table(head, rows)
+
+
+def scored_markdown(types: dict, grid: Sequence[str]) -> str:
+    """The table of one way of scoring Prediction 2: `types` is `score.<way>.types` of the result.
+
+    Per crack type and quantity the ratios at each pixel size (full sharpness, which is 1, is
+    left out), the limit, and on the area row how many steps length's limit lies beyond area's and
+    whether the type passes. No ratio, no limit or no count of steps is n/a.
+    """
+    head = [
+        "Crack type",
+        "Quantity",
+        *grid[1:],
+        "Limit (nm)",
+        "Length's limit beyond area's, in steps",
+        "Passes",
+    ]
+    rows = []
+    for name in cracks.CLASSES:
+        mine = types[name]
+        for q in QUANTITIES:
+            ratios = ["n/a" if r is None else two(r) for r in mine["ratios"][q][1:]]
+            at = mine["limit_index"][q]
+            limit_ = "n/a" if at is None else grid[at]
+            if q == "length":
+                tail = ["", ""]
+            else:
+                steps = mine["steps_beyond_area"]
+                tail = ["n/a" if steps is None else str(steps), "yes" if mine["passes"] else "no"]
+            rows.append([TYPE_NAMES[name], q, *ratios, limit_, *tail])
+    return _table(head, rows)
+
+
+def labels_markdown(files: dict[str, dict], way: str) -> str:
+    """The published labels coarsened against themselves, added over the sections in `files`.
+
+    `files` holds the `result` of each section's file (`errorbudget coarsen`). For each crack type
+    and quantity the total over the sections at each pixel size, divided by the total over the
+    sections at full sharpness: a ratio of sums, not a mean of the sections' ratios. The limit is
+    that of `limit` on those ratios, with full sharpness first.
+    """
+    if way not in WAYS:
+        raise ValueError(f"way must be one of {WAYS}, not {way!r}")
+    parts = [files[s] for s in cracks.SECTIONS if s in files]
+    sizes = [f"{float(p):g}" for p in parts[0]["pixel_nm"]]
+    if any([f"{float(p):g}" for p in part["pixel_nm"]] != sizes for part in parts):
+        raise ValueError("the sections were not coarsened to the same pixel sizes")
+    grid = [GRID_FIRST, *sizes]
+    rows = []
+    for name in cracks.CLASSES:
+        for q in QUANTITIES:
+            key = KEYS[q]
+            full = sum(part["full_sharpness"][name][key] for part in parts)
+            values = [full, *(sum(p["classes"][name][way][s][key] for p in parts) for s in sizes)]
+            ratios = ["n/a" if not full > 0 else two(v / full) for v in values[1:]]
+            at = limit(values)
+            rows.append([TYPE_NAMES[name], q, *ratios, "n/a" if at is None else grid[at]])
+    return _table(["Crack type", "Quantity", *sizes, "Limit (nm)"], rows)
+
+
+def _sections_in_words(sections: Sequence[str]) -> str:
+    named = [s for s in cracks.SECTIONS if s in sections]
+    if named == list(cracks.SECTIONS):
+        return "all three sections"
+    return " and ".join(named) if len(named) < 3 else f"{', '.join(named[:-1])} and {named[-1]}"
+
+
+RETRAINED_READING = "Retrained"
+SCORED_READING = "Scored reading, enlarged back"
+
+
+def retrained_markdown(found: dict) -> str:
+    """The models retrained at coarser pixels, each row beside the scored reading it is set against.
+
+    `found` is the `result` of `coarsen-read ... --retrained`. For each pixel size, and for each
+    section and the sections that have a model together, a row for the retrained reading and a
+    row of the scored reading's totals (averaging, the image enlarged back) added over the same
+    sections; then the scored reading over all the sections. A section with no model has a row
+    that says so, which is not a zero. Both use one band and mark a ratio outside it with a star.
+    """
+    beside = found["retrained"]
+    head = [
+        "Reading",
+        "Sections",
+        "Pixel size (nm)",
+        *(f"{TYPE_NAMES[c]} {MEASURE_WORDS[m]}" for c in cracks.CLASSES for m in MEASURES),
+    ]
+
+    def scored(sections: Sequence[str], size: str) -> dict:
+        parts = [found["sections"][s] for s in cracks.SECTIONS if s in sections]
+        full = _sum([p["full_sharpness"] for p in parts])
+        return against_full_sharpness(full, _sum([p["coarsened"]["average"][size] for p in parts]))
+
+    rows = []
+    for key in (f"{float(p):g}" for p in beside["pixel_nm"]):
+
+        def retrained(label: str, entry: dict, key=key) -> list[str]:
+            if entry["status"] != "read":
+                return [RETRAINED_READING, label, key, "no model", *[""] * 8]
+            return [RETRAINED_READING, label, key, *_ratio_cells(entry["against_full_sharpness"])]
+
+        def beside_it(sections: Sequence[str], key=key) -> list[str]:
+            label = _sections_in_words(sections)
+            return [SCORED_READING, label, key, *_ratio_cells(scored(sections, key))]
+
+        for section in (s for s in cracks.SECTIONS if s in beside["sections"]):
+            rows.append(retrained(section, beside["sections"][section][key]))
+            rows.append(beside_it([section]))
+        over = beside["over_sections"][key]
+        together = over.get("sections", [])
+        rows.append(retrained(_sections_in_words(together) if together else "no section", over))
+        if together:
+            rows.append(beside_it(together))
+        if set(together) != set(cracks.SECTIONS):
+            rows.append(beside_it(list(cracks.SECTIONS)))
+    return _table(head, rows)
+
+
+def _kind(path: list) -> str:
+    """What an entry is, from its place in the file: its last name, a `ratio` or `holds` with the
+    measure it belongs to, and a list's entries with `[]` after the name of the list."""
+    names = [p for p in path if isinstance(p, str)]
+    kind = names[-1]
+    if kind in ("ratio", "holds"):
+        kind = f"{kind} of {names[-2]}"
+    return kind + ("[]" if isinstance(path[-1], int) else "")
+
+
+def _walk(first, second, path: list, differing: set) -> None:
+    if isinstance(first, dict) and isinstance(second, dict):
+        if first.keys() != second.keys():
+            raise ValueError(f"the two readings are not laid out alike at {path}")
+        for key in first:
+            _walk(first[key], second[key], [*path, key], differing)
+    elif isinstance(first, list) and isinstance(second, list):
+        if len(first) != len(second):
+            raise ValueError(f"the two readings are not laid out alike at {path}")
+        for i, (a, b) in enumerate(zip(first, second, strict=True)):
+            _walk(a, b, [*path, i], differing)
+    elif first != second:
+        differing.add(_kind(path))
+
+
+def _scopes(found: dict) -> dict[str, dict]:
+    """The conditions of each section, then of the initial and cycled sections together: the
+    places a ratio is read from. The total over every section the file names is not one."""
+    scopes = {s: found["sections"][s]["conditions"] for s in found["sections"]}
+    if set(TOGETHER) <= set(found["sections"]):
+        scopes[_sections_in_words(TOGETHER)] = conditions_over(found, TOGETHER)["conditions"]
+    return scopes
+
+
+def compare_conditions(first: dict, second: dict) -> dict:
+    """What differs between two readings of the conditions made with the same files and seed.
+
+    `differing` names the kinds of entry that differ anywhere in the two results (a total's
+    length, a ratio of a length); `only_in_first` and `only_in_second` the names a result alone
+    holds at its top. Of the ratios, which are those of each section and of the initial and
+    cycled sections together (never the total over every section the file names): how many are
+    compared, how many differ, the largest change (the difference of the two ratios, taken
+    positive) with its place, and each ratio that moves from inside the band to outside or back.
+    """
+    differing: set = set()
+    shared = first.keys() & second.keys()
+    for key in shared:
+        _walk(first[key], second[key], [key], differing)
+    largest = {"change": 0.0, "from": None, "to": None, "section": None, "condition": None,
+               "crack": None, "measure": None}  # fmt: skip
+    compared = differ = 0
+    crossings = []
+    where_second = _scopes(second)
+    for section, entries in _scopes(first).items():
+        for name, entry in entries.items():
+            for crack in cracks.CLASSES:
+                for m in MEASURES:
+                    a = entry["against_full_sharpness"][crack][m]
+                    b = where_second[section][name]["against_full_sharpness"][crack][m]
+                    if (a["ratio"] is None) != (b["ratio"] is None):
+                        raise ValueError(f"a ratio exists in one reading only: {section} {name}")
+                    if a["ratio"] is None:
+                        continue
+                    compared += 1
+                    if a["ratio"] == b["ratio"]:
+                        continue
+                    differ += 1
+                    at = {"section": section, "condition": name, "crack": crack, "measure": m}
+                    change = abs(b["ratio"] - a["ratio"])
+                    if change > largest["change"]:
+                        largest = {"change": change, "from": a["ratio"], "to": b["ratio"], **at}
+                    if a["holds"] != b["holds"]:
+                        crossings.append({**at, "from": a["ratio"], "to": b["ratio"]})
+    return {
+        "differing": sorted(differing),
+        "only_in_first": sorted(first.keys() - second.keys()),
+        "only_in_second": sorted(second.keys() - first.keys()),
+        "ratios_compared": compared,
+        "ratios_differ": differ,
+        "largest": largest,
+        "crossings": crossings,
+    }
+
+
+def _place(found: dict) -> str:
+    section = found["section"]
+    where = f"{section} sections" if " and " in section else f"{section} section"
+    crack = TYPE_NAMES[found["crack"]]
+    return f"{where}, `{found['condition']}`, {crack}, {MEASURE_WORDS[found['measure']]}"
+
+
+def comparison_markdown(facts: dict) -> str:
+    """The comparison of two readings, as the table of its facts."""
+
+    def names(kinds: Sequence[str]) -> str:
+        return "; ".join(f"`{k}`" for k in kinds) or "none"
+
+    largest = facts["largest"]
+    if largest["from"] is None:
+        biggest = _rounded(largest["change"], 3)
+    else:
+        biggest = (
+            f"{_rounded(largest['change'], 3)}, from {two(largest['from'])} to "
+            f"{two(largest['to'])}: {_place(largest)}"
+        )
+    crossed = "; ".join(
+        f"{_place(c)}, from {two(c['from'])} to {two(c['to'])}" for c in facts["crossings"]
+    )
+    alone = facts["only_in_first"] + facts["only_in_second"]
+    rows = [
+        ["Entries that differ", names(facts["differing"])],
+        ["Entries in one file only", names(sorted(alone))],
+        ["Ratios compared", str(facts["ratios_compared"])],
+        ["Ratios that differ", str(facts["ratios_differ"])],
+        ["Largest change of a ratio", biggest],
+        ["Ratios that move across the band", crossed or "none"],
+    ]  # fmt: skip
+    return _table(["What was compared", "Result"], rows)
+
+
+def _results_file(folder: Path, name: str) -> dict:
+    return json.loads((folder / name).read_text(encoding="utf-8"))["result"]
+
+
+def result_files() -> list[str]:
+    """The names of the results files the tables are made from."""
+    return [
+        CONDITIONS_FILE,
+        CONDITIONS_CORRECTED_FILE,
+        SCORED_FILE,
+        RETRAINED_FILE,
+        *(f"coarsen-{section}.json" for section in cracks.SECTIONS),
+    ]
+
+
+def result_tables(results: Path | None = None) -> dict[str, str]:
+    """Every table of the results pages, by name (`TABLE_NAMES`), made from the results files.
+
+    Reads the files and nothing else, and writes nothing. If a file is missing none is made and
+    the error names each one that is.
+    """
+    folder = paths.RESULTS if results is None else Path(results)
+    missing = [name for name in result_files() if not (folder / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"no results file {', '.join(missing)} in {folder}")
+    conditions = _results_file(folder, CONDITIONS_FILE)
+    corrected = _results_file(folder, CONDITIONS_CORRECTED_FILE)
+    scored = _results_file(folder, SCORED_FILE)["score"]
+    grid = _results_file(folder, SCORED_FILE)["grid"]
+    labels = {s: _results_file(folder, f"coarsen-{s}.json") for s in cracks.SECTIONS}
+    made = {
+        "conditions, initial and cycled": conditions_markdown(
+            conditions_over(conditions, TOGETHER)["conditions"]
+        ),
+        **{
+            f"conditions, {s}": conditions_markdown(conditions["sections"][s]["conditions"])
+            for s in cracks.SECTIONS
+        },
+        "conditions, corrected length compared": comparison_markdown(
+            compare_conditions(conditions, corrected)
+        ),
+        "prediction 2, scored, averaging": scored_markdown(scored["average"]["types"], grid),
+        "prediction 2, beside, sampling": scored_markdown(scored["sample"]["types"], grid),
+        "labels against themselves, averaging": labels_markdown(labels, "average"),
+        "labels against themselves, sampling": labels_markdown(labels, "sample"),
+        "retrained, beside the scored reading": retrained_markdown(
+            _results_file(folder, RETRAINED_FILE)
+        ),
+    }
+    return {name: made[name] for name in TABLE_NAMES}
+
+
+def marked(tables: dict[str, str]) -> str:
+    """The tables as they are pasted into a page: each between a comment with its name and one
+    that ends it, a blank line between them."""
+    return (
+        "\n\n".join(
+            f"<!-- table: {name} -->\n{text}\n<!-- end table -->" for name, text in tables.items()
+        )
+        + "\n"
+    )
