@@ -370,7 +370,8 @@ def main(argv: list[str] | None = None) -> int:
     made = commands.add_parser(
         "label-tables",
         help="write the tables of a `section-verdicts` results file as Markdown; writes nothing "
-        "into the results folder",
+        "into the results folder; a file made with `--k` other than 0 marks each table with "
+        "', k 1' after its name, so that both files can stand on one page",
     )
     made.add_argument("file", help="a results file of `section-verdicts`")
     made.add_argument("--out", help="write to this file, which must lie outside the results folder")
