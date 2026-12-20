@@ -127,7 +127,7 @@ def test_a_hole_wider_than_nine_pixels_inside_the_solid_is_a_wide_enclosed_dark_
     assert counts(found)[WIDE] == 1
     assert 300 <= found.area_px[WIDE] <= 400  # the hole's 400 pixels without its rounded corners
     assert found.masks[WIDE][50, 50]
-    assert not found.masks[WIDE][0, 0]  # the ground round the block reaches the picture's edge
+    assert not found.masks[WIDE][0, 0]  # the ground around the block reaches the picture's edge
 
 
 def test_a_dark_region_cut_by_the_edge_of_the_picture_is_not_counted_as_enclosed():

@@ -10,7 +10,7 @@ one group). Take the dark features of `checks.solid_and_thin`: dark, narrower th
 (a disk of nine pixels across does not fit in them), inside the solid, which is the bright solid
 with such narrow dark places filled in ("the closed solid"). Each connected piece (eight
 neighbours) is a candidate. The piece is *not* a look-alike if any of its pixels lies within `NEAR`
-= 3 pixels (a disk of that radius round each labelled crack pixel of any of the three classes) of a
+= 3 pixels (a disk of that radius around each labelled crack pixel of any of the three classes) of a
 labelled crack. Each piece left is sorted by where it touches the edge of the solid, which is
 where its pixels have a neighbour (up, down, left or right) in the dark that is wider than nine
 pixels:

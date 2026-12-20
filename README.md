@@ -32,6 +32,7 @@ The reading of the three sections under the other image conditions (simulated bl
 The limits for imaging that follow from the two readings (provisional: the faults are simulated) are in
 [`docs/image-quality.md`](docs/image-quality.md#limits-for-imaging), and the one-page request written from them by `errorbudget imaging-request` is
 [`docs/imaging-request.md`](docs/imaging-request.md).
+Each of those limits as pixels across a typical crack is in [`docs/image-quality.md`](docs/image-quality.md#limits-as-pixels-across-a-crack); how crack types turn into each other and the look-alikes are described there too, and are **not yet read**.
 
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
@@ -66,6 +67,8 @@ uv run errorbudget result-tables --out tables.md    # the tables of docs/image-q
 uv run errorbudget surface --out surface.md    # the recorded crack lengths turned into exposed crack surface (stereology, assumption stated), as a table; reads four results files and writes nothing into results/ (`--out` must lie outside it; `--record` would write `surface.json`, and is run once, later); see docs/failed-cell.md
 uv run errorbudget limits    # the limits for imaging from results/conditions-read.json and results/coarsen-read.json by the rule in docs/image-quality.md ("Limits for imaging"); no model, no image; writes nothing (`--record` writes limits.json through the recorder, once, from a clean commit)
 uv run errorbudget imaging-request --out request.md    # the one-page imaging request in Markdown from the same two files (`--out` must lie outside results/); docs/imaging-request.md is its output, see docs/imaging-request.md
+uv run errorbudget look-alikes initial cycled    # the dark features that are not labelled cracks (gaps between particles, pores), sorted by a rule, not checked by a person, from images and labels only: no model, no card; the stored section is refused (`--layout-only` prints tile counts only; the run is made once, from a clean commit, and writes look-alikes.json)
+uv run errorbudget read-transitions initial cycled --seed 0    # how the crack types a model marks turn into each other under each condition and pixel size, and the share of its marks on look-alikes; needs the graphics card; the stored section is refused; writes transitions.json (not yet run)
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md

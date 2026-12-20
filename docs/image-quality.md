@@ -787,6 +787,48 @@ The widths of each section, by the labels and by the model, and the model's for 
 it is applied to are provisional (see "Limits for imaging"); it carries a limit over to another microscope only as far as that microscope's cracks have the width of these
 sections' labels.
 
+## How crack types turn into each other, and look-alikes
+
+**Not yet read.** The code and its tests are here, and no real section has been read with them: no number, share or count of this section comes from a results file. Two
+recorded runs make the readings, later and from a clean commit: `uv run errorbudget read-transitions initial cycled --seed 0` (the two held-out models, seed 0, and the
+graphics card; about as long as `read-conditions` on two sections, which took 7 minutes for three, so an estimate of 9 minutes, not a measurement) writes
+`transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute) writes `look-alikes.json`.
+`uv run errorbudget look-alikes initial --layout-only` prints only the number of tiles it would read and how many of their images and labels load. Both commands refuse the
+stored section: it sets no limit (docs/analysis-plan.md, section 2), and nothing in this part reads its labels.
+
+**How types turn into each other** (`coarse_reading.transitions`). On the same tiles that do not overlap, with the same reader, the same enlarging and the same seed for each
+tile as `read_conditions`, each tile is read at full sharpness and again under each of the 18 conditions of the fixed list and at each of the six pixel sizes of Prediction 2
+(32 to 180 nm, by averaging, enlarged back as there). The result is a table of pixel counts for each reading: its rows are the type the model marks at full sharpness
+(in-grain, hairline, open, none), its columns the type it marks under the reading (the same four). A pixel the model marks as two classes counts in each row and each column it
+belongs to (0.26% of crack pixels carry two classes in the labels, [`data.md`](data.md)), so a row's total is the sum of its cells. The cell none to none is not counted: it
+is almost the whole image. The shares are of each row's total, and a row with nothing in it has no share. A sentence for each crack type names the largest move into another type
+(for example hairline to open) from the file, over every reading; none is not a type. The counts of the initial and cycled sections are added first and the shares made on the
+sums.
+
+**Look-alikes** (`look_alikes.look_alikes`). The dark features of `checks.solid_and_thin` are the dark places narrower than about nine pixels inside the solid, that is, those a
+disk nine pixels across does not fit in. Each connected piece is a candidate. It is **not** a look-alike if any pixel of it lies within 3 pixels of a labelled crack pixel of any
+class (a disk of radius 3, as `checks.double_labels` uses). Each piece left is sorted by where it touches the edge of the solid, which is where its pixels have a neighbour
+above, below, left or right in the dark that is wider than nine pixels: in two or more separate places, a **gap between particles**; in none, **enclosed: pore or pulled-out
+grain, not told apart**; once, a **dead end**. Dark regions wider than that, inside the solid (those that do not reach the edge of the picture), are counted as **wide
+enclosed dark region**, by the same 3-pixel rule. The run counts the features and their area of each kind for each section, and the features the 3-pixel rule left out.
+In `read-transitions` the share of the model's marks of each crack type that fall on each kind of look-alike is counted too, at full sharpness and under each reading, on the
+initial and cycled sections, whose labels may be read.
+
+**Choices of the project** (proposed, the project's own choice; none is a ruling):
+
+- *Rows from the model's own marks.* The rows of the table of moves are the model's marks at full sharpness, so the table says what the condition changes and says nothing
+  about the labels. The alternative is rows from the published labels (initial and cycled only), which mixes the model's error at full sharpness into every cell. **Only the
+  first is built;** the second, with the labels beside, is not.
+- *The rule for look-alikes.* The one above (edge touched in two or more places, none, or one; 3 pixels from a labelled crack). The alternative is to count the unlabelled thin
+  dark features as one group.
+- *Widths from the labels.* The headline width of a crack in the limits as pixels across a crack is the labels' (see above). The alternative is the gap from summed darkness, which needs a recorded run of `appearance.traces`.
+
+**What the rule does not do.** The look-alikes are **sorted by a rule, not checked by a person**: nobody has looked at a feature and said what it is. The rule has no smallest
+size, so a sliver a pixel wide at the corner of a wide dark region, or in a notch of a particle's edge, is counted as a dead end. The threshold between dark and bright is
+found on each tile, not on the whole section, and a feature cut by the edge of a tile is sorted by the part inside it. A pore and a grain pulled out in polishing are not told
+apart. The tests draw pictures (bright solid on a dark ground, with a dark line between two touching discs, a dot inside a disc, a cut from the edge) and read no real image,
+label or model.
+
 ## What the first piece can show
 
 `uv run errorbudget coarsen initial` (or `cycled`, `stored`) measures the published labels against
@@ -809,4 +851,4 @@ factor 1 hands over the original array, totals in nanometres match a hand calcul
 only by its own model file. No trained weights are used in the tests. `tests/test_record.py` checks the results
 file. `tests/test_tables.py` checks the table command on built files with hand-made tables, that the total over the initial and cycled sections
 is a ratio of sums, and, where the results files are present, that each table on this page is the command's output byte for byte and that the sentences about
-the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. See [`checks.md`](checks.md).
+the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. `tests/test_across.py` checks the limits as pixels across a crack (a width is area over length of the sums, "more than" and "at most" for the two limits that are bounds, the stored section's labels never asked for, and, where the results files are present, the table on this page and the figures its sentence gives); `tests/test_transitions.py` the table of moves on built tiles and a threshold reader; `tests/test_look_alikes.py` the sorting rule on pictures drawn there. See [`checks.md`](checks.md).
