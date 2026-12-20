@@ -452,6 +452,47 @@ def test_the_share_on_each_size_band_is_counted_beside_the_share_on_each_kind(mo
     json.dumps(found)
 
 
+def lone_pixel_kinds(tile, image):
+    """A stand-in for `look_alikes.tile_kinds`: one enclosed feature of a single pixel, row 10,
+    column 35 (band under 5), and a dead end of 64 pixels (column 3, band 20 to 99); no other band
+    holds a pixel of this tile."""
+    nobody = np.zeros(image.shape, bool)
+    lone = nobody.copy()
+    lone[10, 35] = True
+    column = nobody.copy()
+    column[:, 3] = True
+    by_band = {kind: dict.fromkeys(BANDS, nobody) for kind in KINDS}
+    by_band["enclosed"]["under_5"] = lone
+    by_band["dead_end"]["20_to_99"] = column
+    masks = look_alikes.Masks(
+        {kind: np.logical_or.reduce(list(b.values())) for kind, b in by_band.items()}
+    )
+    masks.bands = by_band
+    return masks
+
+
+def test_a_band_that_holds_a_single_pixel_of_a_tile_is_counted_with_the_marks_on_it(monkeypatch):
+    # The dark strip (columns 32 to 39) is marked as in-grain at full sharpness, and under
+    # `coarsen-4` columns 33 to 38: the lone pixel (column 35) is marked under both, so it is 1
+    # under each. The band of one pixel is the whole of `enclosed`; nothing is marked on column 3.
+    at_native(monkeypatch, 20.0)
+    built(monkeypatch, {"initial": strips((32, 8))})
+    found = transitions("initial", dark_lines, [BY_FOUR], 0, pixel_nm=(), kinds=lone_pixel_kinds)
+    look = found["look_alikes"]
+    assert look["area_px"]["enclosed"] == 1
+    assert look["area_px_by_band"]["enclosed"] == {
+        "under_5": 1,
+        "5_to_19": 0,
+        "20_to_99": 0,
+        "100_and_more": 0,
+    }
+    for name in ("full sharpness", "coarsen-4"):
+        on = look["readings"][name]["on_by_band"]["in_grain"]
+        assert on["enclosed"] == {"under_5": 1, "5_to_19": 0, "20_to_99": 0, "100_and_more": 0}
+        assert look["readings"][name]["on"]["in_grain"]["enclosed"] == 1
+        assert on["dead_end"] == dict.fromkeys(BANDS, 0)  # the dead end holds no mark
+
+
 def test_the_shares_on_the_bands_are_the_marks_on_a_band_over_all_the_marks_of_the_class():
     entry = {
         "marked": {"in_grain": 384, "hairline": 0},
