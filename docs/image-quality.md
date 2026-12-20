@@ -904,10 +904,11 @@ sections' labels.
 
 **Not yet read.** The code and its tests are here, and no real section has been read with them: no number, share or count of this section comes from a results file. Two
 recorded runs make the readings, later and from a clean commit: `uv run errorbudget read-transitions initial cycled --seed 0` (the two held-out models, seed 0, and the
-graphics card; about as long as `read-conditions` on two sections, which took 7 minutes for three, so an estimate of 9 minutes, not a measurement) writes
-`transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute) writes `look-alikes.json`.
-`uv run errorbudget look-alikes initial --layout-only` prints only the number of tiles it would read and how many of their images and labels load. Both commands refuse the
-stored section: it sets no limit (docs/analysis-plan.md, section 2), and nothing in this part reads its labels.
+graphics card; an estimate of 9 minutes, not a measurement: two of the three sections that `read-conditions` read in 7 minutes, with 25 readings of each tile instead of 19,
+and the look-alikes sorted once on each tile) writes `transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute) writes `look-alikes.json`.
+`uv run errorbudget look-alikes initial --layout-only` prints only the number of tiles it would read, how many of their images and labels load and the size of the section's whole
+picture, and makes the one dark/bright split of that picture once to time it (the seconds go to the error output). Both commands refuse the stored section: it sets no limit
+(docs/analysis-plan.md, section 2), and nothing in this part reads its labels.
 
 **How types turn into each other** (`coarse_reading.transitions`). On the same tiles that do not overlap, with the same reader, the same enlarging and the same seed for each
 tile as `read_conditions`, each tile is read at full sharpness and again under each of the 18 conditions of the fixed list and at each of the six pixel sizes of Prediction 2
@@ -927,6 +928,23 @@ enclosed dark region**, by the same 3-pixel rule. The run counts the features an
 In `read-transitions` the share of the model's marks of each crack type that fall on each kind of look-alike is counted too, at full sharpness and under each reading, on the
 initial and cycled sections, whose labels may be read.
 
+**Size bands, and what the pages quote.** Nothing is left out of the count: for every kind the count and the area are recorded in four bands of a feature's size in pixels,
+fixed here before any real section is counted (under 5; 5 to 19; 20 to 99; 100 and more), and in total, and the bands add to the total. A feature's size is its pixels
+(the pieces of the dark that touch by eight neighbours, as above). The share of the model's marks on look-alikes in `read-transitions` is recorded by the same four bands, from
+the same sorting. **The figure quoted is the total of each kind, with its four bands beside it.** Every page, the readout and the front page quote it so, and no sentence or table
+quotes a total with a band taken out or names one band as the count. A reader may set specks aside by reading the bands as given; the project does not do it for them. The
+reason for bands is a trial on built pictures (blurred discs on a dark ground, noise of 5 grey levels, no crack drawn, 1,024 pixels across): of 245 to 328 dead ends the rule
+found on a picture, 100 to 135 were under 5 pixels and 193 to 261 under 20. Those figures are from built pictures, from a trial made when the bands were settled, and are given as that trial gave them (the rule on what is quoted is for the counts of
+the recorded run); the tests do not repeat it, and they say nothing about a real section. Still **not yet read**: no count of a real section exists, and no figure of one is given here.
+
+**One dark/bright split for each section.** The split (`checks.solid_and_thin`, the bright solid and the narrow dark places in it) is made once, on the section's whole
+picture, as `checks.depth` and `checks.evenness` make it elsewhere in the project, and each tile's own box is cut out of it. The features are found and sorted on that picture,
+over the tiles that do not overlap: a feature that crosses the edge between two such tiles is sorted by its whole shape, counted once, and put in the band of its whole size;
+a tile that is solid from edge to edge gets the section's threshold, not one of its own. A feature that reaches a part of the section no such tile covers, or the edge of the
+picture, is sorted by the part inside it. A tile's masks of each kind and band (`look_alikes.tile_kinds`) are cut from the same sorting, which `read-transitions` uses, so the
+marks of the model are counted on the same features and in the same bands. If the whole picture of a section could not be held in memory at once, the piece would have stopped
+there and not chosen another split.
+
 **Choices of the project** (proposed, the project's own choice; none is a ruling):
 
 - *Rows from the model's own marks.* The rows of the table of moves are the model's marks at full sharpness, so the table says what the condition changes and says nothing
@@ -934,11 +952,14 @@ initial and cycled sections, whose labels may be read.
   first is built;** the second, with the labels beside, is not.
 - *The rule for look-alikes.* The one above (edge touched in two or more places, none, or one; 3 pixels from a labelled crack). The alternative is to count the unlabelled thin
   dark features as one group.
+- *Size bands, not a smallest size.* Four bands of a feature's size (under 5; 5 to 19; 20 to 99; 100 and more) beside the total, so that a reader can set specks aside without a
+  second recorded run and without a size chosen after the result. One smallest size would be the other way, and nothing in the code or the labels suggests one.
 - *Widths from the labels.* The headline width of a crack in the limits as pixels across a crack is the labels' (see above). The alternative is the gap from summed darkness, which needs a recorded run of `appearance.traces`.
 
 **What the rule does not do.** The look-alikes are **sorted by a rule, not checked by a person**: nobody has looked at a feature and said what it is. The rule has no smallest
-size, so a sliver a pixel wide at the corner of a wide dark region, or in a notch of a particle's edge, is counted as a dead end. The threshold between dark and bright is
-found on each tile, not on the whole section, and a feature cut by the edge of a tile is sorted by the part inside it. A pore and a grain pulled out in polishing are not told
+size, so a sliver a pixel wide at the corner of a wide dark region, or in a notch of a particle's edge, is counted as a dead end; the bands show how many are small, and the
+total is still the figure. The threshold between dark and bright is found once on the whole picture of each section, and a feature cut by the edge of a tile that was read is
+sorted by its whole shape (see above); one that runs into a part nobody read is sorted by the part inside it. A pore and a grain pulled out in polishing are not told
 apart. The tests draw pictures (bright solid on a dark ground, with a dark line between two touching discs, a dot inside a disc, a cut from the edge) and read no real image,
 label or model.
 
