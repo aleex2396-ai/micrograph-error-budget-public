@@ -542,3 +542,287 @@ def test_8_a_cost_that_is_not_a_number_from_zero_up_is_refused_and_none_has_a_de
             costs={"wrong_accept": -1.0, "wrong_reject": 1.0, "more_imaging": 1.0},
         )
     assert inspect.signature(choose.between).parameters["costs"].default is inspect.Parameter.empty
+
+
+# ---- 9. the layout of a built section, counts only ---------------------------------------------
+
+import built_published as world  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from errorbudget import cli, cracks, paths, published, tables  # noqa: E402
+
+
+def files_under(folder):
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+
+
+def test_9_the_layout_holds_counts_and_a_yes_or_no_and_no_value(tmp_path, monkeypatch):
+    world.build(tmp_path, monkeypatch)
+    found = choose.layout("initial", counts=(6, 10, 20))
+    assert set(found) == {"section", "crops_in_set", "groups", "takes", "values_ok"}
+    assert found["crops_in_set"] == 18 and found["values_ok"] is True
+    assert sum(found["groups"]) == 18
+    assert found["takes"][20] is None  # 20 crops from a set of 18 cannot be taken
+    for n in (6, 10):
+        assert sum(found["takes"][n]) == n and len(found["takes"][n]) == len(found["groups"])
+    assert choose.layout("initial")["takes"].keys() == {10, 20, 40, 80}  # the section's own, then more
+    assert choose.layout("cycled")["takes"].keys() == {11, 20, 40, 80}
+
+
+def test_9_a_value_that_is_not_a_number_at_or_above_zero_is_said_in_the_layout(
+    tmp_path, monkeypatch
+):
+    built = world.build(tmp_path, monkeypatch)
+    built.shares[world.HAND]["open"] = float("nan")
+    world.write_map(built.results, built.shares)
+    found = choose.layout("initial", counts=(6,))
+    assert found["values_ok"] is False and found["groups"] is None and found["takes"] == {}
+    assert "NO" in "\n".join(choose.layout_lines(found))
+
+
+def numbers_in(text):
+    import re
+
+    return {int(n) for n in re.findall(r"\d+", text)}
+
+
+def test_9_layout_only_prints_counts_and_writes_and_changes_nothing(
+    tmp_path, monkeypatch, capsys
+):
+    world.build(tmp_path, monkeypatch)
+    before = files_under(tmp_path)
+    assert cli.main(["label-draws", "initial", "--layout-only"]) == 0
+    shown = capsys.readouterr().out
+    assert files_under(tmp_path) == before  # nothing written anywhere under the temporary folder
+    found = choose.layout("initial")
+    allowed = {found["crops_in_set"], *found["groups"], *found["takes"], 3, 0}
+    allowed |= {t for take in found["takes"].values() if take for t in take}
+    assert numbers_in(shown) <= allowed, shown  # every number printed is a count
+    assert "." not in shown and "%" not in shown  # no decimal number and no percentage
+    # no label value, area or total of the built section appears: not the hand worked crop's
+    # label counts, the total over the set, the pixels of a crop or a model value
+    total = int(published.population("initial", "any").truth.sum())
+    pixels = {total, world.SIZE**2, *world.HAND_LABELS.values(), 100, 200, 556, 656}
+    pixels |= {int(v * world.SIZE**2) for v in world.HAND_SHARES.values()}
+    assert not numbers_in(shown) & pixels
+    for word in ("area", "total", "range", "share", "median", "width", "sum"):
+        assert word not in shown.lower()
+    assert "crops in the set" in shown and "yes" in shown
+
+
+def test_9_layout_only_needs_no_k_method_repeats_or_seed_and_gives_each_group_its_crops(
+    tmp_path, monkeypatch, capsys
+):
+    world.build(tmp_path, monkeypatch)
+    assert cli.main(["label-draws", "stored", "--layout-only", "--crops", "8"]) == 0
+    shown = capsys.readouterr().out
+    assert "stored: 18 crops in the set" in shown and "at 8 crops, each group takes" in shown
+    assert "at 20 crops" not in shown
+
+
+def test_9_a_run_without_its_k_method_repeats_and_seed_is_refused(tmp_path, monkeypatch, capsys):
+    world.build(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["label-draws", "initial", "--crops", "8"])
+    assert stopped.value.code == 2
+    assert "--k, --method, --repeats, --seed" in capsys.readouterr().err
+    assert not (tmp_path / "results" / "label-draws-initial-n8-k0-log-t.json").exists()
+
+
+# ---- the commands, on the built section ---------------------------------------------------------
+
+
+def refuse_constants(name):
+    raise AssertionError(f"a results file holds {name}: JSON has no such number")
+
+
+def read_file(path):
+    import json
+
+    return json.loads(path.read_text(encoding="utf-8"), parse_constant=refuse_constants)
+
+
+def draw_all(tmp_path, monkeypatch, k="0", method="log-t", repeats="30"):
+    """`label-draws` on the three built sections, each at its own number of crops (small repeats)."""
+    built = world.build(tmp_path, monkeypatch)
+    for section, crops in choose.SCORED_CROPS.items():
+        args = ["label-draws", section, "--crops", str(crops), "--k", k, "--method", method]
+        assert cli.main([*args, "--repeats", repeats, "--seed", "1"]) == 0
+    return built
+
+
+def test_the_label_draws_command_writes_one_recorded_file_that_names_what_it_is(
+    tmp_path, monkeypatch, capsys
+):
+    built = world.build(tmp_path, monkeypatch)
+    args = ["label-draws", "initial", "--crops", "10", "--k", "0", "--method", "log-t"]
+    assert cli.main([*args, "--repeats", "20", "--seed", "1"]) == 0
+    shown = capsys.readouterr().out
+    file = built.results / "label-draws-initial-n10-k0-log-t.json"
+    record = read_file(file)
+    assert record["exit_code"] == 0 and record["output_sha256"] and record["commit"]
+    assert record["command"].startswith("errorbudget label-draws initial --crops 10 --k 0.0")
+    found = record["result"]
+    assert (found["section"], found["k"], found["method"]) == ("initial", 0.0, "log-t")
+    assert (found["repeats"], found["seed"]) == (20, 1)
+    assert found["words"] == choose.WORDS and choose.WORDS in shown
+    assert found["population"]["crops_in_set"] == 18
+    assert found["population"]["area_px"] == 18 * world.SIZE**2
+    assert list(found["runs"]) == ["10"] and found["runs"]["10"]["scored"] is True
+    classes = found["runs"]["10"]["classes"]
+    assert list(classes) == ["in_grain", "hairline", "open", "any"]
+    one = classes["open"]
+    assert set(one) >= {"published_total", "model_total", "guided", "random", "narrower"}
+    for way in ("guided", "random"):
+        assert one[way]["repeats"] == 20 and one[way]["first_repeat"]["estimate"] is not None
+        for key in ("median_width", "share_no_range", "share_unbounded", "share_holding"):
+            assert key in one[way]
+    assert len(one["guided"]["per_repeat"]["estimate"]) == 20
+    assert "per_repeat" not in one["random"]
+    assert classes["any"]["published_total"] == 656.0  # the hand worked crop's 556 and the crop's 100
+    assert sum(g["drawn"] for g in found["runs"]["10"]["groups"]) == 10
+
+
+def test_a_second_run_with_other_numbers_never_overwrites_the_first(tmp_path, monkeypatch):
+    built = world.build(tmp_path, monkeypatch)
+    base = ["label-draws", "initial", "--k", "0", "--method", "log-t", "--repeats", "10"]
+    assert cli.main([*base, "--crops", "10", "--seed", "1"]) == 0
+    assert cli.main([*base, "--crops", "8", "--seed", "1"]) == 0
+    assert cli.main(["label-draws", "initial", "--crops", "10", "--k", "1", "--method", "log-t",
+                     "--repeats", "10", "--seed", "1"]) == 0  # fmt: skip
+    assert cli.main([*base[:2], "--crops", "10", "--k", "0", "--method", "t", "--repeats", "10",
+                     "--seed", "1"]) == 0  # fmt: skip
+    names = sorted(p.name for p in built.results.glob("label-draws-*.json"))
+    assert names == [
+        "label-draws-initial-n10-k0-log-t.json",
+        "label-draws-initial-n10-k0-t.json",
+        "label-draws-initial-n10-k1-log-t.json",
+        "label-draws-initial-n8-k0-log-t.json",
+    ]
+
+
+def test_the_default_numbers_of_crops_are_the_sections_own_and_20_40_80():
+    assert choose.crops_to_draw("initial") == (10, 20, 40, 80)
+    assert choose.crops_to_draw("cycled") == (11, 20, 40, 80)
+    assert choose.crops_to_draw("stored", 5) == (5,)
+    assert choose.name_of("cycled", (11, 20, 40, 80), 1.0, "log-t") == (
+        "label-draws-cycled-n11_20_40_80-k1-log-t"
+    )
+    with pytest.raises(ValueError, match="at least 1"):
+        choose.crops_to_draw("initial", 0)
+
+
+def test_a_set_that_cannot_hold_the_crops_asked_is_refused_with_a_sentence(tmp_path, monkeypatch):
+    built = world.build(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="more than"):
+        choose.run_section("initial", 0.0, "log-t", 5, 1, crops=20, results=built.results)
+
+
+def test_the_section_verdicts_command_reads_the_files_and_scores_nothing_it_cannot(
+    tmp_path, monkeypatch, capsys
+):
+    built = draw_all(tmp_path, monkeypatch)
+    capsys.readouterr()
+    files = [str(built.results / f"label-draws-{s}-n{n}-k0-log-t.json") for s, n in choose.SCORED_CROPS.items()]
+    costs = ["--cost-wrong-accept", "5", "--cost-wrong-reject", "2", "--cost-more-imaging", "0.5"]
+    assert cli.main(["section-verdicts", *files, *costs]) == 0
+    shown = capsys.readouterr().out
+    assert "Prediction 3 is not scored from these files" in shown  # 30 repeats, not 2,000
+    assert "2,000 repeats" in shown
+    found = read_file(built.results / "section-verdicts-k0-log-t-initial-cycled-stored.json")["result"]
+    assert found["prediction_3"]["scored"] is False
+    assert found["sections"] == ["initial", "cycled", "stored"]
+    assert len(found["verdicts"]) == 3 * 4  # three pairs, four classes, the one level that exists
+    assert {v["level"] for v in found["verdicts"]} == {"scored"}
+    assert found["costs"]["assumption"].startswith("example costs")
+    for v in found["verdicts"]:
+        assert v["over_repeats"]["repeats"] == 30
+        for shares in v["over_repeats"]["shares"].values():
+            assert sum(shares[a] for a in verdict.ANSWERS) == pytest.approx(1.0)
+        assert v["first_repeat"]["cost_table"] is None or set(v["first_repeat"]["cost_table"]) == {
+            "1.1", "1.2", "1.3", "1.5"
+        }  # fmt: skip
+    assert [f["file"] for f in found["files"]] == [Path(f).name for f in files]
+
+
+def test_section_verdicts_needs_its_costs_and_two_sections_that_were_made_alike(
+    tmp_path, monkeypatch, capsys
+):
+    built = draw_all(tmp_path, monkeypatch)
+    one = str(built.results / "label-draws-initial-n10-k0-log-t.json")
+    two = str(built.results / "label-draws-cycled-n11-k0-log-t.json")
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["section-verdicts", one, two])
+    assert stopped.value.code == 2 and "--cost-wrong-accept" in capsys.readouterr().err
+    costs = ["--cost-wrong-accept", "5", "--cost-wrong-reject", "2", "--cost-more-imaging", "0.5"]
+    assert cli.main(["section-verdicts", one, *costs]) == 1  # one section is not a pair
+    assert "two or three different sections" in capsys.readouterr().err
+    assert cli.main(["label-draws", "stored", "--crops", "10", "--k", "1", "--method", "log-t",
+                     "--repeats", "30", "--seed", "1"]) == 0  # fmt: skip
+    other = str(built.results / "label-draws-stored-n10-k1-log-t.json")
+    with pytest.raises(ValueError, match="differ in 'k'"):
+        choose.between([choose.read_result(one), choose.read_result(other)], {
+            "wrong_accept": 1.0, "wrong_reject": 1.0, "more_imaging": 1.0})  # fmt: skip
+
+
+def test_label_tables_writes_every_table_with_the_words_after_the_corrected_numbers(
+    tmp_path, monkeypatch, capsys
+):
+    built = draw_all(tmp_path, monkeypatch)
+    files = [str(built.results / f"label-draws-{s}-n{n}-k0-log-t.json") for s, n in choose.SCORED_CROPS.items()]
+    costs = ["--cost-wrong-accept", "5", "--cost-wrong-reject", "2", "--cost-more-imaging", "0.5"]
+    assert cli.main(["section-verdicts", *files, *costs]) == 0
+    capsys.readouterr()
+    source = built.results / "section-verdicts-k0-log-t-initial-cycled-stored.json"
+    before = files_under(built.results)
+    out = tmp_path / "tables.md"
+    assert cli.main(["label-tables", str(source), "--out", str(out)]) == 0
+    assert files_under(built.results) == before  # nothing written into the results folder
+    text = out.read_text(encoding="utf-8")
+    for name in tables.TABLE_NAMES:
+        assert f"<!-- table: {name} -->" in text
+    assert text.count(choose.WORDS) >= 4  # every table that holds a corrected number ends with them
+    assert "Assumptions, not measurements" in text
+    assert "Not scored" in text  # Prediction 3 cannot be scored from these files
+    # and a file inside the results folder is refused
+    assert cli.main(["label-tables", str(source), "--out", str(built.results / "t.md")]) == 1
+    assert "inside the results folder" in capsys.readouterr().err
+    shown = cli.main(["label-tables", str(source)])
+    assert shown == 0 and "<!-- table:" in capsys.readouterr().out
+
+
+def test_a_file_that_is_not_a_finished_run_is_refused(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"exit_code": 1, "result": null}', encoding="utf-8")
+    with pytest.raises(ValueError, match="not the record of a finished run"):
+        choose.read_result(bad)
+    odd = tmp_path / "odd.json"
+    odd.write_text('{"exit_code": 0, "result": {"x": 1}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="not a result of label-draws"):
+        choose.read_result(odd)
+
+
+# ---- 10. nothing here reads a real label, map or model ----------------------------------------
+
+
+def test_10_the_built_section_cannot_reach_a_real_label_map_or_model(tmp_path, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("a real image, label or model was asked for")
+
+    world.build(tmp_path, monkeypatch)
+    monkeypatch.setattr(cracks, "root", refuse)
+    monkeypatch.setattr(published.cracks, "root", refuse)
+    assert paths.RESULTS == tmp_path / "results"
+    result = choose.run_section("initial", 0.0, "log-t", 6, 1, crops=8)
+    assert result["population"]["crops_in_set"] == 18
+
+
+def test_10_the_new_modules_need_no_pytorch():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, errorbudget.published, errorbudget.choose, errorbudget.tables, "
+        "errorbudget.cli; sys.exit('torch' in sys.modules)"
+    )
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0

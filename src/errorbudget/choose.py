@@ -31,6 +31,7 @@ are corrected towards the published labels, not towards the truth.
 import json
 import math
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
 
@@ -767,6 +768,59 @@ def layout_lines(found: dict) -> list[str]:
     for n, take in found["takes"].items():
         lines.append(
             f"at {n} crops, each group takes: "
-            + (", ".join(str(t) for t in take) if take is not None else "cannot be shared out")
+            + (", ".join(str(t) for t in take) if take is not None else "cannot be taken")
         )
     return lines
+
+
+# ---- the verdicts command ------------------------------------------------------------------------
+
+
+def read_result(path) -> dict:
+    """The result in a results file of `label-draws`, if it records a finished run."""
+    path = Path(path)
+    found = json.loads(path.read_text(encoding="utf-8"))
+    if not (isinstance(found, dict) and found.get("exit_code") == 0 and found.get("result")):
+        raise ValueError(f"{path} is not the record of a finished run")
+    if "runs" not in found["result"] or "section" not in found["result"]:
+        raise ValueError(f"{path} is not a result of label-draws")
+    return found["result"]
+
+
+def verdicts_run(files: Sequence, costs: dict, results=None) -> dict:
+    """`between`, on the results files given, written through `record.recorded` to
+    `section-verdicts-k<k>-<method>-<sections>.json`. Costs have no default."""
+    from errorbudget.record import recorded
+
+    found = [read_result(f) for f in files]
+    first = found[0]
+    sections = "-".join(sorted((r["section"] for r in found), key=list(SCORED_CROPS).index))
+    name = f"section-verdicts-k{format(first['k'], 'g')}-{first['method']}-{sections}"
+    argv = ["errorbudget", "section-verdicts", *(str(f) for f in files)]
+    for key, flag in zip(COST_NAMES, ("wrong-accept", "wrong-reject", "more-imaging"), strict=True):
+        argv += [f"--cost-{flag}", str(costs[key])]
+
+    def work() -> dict:
+        from errorbudget.crops import _file_hash
+
+        return {
+            **between(found, costs),
+            "files": [{"file": Path(f).name, "sha256": _file_hash(Path(f))} for f in files],
+        }
+
+    return recorded(name, argv, work, results)
+
+
+def verdicts_summary(found: dict) -> str:
+    """The result of `between` as a few lines: Prediction 3, and how many verdicts were made."""
+    score = found["prediction_3"]
+    lines = [
+        f"sections {', '.join(found['sections'])}: k = {found['k']:g}, range method "
+        f"{found['method']}, {found['repeats']} repeats, seed {found['seed']}",
+        score["sentence"]
+        if score.get("scored") is not False
+        else "Prediction 3 is not scored from these files: " + "; ".join(score["problems"]) + ".",
+        f"{len(found['verdicts'])} verdicts between sections (class by number of crops), "
+        f"{len(found['skipped'])} pairs skipped ({found['words']}).",
+    ]
+    return "\n".join(lines)
