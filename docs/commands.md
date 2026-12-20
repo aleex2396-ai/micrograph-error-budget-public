@@ -17,7 +17,7 @@ uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: e
 uv run errorbudget coarsen-read initial cycled stored --length 2026-12-20    # the same reading with the alternative way of measuring length, written to its own file; with no `--length` the length is 2026-12-18, which every earlier result used (limits of 2026-12-20 in docs/checks.md)
 uv run errorbudget coarsen-read initial cycled stored --retrained    # the same, and beside it (not scoring) each section's models retrained at 45 and 90 nm, those that exist, read the coarse image itself; written to `coarsen-read-retrained.json`, or with `--length 2026-12-20` to `coarsen-read-length-2026-12-20-retrained.json`
 uv run errorbudget read-conditions initial cycled stored --seed 0    # each held-out model reads its section under the fixed list of image conditions (blur, noise, low contrast, streaks, stripes, pairs); ratios to full sharpness, no limit; seed has no default
-uv run errorbudget detect-conditions initial cycled --layout-only    # how many real cracks stand alone, per width, and how long the reading of how often real and drawn cracks are still found under every condition would take, and the share of the cracks read if that passes two hours; loads no model, writes nothing; the stored section is refused; the reading itself is `detect-conditions initial cycled --seed 0` (see docs/image-quality.md, "Real and drawn cracks under the same conditions"; not yet read)
+uv run errorbudget detect-conditions initial cycled --layout-only    # how many real cracks stand alone, per width, and how long the reading of how often real and drawn cracks are still found under every condition would take, and the share of the cracks read if that passes two hours; loads no model, writes nothing; the stored section is refused; the reading itself is `detect-conditions initial cycled --seed 0` (see docs/image-quality.md, "Real and drawn cracks under the same conditions"; recorded once on 20 December from commit `7d37068`)
 uv run errorbudget budget initial --width W --top T --bottom B --share S --seeds 0 1 2    # one error budget per measurement (area imaged, segmentation, label edges, image quality) in one table; every flag is required, there is no default layout; see docs/error-budget.md
 uv run errorbudget result-tables --out tables.md    # the tables of docs/image-quality.md as Markdown, from the results files; reads them and writes nothing into results/ (`--out` must lie outside it; `--only <name>` for one table)
 uv run errorbudget surface --out surface.md    # the recorded crack lengths turned into exposed crack surface (stereology, assumption stated), as a table; reads four results files and writes nothing into results/ (`--out` must lie outside it; `--record` would write `surface.json`, and is run once, later); see docs/failed-cell.md
@@ -68,4 +68,19 @@ uv run errorbudget map initial       # how much of every crop of a section a tra
 uv run errorbudget draw-map initial --share 0.01 --seed 0    # draw cracks to a share of the area; truth and reading per crop
 uv run errorbudget cell-timing       # time a cell model at two discharge rates
 uv run errorbudget cell-score        # every simulation of Prediction 4's rule, and its score (--loadings, --resistances: a trial)
+```
+
+### Added since the move
+
+```bash
+uv run errorbudget verify            # check the downloaded files against the published MD5s
+uv run errorbudget section-verdicts <label-draws files> --cost-wrong-accept A --cost-wrong-reject R --cost-more-imaging M    # verdicts between sections, and Prediction 3 when its three files are given; the costs have no default; writes `section-verdicts-k<k>-<method>-<sections>.json` (see docs/blind-labels.md)
+uv run errorbudget label-tables <section-verdicts file> --out tables.md    # the tables of a section-verdicts file as Markdown; writes nothing into results/
+uv run errorbudget budget-tables <budget file> --section initial --out budget.md    # the table of one recorded error budget between markers; refused when the file is of another section or another length (`--length`); writes nothing into results/
+uv run errorbudget cell-tables --out cells.md    # the tables of Prediction 4 from cell-score.json; runs no simulation and refuses a trial; writes nothing into results/
+uv run errorbudget prediction-1-tables --out prediction-1.md    # the tables of Prediction 1 from its recorded file; writes nothing into results/
+uv run errorbudget readout-tables <section-verdicts file, --k 0> --beside <the --k 1 file> --out readout.md    # the tables of docs/readout.md between markers; refuses a --k 1 file as the headline and a run that did not finish; writes nothing into results/
+uv run errorbudget shifted-verdicts initial cycled --layout-only    # how much the reading with every label edge moved would read, and how long; reads no label; the reading itself needs --k, --method, --repeats and --seed (no defaults), writes `shifted-verdicts-initial-cycled.json` (an earlier file is set aside), was recorded once, on 21 December, and compares its rows as published with the recorded section-verdicts file (see docs/error-budget.md)
+uv run errorbudget shifted-tables <shifted-verdicts file> --out shifted.md    # the tables of a shifted-verdicts file as Markdown; writes nothing into results/
+uv run errorbudget front-page-text --out front.md    # the blocks of the front page; use `--out` for a byte-for-byte copy (on Windows the screen copy has other line ends)
 ```
