@@ -596,8 +596,8 @@ def printed(found: dict) -> str:
 
 FIRST_LINE = "Provisional: limits are simulated."
 MOST_WORDS = 450
-ARRIVAL_COMMAND = "to be added"
-"""How an image is checked on arrival: the command that accepts or returns one is not yet merged."""
+ARRIVAL_COMMAND = "`errorbudget accept <image> --nm-per-px <size>`"
+"""How an image is checked on arrival: the command that accepts or returns one."""
 
 
 def _pixels_across(found: dict, entry: dict) -> str:
@@ -618,9 +618,13 @@ def _pixels_across(found: dict, entry: dict) -> str:
         for c in cracks.CLASSES
         if widths[c] is not None
     ]
+    sharp = [found["pixel"]["sections"][s]["nm_per_px"] for s in TOGETHER]
     return (
         f"At {size:g} nm{where}, a typical crack (area over length at full sharpness) is this "
-        "many pixels across: " + ", ".join(shown) + "."
+        "many pixels across: "
+        + ", ".join(shown)
+        + f". The sharp images have pixels of {coarse_reading._rounded(sum(sharp) / len(sharp), 1)}"
+        " nm."
     )
 
 
@@ -656,15 +660,13 @@ def request_text(found: dict) -> str:
     facts = disagreements(both, {s: limits(found, [s]) for s in TOGETHER})
     rows = [
         [
-            LABELS[kind],
+            f"{kind.replace('_', ' ').capitalize()} ({UNITS[kind]})",
             words(Limit(**entries[kind]["asked"]), entries[kind]["strengths"]),
             words(Limit(**entries[kind]["together"]), entries[kind]["strengths"]),
         ]
         for kind in KINDS
     ]
-    table = coarse_reading._table(
-        ["Fault", "Ask for (no stronger than)", "The two sections together"], rows
-    )
+    table = coarse_reading._table(["Fault", "Limit asked for", "The two sections together"], rows)
     low, high = coarse_reading.BAND
     lines = [
         FIRST_LINE,
@@ -674,10 +676,12 @@ def request_text(found: dict) -> str:
         "**What it is for.** Counting cracks, and measuring their length and area, in a cathode "
         "cross-section imaged with electrons.",
         "",
-        "**What is asked.** An image no worse than each limit: up to it, a trained model's count, "
-        f"length and area of every crack type stayed within {low} to {high} times its reading of "
-        "the sharp image. The limit asked for is the stricter of the initial and the cycled "
-        "section read alone; the limit of the two together is beside it.",
+        "**What is asked.** An image no worse than each limit. A number is the strongest "
+        "strength read at which a trained model's count, length and area of every crack type "
+        f'stayed within {low} to {high} times its reading of the sharp image; "below" means '
+        "even the weakest strength read failed, so the sharp images' own quality is asked; "
+        '"at least" means none failed. Each limit is the stricter of the initial and the cycled '
+        "section read alone; the two together are beside it.",
         "",
         table,
         "",
@@ -701,21 +705,21 @@ def request_text(found: dict) -> str:
     for pair in pairs(found):
         lines.append(
             f"- {' with '.join(pair['steps']).capitalize()}: {pair['outside']} of "
-            f"{pair['cells']} measures outside the band, {pair['outside_each_part_holds']} of "
-            "them where each part alone holds."
+            f"{pair['cells']} measures outside the band, {pair['outside_each_part_holds']} "
+            "where each part alone holds."
         )
     shown = ", ".join(f"{s} {facts['counts'][s]} of {facts['compared'][s]}" for s in TOGETHER)
     example = _example(facts, both["strengths"])
     lines += [
         "",
-        "**The sections do not always agree.** Cells where a section's own limit is stricter than "
-        f"the limit of the two together: {shown}."
-        + ("" if example is None else f" For example, {example}."),
+        "**The sections can disagree.** Cells where a section's own limit is stricter than "
+        f"the limit of the two together: {shown}." + ("" if example is None else f"; {example}."),
         "",
         "**What this does not cover.** Beam energy, dose and polishing. The faults are simulated "
-        "on published images; they are not a worse microscope. One model and one seed of the "
-        "random faults were read for each section.",
+        "on published images, not a worse microscope. One model and one seed of the "
+        "random faults were read per section.",
         "",
-        f"**How an image is checked on arrival.** The command that does it is {ARRIVAL_COMMAND}.",
+        f"**How an image is checked on arrival.** The command that does it is {ARRIVAL_COMMAND}; "
+        "it does not check streaks.",
     ]
     return "\n".join(lines) + "\n"
