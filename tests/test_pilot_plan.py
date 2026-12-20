@@ -5,7 +5,8 @@ command is run. Every rule is a function of text, tried on built text as well as
 pages, so that each can fail:
 
 1. Neither page holds a figure typed in prose. Allowed, and nothing else: text in backticks (a
-   file name, a command, a phrase copied from another page), the target of a link, a date
+   command, a file name, or a phrase of at least three words copied from another page; a figure
+   alone in backticks is still a figure), the target of a link, a date
    ("21 December 2026", "December 2026"), the name of a prediction or a study ("Prediction 2",
    "Study 1"), and a section or point number ("section 8", "point 4").
 2. Every link of the reasons file reaches a page and a heading that exist; every entry has the
@@ -32,6 +33,9 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"`([^`]+)`")
 PLAN_WORDS = 550
 REASONS_WORDS = 1700
+QUOTE_WORDS = 3  # a copied phrase is at least this many words; commands and file names are exempt
+COMMANDS = ("errorbudget", "python", "uv", "git", "pytest", "ruff")
+FILE_NAME = re.compile(r"[\w.\-]+\.(?:md|py|json|toml|txt|csv|yml|yaml)")
 PARTS = ["Choice", "Else considered", "Why it lost", "Where stated"]
 PLAN_PARTS = [
     "Who supplies what",
@@ -46,11 +50,27 @@ ROLES = {"Partner", "Analyst", "Labeller", "Second labeller"}
 # ---------------------------------------------------------------- the rules, as functions of text
 
 
+def is_command_or_file(code: str) -> bool:
+    """Text in backticks that is a command (or an option of one) or a file name or path."""
+    words = code.split()
+    if not words:
+        return False
+    if words[0].startswith("--") or words[0] in COMMANDS:
+        return True
+    return len(words) == 1 and ("/" in code or bool(FILE_NAME.fullmatch(code)))
+
+
+def is_quotable(code: str) -> bool:
+    """Backticked text that may stand without being counted as a figure or a thin quote: a
+    command or file name, or a phrase of at least QUOTE_WORDS words."""
+    return is_command_or_file(code) or len(code.split()) >= QUOTE_WORDS
+
+
 def figures_in_prose(text: str) -> list[str]:
     """The digits left once the allowed text is taken out (see the module's first rule)."""
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     text = re.sub(r"```.*?```", "", text, flags=re.S)
-    text = re.sub(r"`[^`]*`", "", text)
+    text = re.sub(r"`([^`]*)`", lambda m: "" if is_quotable(m.group(1)) else m.group(1), text)
     text = re.sub(r"\]\([^)]*\)", "]", text)
     text = re.sub(rf"\b(?:\d{{1,2}} )?(?:{MONTHS}) (?:19|20)\d\d\b", "", text)
     text = re.sub(r"\b(?:Prediction|Study) \d\b|\b[Ss]ection \d+\b|\bpoint \d+\b", "", text)
@@ -144,7 +164,9 @@ def entry_problems(text: str, base: Path = DOCS) -> list[str]:
             if t and (base / t).is_file()
         ]
         for phrase in CODE.findall(" ".join(cells[:3])):
-            if " ".join(phrase.split()) not in " ".join(pages):
+            if not is_quotable(phrase):
+                bad.append(f"quote too short: {phrase} ({label})")
+            elif " ".join(phrase.split()) not in " ".join(pages):
                 bad.append(f"phrase not on a linked page: {phrase} ({label})")
     return bad
 
@@ -201,8 +223,16 @@ def test_the_figure_rule_lets_names_code_links_and_dates_through_and_finds_a_typ
         "The year 2048.",
         "Three days, 14 in all.",
         "Ends in 2026.",
+        "It held in `88%` of repeats.",
+        "Only `3` sections.",
+        "Held in `88% of`.",
     ):
         assert figures_in_prose(allowed + typed), typed
+    for kept in (
+        "Run `--k 0` and `errorbudget coverage --repeats 2000`.",
+        "See `results/plan.json`.",
+    ):
+        assert figures_in_prose(allowed + kept) == [], kept
 
 
 @pytest.mark.parametrize("path", [PLAN, REASONS], ids=lambda p: p.name)
@@ -240,20 +270,33 @@ def test_2_every_link_of_the_reasons_file_reaches_a_page_and_a_heading_that_exis
 
 def built_entries(extra: str = "") -> str:
     head = "| " + " | ".join(PARTS) + " |\n| --- | --- | --- | --- |\n"
-    return head + "| The choice `a phrase`. | Else. | Lost. | [p](a.md#top) |\n" + extra + "\n"
+    return head + "| The choice `a phrase of`. | Else. | Lost. | [p](a.md#top) |\n" + extra + "\n"
 
 
 def test_an_entry_missing_a_part_a_link_or_a_copied_phrase_is_found(tmp_path):
-    (tmp_path / "a.md").write_text("# Top\n\nHere is **a phrase** of the page.\n", encoding="utf-8")
+    (tmp_path / "a.md").write_text("# Top\n\nHere is **a phrase of** the page.\n", encoding="utf-8")
     assert entry_problems(built_entries(), tmp_path) == []
     assert entry_problems(built_entries("| Only three | parts | here |"), tmp_path) != []
     assert entry_problems(built_entries("| A | B | | [p](a.md) |"), tmp_path) != []
     assert entry_problems(built_entries("| A | B | C | no link |"), tmp_path) != []
-    assert entry_problems(built_entries("| A `not there` | B | C | [p](a.md) |"), tmp_path) != []
+    assert (
+        entry_problems(built_entries("| A `not on any page` | B | C | [p](a.md) |"), tmp_path) != []
+    )
     assert entry_problems("no table at all", tmp_path) == ["no entries"]
 
 
-def test_2_the_reasons_file_is_about_1500_words_and_at_most_1700():
+def test_a_quote_of_one_or_two_words_is_found_and_a_command_or_file_name_is_not(tmp_path):
+    (tmp_path / "a.md").write_text(
+        "# Top\n\nHere is a phrase of the page, run `--k 0`, see a.md and errorbudget coverage.\n",
+        encoding="utf-8",
+    )
+    assert entry_problems(built_entries("| A `a` | B | C | [p](a.md) |"), tmp_path) != []
+    assert entry_problems(built_entries("| A `of the` | B | C | [p](a.md) |"), tmp_path) != []
+    for kept in ("`a phrase of`", "`--k 0`", "`a.md`", "`errorbudget coverage`"):
+        assert entry_problems(built_entries(f"| A {kept} | B | C | [p](a.md) |"), tmp_path) == []
+
+
+def test_2_the_reasons_file_is_at_most_1700_words():
     assert words_of("a " * REASONS_WORDS) == REASONS_WORDS
     assert words_of("a " * (REASONS_WORDS + 1)) > REASONS_WORDS
     assert words_of(page(REASONS)) <= REASONS_WORDS
