@@ -55,13 +55,13 @@ uv run errorbudget cell-score        # every simulation of Prediction 4's rule, 
 
 ```bash
 uv run errorbudget verify            # check the downloaded files against the published MD5s
-uv run errorbudget section-verdicts <label-draws files> --cost-wrong-accept A --cost-wrong-reject R --cost-more-imaging M    # verdicts between sections, and Prediction 3 when its three files are given; the costs have no default (see docs/blind-labels.md)
+uv run errorbudget section-verdicts <label-draws files> --cost-wrong-accept A --cost-wrong-reject R --cost-more-imaging M    # verdicts between sections, and Prediction 3 when its three files are given; the costs have no default; writes `section-verdicts-k<k>-<method>-<sections>.json` (see docs/blind-labels.md)
 uv run errorbudget label-tables <section-verdicts file> --out tables.md    # the tables of a section-verdicts file as Markdown; writes nothing into results/
 uv run errorbudget budget-tables <budget file> --section initial --out budget.md    # the table of one recorded error budget between markers; refused when the file is of another section or another length (`--length`); writes nothing into results/
 uv run errorbudget cell-tables --out cells.md    # the tables of Prediction 4 from cell-score.json; runs no simulation and refuses a trial; writes nothing into results/
 uv run errorbudget prediction-1-tables --out prediction-1.md    # the tables of Prediction 1 from its recorded file; writes nothing into results/
 uv run errorbudget readout-tables <section-verdicts file, --k 0> --beside <the --k 1 file> --out readout.md    # the tables of docs/readout.md between markers; refuses a --k 1 file as the headline and a run that did not finish; writes nothing into results/
-uv run errorbudget shifted-verdicts initial cycled --layout-only    # how much the reading with every label edge moved would read, and how long; reads no label; the reading itself needs --k, --method, --repeats and --seed (no defaults), is recorded once and compares its rows as published with the recorded section-verdicts file (see docs/error-budget.md)
+uv run errorbudget shifted-verdicts initial cycled --layout-only    # how much the reading with every label edge moved would read, and how long; reads no label; the reading itself needs --k, --method, --repeats and --seed (no defaults), writes `shifted-verdicts-initial-cycled.json` (an earlier file is set aside), was recorded once, on 21 December, and compares its rows as published with the recorded section-verdicts file (see docs/error-budget.md)
 uv run errorbudget shifted-tables <shifted-verdicts file> --out shifted.md    # the tables of a shifted-verdicts file as Markdown; writes nothing into results/
 uv run errorbudget front-page-text --out front.md    # the blocks of the front page; use `--out` for a byte-for-byte copy (on Windows the screen copy has other line ends)
 ```

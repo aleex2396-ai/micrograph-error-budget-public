@@ -970,7 +970,8 @@ written.
 
 **What each row says.** Each row also says whether its answer at any tolerance differs from the base's answer at that
 tolerance (both sections re-drawn, no shift), and which tolerances. The same comparison with the published labels as
-they are is in the results file (`differs_from_published`), not in the tables. Every corrected total is corrected towards the dataset's published labels, not towards the truth.
+they are is in the results file (`differs_from_published`), not in the tables.
+Every corrected total is corrected towards the dataset's published labels, not towards the truth.
 
 <!-- table: shifted verdicts, in-grain -->
 | Labels | Initial: corrected total, share of the set's area (95% range) | Cycled: corrected total, share of the set's area (95% range) | Ratio cycled over initial (95% range) | Answer at 10% | Answer at 20% | Answer at 30% | Answer at 50% | Repeats giving the base's answer at 20% | Differs from zero shift |

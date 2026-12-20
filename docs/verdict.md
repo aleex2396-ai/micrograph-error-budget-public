@@ -112,7 +112,8 @@ the labelled crops alone, weighted back by their odds (`--k 0`), with the `log-t
 pair of sections is compared as two sections, never as two kinds of cell. "Cannot tell" is a result.
 
 Whether these verdicts change when the label edges move is answered in
-[`error-budget.md`](error-budget.md#does-the-verdict-change-when-label-edges-move), under "Does the verdict change when label edges move?".
+[`error-budget.md`](error-budget.md#does-the-verdict-change-when-label-edges-move), under
+"Does the verdict change when label edges move?".
 
 ### The verdicts, from the first draw
 
@@ -190,7 +191,8 @@ The figures in the paragraph above come from a single draw: the first of the 2,0
 plan (section 7, point 1) fixes it. For the initial and the cycled section, all classes together, that draw's range is
 narrower than almost every other repeat's, so its answer is not what a reader should expect from a draw of that
 size; the shares over the repeats, in the next table, are the expected answer. The score of Prediction 3 does not
-change, because the plan fixed it on the first draw.
+change: the plan scores it on the median width of the range over the
+2,000 repeats (section 5, point 5), not on this draw.
 
 ### How many crops would settle it
 
