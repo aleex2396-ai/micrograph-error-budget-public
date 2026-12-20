@@ -508,16 +508,13 @@ def test_the_prediction_2_reading_gives_the_result_it_gave_before_conditions_wer
     """The hashes were computed on `main` (commit ecf71b7) by the same fixture, before any change.
 
     They fix every field of the result of `run` on a stand-in reader (grid, the three sections'
-    totals at full sharpness and at each size, both ways, the score) and the printed table. The
-    length is named: "2026-12-18" is the measurement `main` had then.
+    totals at full sharpness and at each size, both ways, the score) and the printed table.
     """
     monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
     lay_models(tmp_path / "results")
     lengths = {"initial": 20, "cycled": 30, "stored": 40}
     built(monkeypatch, {s: pinned_image(n) for s, n in lengths.items()}, numbers=(0, 1, 2, 32, 66))
-    result = coarse_reading.run(
-        list(cracks.SECTIONS), load=lambda s, f: stand_in, length="2026-12-18"
-    )
+    result = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in)
     assert result["sections"]["initial"]["tiles_used"] == 3  # tiles 0, 2 and 66
     assert output_hash(result) == PINNED_RESULT_HASH
     assert output_hash(coarse_reading.table(result)) == PINNED_TABLE_HASH
@@ -535,22 +532,21 @@ PINNED_DIAGONAL_RESULT_HASH = "a3b3888175c7406101150c41e63deccdc1df6aaf5a53320ee
 
 
 def test_the_prediction_2_reading_with_the_length_of_20_december_is_pinned(monkeypatch, tmp_path):
-    """A second pinned reading, on diagonal bands, of the length "2026-12-20" (recomputed when
-    that length changed to screen with `lee` and answer with `thin`; the first pin was
-    02141fb6a711...). The bands are read at about half their length by "2026-12-18"; the
-    default and "2026-12-20" are the same measurement; the totals differ only in length."""
+    """A second pinned reading, on diagonal bands, of the length "2026-12-20", which is named. The
+    bands are read at about half their length by "2026-12-18", which is the default; the totals
+    of the two differ only in length."""
     monkeypatch.setattr(paths, "RESULTS", tmp_path / "results")
     lay_models(tmp_path / "results")
     lengths = {"initial": 20, "cycled": 25, "stored": 30}
     built(monkeypatch, {s: diagonal_image(n) for s, n in lengths.items()}, numbers=(0, 1, 32))
-    new = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in)
+    default = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in)
     named = coarse_reading.run(
         list(cracks.SECTIONS), load=lambda s, f: stand_in, length="2026-12-20"
     )
     old = coarse_reading.run(list(cracks.SECTIONS), load=lambda s, f: stand_in, length="2026-12-18")
-    assert output_hash(new) == output_hash(named) == PINNED_DIAGONAL_RESULT_HASH
-    assert output_hash(new) != output_hash(old)
-    sharp_new = new["totals"]["full_sharpness"]["in_grain"]
+    assert output_hash(named) == PINNED_DIAGONAL_RESULT_HASH
+    assert output_hash(default) == output_hash(old) != output_hash(named)
+    sharp_new = named["totals"]["full_sharpness"]["in_grain"]
     sharp_old = old["totals"]["full_sharpness"]["in_grain"]
     assert sharp_old["length_nm"] < 0.6 * sharp_new["length_nm"]
     assert sharp_new["area_nm2"] == sharp_old["area_nm2"] and sharp_new["count"] == 3
@@ -571,21 +567,10 @@ def test_the_command_writes_its_result_through_the_results_file_and_prints_the_t
     monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setattr(paths, "RESULTS", tmp_path)
-    asked = []
-
-    def fake(sections, length):
-        asked.append(length)
-        return fake_result()
-
-    monkeypatch.setattr(coarse_reading, "run", fake)
+    monkeypatch.setattr(coarse_reading, "run", lambda sections: fake_result())
     assert cli.main(["coarsen-read", "initial", "cycled", "stored"]) == 0
-    written = json.loads(
-        (tmp_path / "coarsen-read-length-2026-12-20.json").read_text(encoding="utf-8")
-    )
-    assert (
-        written["command"] == "errorbudget coarsen-read initial cycled stored --length 2026-12-20"
-    )
-    assert asked == ["2026-12-20"] and written["result"]["length"] == "2026-12-20"
+    written = json.loads((tmp_path / "coarsen-read.json").read_text(encoding="utf-8"))
+    assert written["command"] == "errorbudget coarsen-read initial cycled stored"
     assert written["exit_code"] == 0
     assert written["result"]["score"]["types_passing"] == 2
     for key in ("commit", "start", "end", "output_sha256"):
@@ -593,6 +578,34 @@ def test_the_command_writes_its_result_through_the_results_file_and_prints_the_t
     shown = capsys.readouterr().out
     assert "Prediction 2 is met" in shown
     assert "in_grain" in shown and "hairline" in shown and "open" in shown
+
+
+def test_the_command_records_the_length_it_used_and_names_the_file_for_any_but_the_default(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    asked = []
+
+    def fake(sections, length="2026-12-18"):
+        asked.append(length)
+        return fake_result()
+
+    monkeypatch.setattr(coarse_reading, "run", fake)
+    assert cli.main(["coarsen-read", "initial", "cycled", "stored"]) == 0
+    assert asked == ["2026-12-18"]
+    written = json.loads((tmp_path / "coarsen-read.json").read_text(encoding="utf-8"))
+    assert written["result"]["length"] == "2026-12-18"
+    assert cli.main(["coarsen-read", "initial", "cycled", "stored", "--length", "2026-12-20"]) == 0
+    assert asked == ["2026-12-18", "2026-12-20"]
+    named = json.loads(
+        (tmp_path / "coarsen-read-length-2026-12-20.json").read_text(encoding="utf-8")
+    )
+    assert named["command"] == "errorbudget coarsen-read initial cycled stored --length 2026-12-20"
+    assert named["result"]["length"] == "2026-12-20"
+    assert [p.name for p in tmp_path.iterdir()] == [
+        "coarsen-read-length-2026-12-20.json",
+        "coarsen-read.json",
+    ]
 
 
 def test_the_table_says_which_way_scores_and_when_the_prediction_is_not_met():

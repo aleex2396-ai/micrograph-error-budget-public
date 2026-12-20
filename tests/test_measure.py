@@ -9,6 +9,7 @@ from errorbudget import measure as measuring
 from errorbudget.measure import LENGTHS, Crack, distance_width, measure, skeleton_length
 
 SIZE = 420
+OLD, NEW = "2026-12-18", "2026-12-20"  # the two ways the length is measured; OLD is the default
 
 
 def strip(length: float, width: float, degrees: float, shift=(0.0, 0.0)) -> np.ndarray:
@@ -135,16 +136,19 @@ def allowed_error(width: float) -> tuple[float, float]:
 
 @pytest.fixture(scope="module")
 def grid_errors() -> dict:
-    """Length over drawn length, less 1, for every case of the grid, with the default length."""
-    return {case: measure(drawn_band(*case)).length / BAND_LENGTH - 1.0 for case in grid_cases()}
+    """Length over drawn length, less 1, for every case of the grid, with "2026-12-20"."""
+    return {
+        case: measure(drawn_band(*case), length=NEW).length / BAND_LENGTH - 1.0
+        for case in grid_cases()
+    }
 
 
 def test_the_smallest_input_found_reads_its_length():
-    """A band two pixel rows wide at 45 degrees, cut square: thinned away from one end to a
-    single pixel, so it read a length of 0 when its length is about 98."""
+    """A band two pixel rows wide at 45 degrees, cut square: "2026-12-18" thins it away from one
+    end to a single pixel and reads a length of 0 when its length is about 98."""
     i, j = np.mgrid[:80, :80]
     band = (i - j >= 0) & (i - j < 2) & (i + j >= 11) & (i + j < 150)
-    assert measure(band).length == pytest.approx(98, rel=0.10)
+    assert measure(band, length=NEW).length == pytest.approx(98, rel=0.10)
 
 
 @pytest.mark.parametrize("width", WIDTHS)
@@ -180,12 +184,12 @@ def test_the_smallest_input_found_reads_a_length_of_zero_with_the_earlier_name()
     assert measure(band, length="2026-12-20").length == pytest.approx(98, rel=0.10)
 
 
-def test_the_default_is_the_newer_name_and_an_unknown_name_is_refused():
-    assert LENGTHS == ("2026-12-18", "2026-12-20")
-    assert measuring.DEFAULT_LENGTH == "2026-12-20"
+def test_the_default_is_the_earlier_name_and_an_unknown_name_is_refused():
+    assert LENGTHS == (OLD, NEW)
+    assert measuring.DEFAULT_LENGTH == OLD
     band = drawn_band(2.83, 45, (0.1, 0.3))
-    assert measure(band) == measure(band, length="2026-12-20")
-    assert measure(band) != measure(band, length="2026-12-18")
+    assert measure(band) == measure(band, length=OLD)
+    assert measure(band) != measure(band, length=NEW)
     for unknown in ("2026-12-19", "", "thin", None):
         for call in (
             lambda u=unknown: measure(band, length=u),
@@ -195,6 +199,23 @@ def test_the_default_is_the_newer_name_and_an_unknown_name_is_refused():
         ):
             with pytest.raises(ValueError, match="length must be one of"):
                 call()
+
+
+def test_with_no_length_given_everything_is_the_earlier_length_on_200_seeded_masks():
+    """`measure`, `skeleton` and `distance_width` with no length given are the same as with
+    "2026-12-18" (which the test after the next holds to `main` field for field); the default of
+    each is that name, in the signature itself."""
+    import inspect
+
+    rng = np.random.default_rng(2027)
+    for _ in range(200):
+        mask = random_mask(rng)
+        min_area = int(rng.choice([0, 1, 3, 9]))
+        assert measure(mask, min_area) == measure(mask, min_area, length=OLD)
+        assert np.array_equal(measuring.skeleton(mask), measuring.skeleton(mask, OLD))
+        assert np.array_equal(distance_width(mask), distance_width(mask, length=OLD))
+    for function in (measure, measuring.skeleton, distance_width):
+        assert inspect.signature(function).parameters["length"].default == OLD
 
 
 # `measure` and `distance_width` as they were on `main` (commit c4984ce) before the length had a
@@ -290,11 +311,11 @@ def test_each_crack_is_judged_alone_whatever_stands_beside_it():
 def test_the_width_is_read_at_the_skeleton_of_the_length_chosen():
     i, j = np.mgrid[:80, :80]
     band = (i - j >= 0) & (i - j < 2) & (i + j >= 11) & (i + j < 150)
-    assert len(distance_width(band, length="2026-12-18")) == 1
-    new = distance_width(band)
+    assert len(distance_width(band, length=OLD)) == 1
+    new = distance_width(band, length=NEW)
     assert len(new) > 60
     assert np.all((new > 1.9) & (new < 3.1))  # two rows across at 45 degrees: 1.4 wide, read 2 to 3
-    assert measuring.skeleton(band).sum() == len(new)
+    assert measuring.skeleton(band, NEW).sum() == len(new)
 
 
 def test_the_weights_of_the_steps_are_the_kulpa_constants_and_are_not_changed():
@@ -320,12 +341,26 @@ def test_the_module_text_quotes_the_20_position_table_of_every_width_over_this_s
         assert stated[f"{width:g}"] == [f"{x:+.1%}" for x in figures]
 
 
+def test_the_module_text_states_the_limits_of_the_newer_name_and_why_the_earlier_is_the_default():
+    text = " ".join((measuring.__doc__ or "").split())
+    for stated in (
+        "Why the earlier length remains the default",
+        "no thinning measured here is right everywhere",
+        "the earlier one is what every earlier result used",
+        "about 4.5 to 6 px wide and under 45 px long, can still read up to 28% short",
+        "0.6% above at the median",
+        "about 4% at the median",
+        "What it costs",
+        "`--length 2026-12-20`",
+    ):
+        assert stated in text, stated
+
+
 def test_a_crack_the_screen_passes_keeps_its_earlier_length_and_one_it_stops_gets_the_longer():
     """On the cracks of random masks and the shapes above, each alone: where the earlier length is
-    at least `SCREEN` times the `lee` length the default equals it to the last digit; where it is
-    under, the default is the longer of the earlier and the `thin` length, and never the `lee`
-    length. No constant for the earlier rule (a crack read under 0.75 of `lee` is read by `lee`)
-    remains."""
+    at least `SCREEN` times the `lee` length "2026-12-20" equals it to the last digit; where it is
+    under, it is the longer of the earlier and the `thin` length, and never the `lee` length.
+    No constant for the earlier rule (a crack read under 0.75 of `lee` is read by `lee`) remains."""
     assert measuring.SCREEN == 0.95 and not hasattr(measuring, "COLLAPSED")
     rng = np.random.default_rng(31)
     masks = [random_mask(rng) for _ in range(60)]
@@ -335,9 +370,9 @@ def test_a_crack_the_screen_passes_keeps_its_earlier_length_and_one_it_stops_get
         labelled, count = ndimage.label(mask, structure=np.ones((3, 3), bool))
         for number in range(1, count + 1):
             crack = labelled == number
-            old = measure(crack, length="2026-12-18").length
+            old = measure(crack, length=OLD).length
             lee = skeleton_length(skeletonize(crack, method="lee"))
-            new = measure(crack).length
+            new = measure(crack, length=NEW).length
             if old >= measuring.SCREEN * lee:
                 assert new == old
                 kept += 1
@@ -354,17 +389,19 @@ def test_a_crack_widened_by_half_a_pixel_is_not_read_long():
     """Why the lee skeleton is not taken wherever it is longer: on this crack, drawn 80 long and
     1.2 wide and then widened by half a pixel (as tests/test_edges.py does), its centre line
     zigzags, with 37 diagonal steps where the other thinnings have 13, and reads 8% to 12% long.
-    The default is within 1% of "2026-12-18" and within 5% of the drawn length."""
+    "2026-12-20" is within 1% of "2026-12-18" and within 5% of the drawn length."""
     from errorbudget.edges import shift_edges
 
     for phase in ((0.37, 0.21), (0.11, 0.29), (0.13, 0.71)):
         narrow = drawn_band(1.2, 10, phase)
         wide = shift_edges(narrow, 0.5) >= 0.5
-        old = measure(wide, length="2026-12-18").length
+        old = measure(wide, length=OLD).length
         assert skeleton_length(skeletonize(wide, method="lee")) > 1.08 * old
-        assert measure(wide).length == pytest.approx(old, rel=0.01)
-        assert measure(wide).length == pytest.approx(BAND_LENGTH, rel=0.05)
-        assert measure(wide).length / measure(narrow).length == pytest.approx(1.0, abs=0.05)
+        assert measure(wide, length=NEW).length == pytest.approx(old, rel=0.01)
+        assert measure(wide, length=NEW).length == pytest.approx(BAND_LENGTH, rel=0.05)
+        assert measure(wide, length=NEW).length / measure(narrow, length=NEW).length == (
+            pytest.approx(1.0, abs=0.05)
+        )
 
 
 # ---------------------------------------------------------------- cracks that taper, bend or branch
@@ -474,16 +511,16 @@ PLACES = tuple(
 @pytest.mark.parametrize("place", PLACES, ids=lambda p: f"at {p[0]},{p[1]}")
 @pytest.mark.parametrize("name", SHAPES)
 def test_a_tapered_crack_an_l_and_a_y_read_within_15_per_cent_of_their_length(name, place):
-    """Each shape at eight places on the pixel grid, with the default length. With "2026-12-18"
-    the three shapes read 33%, 30% and 25% short at some of the places; the default is 6% to 11%
-    short on all (the skeleton stops about a width short of an end)."""
+    """Each shape at eight places on the pixel grid, with "2026-12-20". With "2026-12-18" the three
+    shapes read 33%, 30% and 25% short at some of the places; "2026-12-20" is 6% to 11% short on
+    all (the skeleton stops about a width short of an end)."""
     draw, true = SHAPES[name]
-    assert measure(draw(place)).length == pytest.approx(true, rel=0.15)
+    assert measure(draw(place), length=NEW).length == pytest.approx(true, rel=0.15)
 
 
 def test_the_earlier_name_reads_each_of_the_three_shapes_a_fifth_or_more_short_somewhere():
     for name, (draw, true) in SHAPES.items():
-        worst = min(measure(draw(p), length="2026-12-18").length / true - 1 for p in PLACES)
+        worst = min(measure(draw(p), length=OLD).length / true - 1 for p in PLACES)
         assert worst < -0.20, name
 
 
@@ -502,7 +539,9 @@ def tapered_cracks(seed: int, count: int):
 def test_200_tapered_cracks_at_45_and_135_degrees_are_none_more_than_25_per_cent_off():
     """The worst of the 200 measured is 18.7% short (and every one reads short: the least short
     is 5.0%), so this asserts 19.7% short, one point more, and 4.0% short at the other end."""
-    errors = np.array([measure(m).length / true - 1 for m, true in tapered_cracks(2045, 200)])
+    errors = np.array(
+        [measure(m, length=NEW).length / true - 1 for m, true in tapered_cracks(2045, 200)]
+    )
     assert len(errors) == 200
     assert np.all(np.abs(errors) < 0.25)
     assert errors.min() > -0.197
@@ -521,15 +560,15 @@ def blobby_masks(seed: int, count: int):
 
 def test_a_small_blob_does_not_change_300_blobby_masks_and_two_squares():
     """300 masks of 128 x 128 (`blobby_masks`): Gaussian-smoothed noise, sigma 2 to 3 px, cut at 0.8
-    of its standard deviation, so blobs of 3 to 20 px. The total length with the default over the
+    of its standard deviation, so blobs of 3 to 20 px. The total length with "2026-12-20" over the
     total with "2026-12-18": the median of the 300 is 1.0059, the largest 1.0322 (so 1.0372 is
-    asserted, 0.5 point more). How much the default
-    reads a blob longer depends on the blobs: smaller, sparser ones are read longer (a cut at 1.5
-    standard deviations of noise of sigma 1.5, median blob 3 px across, reads 4% longer at the
-    median), larger and denser ones less (1.0000 for sigma 4)."""
+    asserted, 0.5 point more). How much "2026-12-20" reads a blob longer depends on the blobs:
+    smaller, sparser ones are read longer (a cut at 1.5 standard deviations of noise of sigma 1.5,
+    median blob 3 px across, reads 4% longer at the median), larger and denser ones less (1.0000
+    for sigma 4)."""
     ratios, extents = [], []
     for mask in blobby_masks(2046, 300):
-        old, new = measure(mask, length="2026-12-18"), measure(mask)
+        old, new = measure(mask, length=OLD), measure(mask, length=NEW)
         assert (new.count, new.area) == (old.count, old.area)
         ratios.append(new.length / old.length)
         found = ndimage.find_objects(ndimage.label(mask, structure=np.ones((3, 3)))[0])
@@ -542,7 +581,7 @@ def test_a_small_blob_does_not_change_300_blobby_masks_and_two_squares():
     for side in (2, 3):
         square = np.zeros((12, 12), bool)
         square[4 : 4 + side, 4 : 4 + side] = True
-        assert measure(square) == measure(square, length="2026-12-18")
+        assert measure(square, length=NEW) == measure(square, length=OLD)
 
 
 def bent(centre, radius, begin, sweep, width):
@@ -583,11 +622,11 @@ def gently_bent_cracks(seed: int, count: int):
 
 
 def test_a_healthy_crack_is_not_changed_300_straight_and_gently_bent_ones():
-    """None of the 300 read differently with the default (0 of 300), and the test allows 3 of 300;
-    where one did differ, the default must be the nearer to the true length."""
+    """None of the 300 read differently with "2026-12-20" (0 of 300), and the test allows 3 of 300;
+    where one did differ, "2026-12-20" must be the nearer to the true length."""
     same, nearer, differing = 0, 0, 0
     for mask, true in gently_bent_cracks(2047, 300):
-        old, new = measure(mask, length="2026-12-18"), measure(mask)
+        old, new = measure(mask, length=OLD), measure(mask, length=NEW)
         if new.length == old.length:
             same += 1
         else:
@@ -598,50 +637,61 @@ def test_a_healthy_crack_is_not_changed_300_straight_and_gently_bent_ones():
     assert nearer == differing
 
 
-# The stated error of the length over drawn straight bands, over this sweep: every width below,
-# every angle from 0 to 90 degrees in steps of 5, five places on the pixel grid (the first five
-# of the twenty `random_places` gives), ends square. Per width: the worst error short, the worst
-# long and the mean, raw (length over drawn length, less 1), then the same with one width added to
-# the length for the ends (a skeleton stops about half a width short of each end).
+# The stated error of the length ("2026-12-20") over drawn straight bands, over this sweep: every
+# width below, every angle from 0 to 90 degrees in steps of 5, a number of seeded places on the
+# pixel grid and one more place, `VERTICAL_AT_HALF`, ends square. Per width: the worst error
+# short, the worst long and the mean, raw (length over drawn length, less 1), then the same with
+# one width added to the length for the ends (a skeleton stops about half a width short of each
+# end).
 SWEEP_WIDTHS = (1, 1.2, 1.41, 2, 2.5, 2.83, 3, 4, 4.24, 5, 6)
 SWEEP_PLACES = 5
+VERTICAL_AT_HALF = (0.75, 0.0)
+"""The place that the seeded ones missed: a band along a pixel column (90 degrees) whose edges lie
+on pixel centres across, (rows, columns). A band 2 px wide there reads 9.94% short, which no
+seeded place had shown (8.04%). It is a place of every sweep, added to the seeded ones."""
 
 
 def random_places(count: int) -> np.ndarray:
-    return np.random.default_rng(45).uniform(0, 1, (20, 2))[:count]
+    """The first `count` of 20 seeded places, then `VERTICAL_AT_HALF`."""
+    seeded = np.random.default_rng(45).uniform(0, 1, (20, 2))[:count]
+    return np.vstack([seeded, VERTICAL_AT_HALF])
 
 
 SWEPT = {
-    # width: (worst short, worst long, mean) raw, then the same with one width added
-    1: (-0.0899, 0.0149, -0.0210, -0.0799, 0.0249, -0.0110),
-    1.2: (-0.0899, 0.0178, -0.0204, -0.0779, 0.0298, -0.0084),
-    1.41: (-0.0804, 0.0188, -0.0201, -0.0663, 0.0329, -0.0060),
-    2: (-0.0804, 0.0178, -0.0235, -0.0604, 0.0378, -0.0035),
-    2.5: (-0.0804, 0.0178, -0.0237, -0.0554, 0.0428, 0.0013),
+    # width: (worst short, worst long, mean) raw, then the same with one width added. This is the
+    # sweep this suite runs: 19 angles x (5 seeded places and VERTICAL_AT_HALF)
+    1: (-0.0899, 0.0178, -0.0208, -0.0799, 0.0278, -0.0108),
+    1.2: (-0.0899, 0.0178, -0.0207, -0.0779, 0.0298, -0.0087),
+    1.41: (-0.0822, 0.0188, -0.0206, -0.0681, 0.0329, -0.0065),
+    2: (-0.0994, 0.0178, -0.0235, -0.0794, 0.0378, -0.0035),
+    2.5: (-0.0804, 0.0178, -0.0240, -0.0554, 0.0428, 0.0010),
     2.83: (-0.0822, 0.0283, -0.0274, -0.0539, 0.0566, 0.0009),
-    3: (-0.0994, 0.0283, -0.0271, -0.0694, 0.0583, 0.0029),
-    4: (-0.0888, 0.0312, -0.0304, -0.0488, 0.0712, 0.0096),
-    4.24: (-0.1185, 0.0188, -0.0308, -0.0761, 0.0612, 0.0116),
-    5: (-0.1144, 0.0166, -0.0337, -0.0644, 0.0666, 0.0163),
-    6: (-0.1156, 0.0702, -0.0236, -0.0556, 0.1302, 0.0364),
+    3: (-0.0994, 0.0283, -0.0274, -0.0694, 0.0583, 0.0026),
+    4: (-0.0955, 0.0312, -0.0297, -0.0555, 0.0712, 0.0103),
+    4.24: (-0.1185, 0.0188, -0.0309, -0.0761, 0.0612, 0.0115),
+    5: (-0.1144, 0.0368, -0.0321, -0.0644, 0.0868, 0.0179),
+    6: (-0.1239, 0.0702, -0.0255, -0.0639, 0.1302, 0.0345),
 }
 
 
 SWEPT_20 = {
-    # the same, over 20 places (a script run with the same code on 20 Dec 2026): this is what the
-    # text of `measure` and docs/checks.md quote. The 5 places are the first 5 of the 20, so the
-    # worst short of the 5 can be no worse than that of the 20, nor the worst long.
+    # the same over all 20 seeded places and VERTICAL_AT_HALF (a script run with the same code on
+    # 20 Dec 2026): this is what the text of `measure` and docs/checks.md quote. The 5 seeded
+    # places are the first 5 of the 20, so the worst short of the 6 can be no worse than that of
+    # the 21, nor the worst long. Against the 20 seeded places alone (the first table of this
+    # branch) two worst-short figures rose, 2 px from 8.0% to 9.9% and 6 px from 11.6% to 12.4%,
+    # and none fell.
     1: (-0.0899, 0.0178, -0.0194, -0.0799, 0.0278, -0.0094),
-    1.2: (-0.0899, 0.0178, -0.0199, -0.0779, 0.0298, -0.0079),
+    1.2: (-0.0899, 0.0178, -0.0200, -0.0779, 0.0298, -0.0080),
     1.41: (-0.0899, 0.0188, -0.0216, -0.0758, 0.0329, -0.0075),
-    2: (-0.0804, 0.0178, -0.0235, -0.0604, 0.0378, -0.0035),
-    2.5: (-0.0804, 0.0254, -0.0233, -0.0554, 0.0504, 0.0017),
+    2: (-0.0994, 0.0178, -0.0235, -0.0794, 0.0378, -0.0035),
+    2.5: (-0.0804, 0.0254, -0.0234, -0.0554, 0.0504, 0.0016),
     2.83: (-0.0862, 0.0283, -0.0268, -0.0579, 0.0566, 0.0015),
-    3: (-0.0994, 0.0283, -0.0273, -0.0694, 0.0583, 0.0027),
-    4: (-0.0966, 0.0312, -0.0308, -0.0566, 0.0712, 0.0092),
+    3: (-0.0994, 0.0283, -0.0274, -0.0694, 0.0583, 0.0026),
+    4: (-0.0966, 0.0312, -0.0306, -0.0566, 0.0712, 0.0094),
     4.24: (-0.1185, 0.0479, -0.0304, -0.0761, 0.0903, 0.0120),
-    5: (-0.1144, 0.0652, -0.0298, -0.0644, 0.1152, 0.0202),
-    6: (-0.1156, 0.1081, -0.0250, -0.0556, 0.1681, 0.0350),
+    5: (-0.1144, 0.0652, -0.0295, -0.0644, 0.1152, 0.0205),
+    6: (-0.1239, 0.1081, -0.0254, -0.0639, 0.1681, 0.0346),
 }
 
 
@@ -649,7 +699,9 @@ def swept(width: float, places: np.ndarray) -> np.ndarray:
     """The raw error of every band of one width over the angles and places given."""
     return np.array(
         [
-            measure(drawn_band(width, degrees, tuple(place), "square")).length / BAND_LENGTH - 1
+            measure(drawn_band(width, degrees, tuple(place), "square"), length=NEW).length
+            / BAND_LENGTH
+            - 1
             for degrees in range(0, 91, 5)
             for place in places
         ]
@@ -659,14 +711,55 @@ def swept(width: float, places: np.ndarray) -> np.ndarray:
 @pytest.mark.parametrize("width", SWEEP_WIDTHS)
 def test_the_stated_error_of_each_width_over_this_sweep(width):
     """The table `SWEPT`, to within a point either way. It is the sweep this suite runs: 19 angles x
-    5 places = 95 bands a width. The text of `measure` and docs/checks.md quote `SWEPT_20`, the
-    same code over 20 places (a script, 54 s), whose worst errors the 5 places cannot exceed."""
+    (5 seeded places and `VERTICAL_AT_HALF`) = 114 bands a width. The text of `measure` and
+    docs/checks.md quote `SWEPT_20`, the same code over 21 places (a script, about a minute),
+    whose worst errors these cannot exceed."""
     raw = swept(width, random_places(SWEEP_PLACES))
-    assert len(raw) == 19 * SWEEP_PLACES
+    assert len(raw) == 19 * (SWEEP_PLACES + 1)
     added = raw + width / BAND_LENGTH
     found = (raw.min(), raw.max(), raw.mean(), added.min(), added.max(), added.mean())
     for stated, measured in zip(SWEPT[width], found, strict=True):
         assert measured == pytest.approx(stated, abs=0.01)
     assert raw.mean() < 0  # the mean error of every width, raw, is short
     twenty = SWEPT_20[width]
-    assert raw.min() >= twenty[0] - 1e-4 and raw.max() <= twenty[1] + 1e-4  # a subset of the 20
+    assert raw.min() >= twenty[0] - 1e-4 and raw.max() <= twenty[1] + 1e-4  # a subset of the 21
+
+
+def test_a_vertical_band_2_px_wide_on_pixel_centres_reads_9_9_per_cent_short():
+    """The case the seeded places missed (8.04% at 2 px), now a place of the sweep."""
+    error = measure(drawn_band(2, 90, VERTICAL_AT_HALF), length=NEW).length / BAND_LENGTH - 1
+    assert error == pytest.approx(-0.0994, abs=1e-4)
+
+
+# --------------------------------------------------------------- short, wide cracks near 45 degrees
+#
+# What "2026-12-20" still gets wrong: a band 4.5 to 6 px wide and under 45 px long, near 45
+# degrees, is thinned short by `skeletonize` and by `lee` alike, so the screen does not fire.
+
+
+def short_wide_bands(seed: int, count: int):
+    """`count` straight bands 30 to 45 px long and 4.5 to 6 px wide, at angles spread over 0 to
+    180 degrees, at a random sub-pixel place, drawn by `sampled` (16 x 16 points a pixel, half
+    coverage): (mask, true length)."""
+    rng = np.random.default_rng(seed)
+    for _ in range(count):
+        degrees, length, width = rng.uniform(0, 180), rng.uniform(30, 45), rng.uniform(4.5, 6)
+        start = straight_start(MIDDLE + rng.uniform(0, 1, 2), degrees, length)
+        yield tapering_strip(start, degrees, length, width), float(length)
+
+
+def test_1000_short_wide_bands_the_worst_of_2026_12_20_is_within_30_per_cent():
+    """Measured: "2026-12-20" reads the worst of the 1,000 25.7% short and 2 of them beyond 25%
+    (0.2%), "2026-12-18" 59.3% short and 16 beyond 25% (1.6%). The bounds asserted are 30% and 1%
+    (10 of 1,000). "2026-12-18" is asserted only to have more beyond 25% than "2026-12-20", which
+    shows what the alternative buys."""
+    old, new = [], []
+    for mask, true in short_wide_bands(2048, 1000):
+        old.append(measure(mask, length=OLD).length / true - 1)
+        new.append(measure(mask, length=NEW).length / true - 1)
+    old, new = np.array(old), np.array(new)
+    assert len(new) == 1000
+    assert np.abs(new).max() <= 0.30
+    beyond_new, beyond_old = int((np.abs(new) > 0.25).sum()), int((np.abs(old) > 0.25).sum())
+    assert beyond_new <= 10
+    assert beyond_old > beyond_new

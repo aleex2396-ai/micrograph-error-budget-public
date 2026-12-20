@@ -182,7 +182,7 @@ def test_a_section_that_is_not_named_is_refused(tmp_path):
 
 
 def test_the_command_line_names_the_same_lengths_as_the_measurement():
-    assert cli.LENGTHS == LENGTHS and LENGTHS[-1] == measuring.DEFAULT_LENGTH
+    assert cli.LENGTHS == LENGTHS and LENGTHS[0] == measuring.DEFAULT_LENGTH == OLD
 
 
 @pytest.mark.parametrize(
@@ -204,7 +204,7 @@ def test_every_command_that_measures_length_takes_the_name_passes_it_on_and_reco
 ):
     asked = []
 
-    def fake(*args, length, **kwargs):
+    def fake(*args, length=OLD, **kwargs):  # as the functions are: no length is the earlier one
         asked.append(length)
         return {"stand_in": True}
 
@@ -214,13 +214,16 @@ def test_every_command_that_measures_length_takes_the_name_passes_it_on_and_reco
             monkeypatch.setattr(module, table_name, lambda found: "A TABLE")
     option = [] if given is None else ["--length", given]
     assert cli.main([*words, *option]) == 0
-    used = given or NEW  # the default is the newer name
+    used = given or OLD  # the default is the earlier name
     # the earlier name keeps the file name the earlier results have; any other gains the length
     file = name if used == OLD else f"{name}-length-{used}"
     assert [p.name for p in (tmp_path / "results").iterdir()] == [f"{file}.json"]
     written = json.loads((tmp_path / "results" / f"{file}.json").read_text(encoding="utf-8"))
     assert asked == [used]
-    assert written["command"].endswith(f"--length {used}")
+    if used == OLD:  # the command is written as `main` wrote it, which the same words re-run
+        assert "--length" not in written["command"]
+    else:
+        assert written["command"].endswith(f"--length {used}")
     assert written["result"] == {"stand_in": True, "length": used}
     assert written["exit_code"] == 0
     capsys.readouterr()
@@ -246,7 +249,7 @@ def test_a_run_with_the_newer_length_never_takes_the_file_of_an_earlier_one(
     results.mkdir()
     earlier = results / f"{name}.json"
     earlier.write_text('{"result": "scored with the earlier length"}', encoding="utf-8")
-    monkeypatch.setattr(module, function, lambda *args, length, **kwargs: {"stand_in": True})
+    monkeypatch.setattr(module, function, lambda *args, length=OLD, **kwargs: {"stand_in": True})
     for table_name in ("table", "conditions_table"):
         if hasattr(module, table_name):
             monkeypatch.setattr(module, table_name, lambda found: "A TABLE")
@@ -261,7 +264,7 @@ def test_a_run_with_the_newer_length_never_takes_the_file_of_an_earlier_one(
     assert len(list(results.glob(f"{name}-length-{NEW}.*.json"))) == 1
     # the earlier length writes the earlier name, setting aside what is there
     assert cli.main([*words, "--length", OLD]) == 0
-    assert json.loads(earlier.read_text(encoding="utf-8"))["command"].endswith(f"--length {OLD}")
+    assert "--length" not in json.loads(earlier.read_text(encoding="utf-8"))["command"]
     assert len(list(results.glob(f"{name}.*.json"))) == 1
 
 
@@ -296,7 +299,7 @@ def test_the_label_totals_of_labelled_crops_are_measured_by_the_name_given():
     default = crops.weighted_totals(labels, key)["initial"]["open"]
     assert old["length_nm"] == 0.0
     assert new["length_nm"] == pytest.approx(2.0 * nm * measure(lost, length=NEW).length)
-    assert default == new and old["area_nm2"] == new["area_nm2"]
+    assert default == old and old["area_nm2"] == new["area_nm2"]
 
 
 def test_the_check_of_the_pages_reads_widths_at_the_skeleton_of_the_length_it_is_given(
@@ -316,10 +319,10 @@ def test_the_check_of_the_pages_reads_widths_at_the_skeleton_of_the_length_it_is
         }
     )
     monkeypatch.setattr(checks, "scores", lambda: table)
-    default = checks.channels()
-    assert default["skeleton"] == NEW
+    default, new = checks.channels(), checks.channels(NEW)
+    assert default["skeleton"] == OLD and new["skeleton"] == NEW
     assert checks.channels(OLD)["skeleton"] == OLD
-    assert default["median_label_width_px"]["open"] == pytest.approx(2.0, abs=1.1)
+    assert new["median_label_width_px"]["open"] == pytest.approx(2.0, abs=1.1)
     assert default["tiles_whose_page_total_equals_the_published_class_total"] == [[3] * 3] * 3
 
 
@@ -362,7 +365,7 @@ def test_the_report_of_the_data_checks_is_named_by_the_length_it_was_made_with(
     assert [p.name for p in folder.iterdir()] == [name]
     assert json.loads(written.read_text(encoding="utf-8")) == {"counts": {"initial": 1}}
     default = checks.write_report({}, folder=folder)
-    assert default.name == "data-checks-length-2026-12-20.json"
+    assert default.name == "data-checks.json"  # the earlier length, and the earlier file name
 
 
 @pytest.mark.parametrize("given", [None, OLD, NEW])
@@ -391,7 +394,7 @@ def test_the_data_checks_command_takes_the_length_and_run_reads_the_widths_with_
         monkeypatch.setattr(checks, name, stand_in(name))
     option = [] if given is None else ["--length", given]
     assert cli.main(["check", *option]) == 0
-    length = given or NEW
+    length = given or OLD
     assert seen["channels"] == length
     assert all(seen[n] is None for n in names if n != "channels")
     written = [p.name for p in (tmp_path / "results").iterdir()]
