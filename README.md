@@ -56,7 +56,7 @@ Left: from the first of the 2000 draws, the ratio of the cycled section's crack 
 
 - [`docs/readout.md`](docs/readout.md): a mock decision for an invented buyer on two sections, with how sure it is, what to label next and what waiting costs.
 - [`docs/imaging-request.md`](docs/imaging-request.md): the one-page request for images, written from the limits found here.
-- [`docs/report.md`](docs/report.md): the report, first half: what was asked, done and found for the data and the first two studies, every figure written from a recorded file.
+- [`docs/report.md`](docs/report.md): the report: what was asked, done and found for the data and the three studies and Part B, every figure written from a recorded file.
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
 - [`docs/drawn-cracks.md`](docs/drawn-cracks.md): how test cracks are drawn, and how far they can be trusted.

@@ -1388,7 +1388,9 @@ def main(argv: list[str] | None = None) -> int:
 
         folder = Path(paths.RESULTS if args.results is None else args.results)
         out = None if args.out is None else Path(args.out).resolve()
-        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+        if out is not None and any(
+            out.is_relative_to(Path(where).resolve()) for where in (paths.RESULTS, folder)
+        ):
             print(
                 f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
             )

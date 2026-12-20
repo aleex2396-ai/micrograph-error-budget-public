@@ -18,6 +18,7 @@ run, and nothing is written into the results folder (`--out` must lie outside it
 """
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from errorbudget import (
@@ -29,8 +30,13 @@ from errorbudget import (
     limits,
     look_alikes,
     paths,
+    prediction1,
+    readout,
+    surface,
+    tables,
 )
-from errorbudget.coarse_reading import _rounded
+from errorbudget import cell as cellmodel
+from errorbudget.coarse_reading import _rounded, two
 from errorbudget.record import output_hash
 
 SECTIONS = ("initial", "cycled", "stored")
@@ -102,7 +108,7 @@ def _percent(share: float, places: int = 1, signed: bool = False) -> str:
     text = _rounded(share * 100, places)
     if text.startswith("-") and not text.strip("-0."):
         text = text[1:]
-    if signed and not text.startswith("-"):
+    if signed and not text.startswith("-") and text.strip("0."):
         text = "+" + text
     return text + "%"
 
@@ -230,6 +236,14 @@ def real_and_drawn(f: dict) -> str:
     )
 
 
+def _checked_against(statement: str) -> str:
+    """The file's statement of what the image was checked against, said so that "another
+    laboratory's images" cannot be read as where the limits came from: the limits were made on this
+    dataset's images, and it is the second image that is another laboratory's."""
+    said = statement.replace("on another laboratory's images", "on this dataset's images")
+    return said[:1].upper() + said[1:]
+
+
 def second_image(f: dict) -> str:
     seen = f[SECOND]
     made = seen["accept"]
@@ -240,7 +254,8 @@ def second_image(f: dict) -> str:
     return _bullets(
         [
             cite(
-                f"The second image, {made['statement']}, was {made['headline']}",
+                f"{_checked_against(made['statement'])}, the second image (from another "
+                f"laboratory) was {made['headline']}",
                 SECOND,
                 "accept.statement, accept.headline",
             ),
@@ -321,6 +336,21 @@ def _count_by_name(winners: list[str]) -> str:
     return ", ".join(f"{name} in {n}" for name, n in sorted(counts.items(), key=lambda x: -x[1]))
 
 
+def _apart(cases: list, winners: list[str]) -> str:
+    """The cases (section, measure, crack class) won by any line but the most common winner,
+    named when there are some: which cases are the exceptions."""
+    counts = {}
+    for name in winners:
+        counts[name] = counts.get(name, 0) + 1
+    usual = max(counts, key=lambda n: counts[n])
+    apart = [
+        f"{section} section, {measure}, {CRACK_WORDS[crack]}"
+        for (section, measure, crack, *_), name in zip(cases, winners, strict=True)
+        if name != usual
+    ]
+    return f" (the {len(apart)}: {'; '.join(apart)})" if apart else ""
+
+
 def largest_lines(f: dict) -> str:
     cases = list(_cases(f))
     every = [max(lines, key=lambda x: x["value"])["name"] for *_, lines, _ in cases]
@@ -360,7 +390,7 @@ def largest_lines(f: dict) -> str:
             ),
             cite(
                 "Leaving out the dataset's own repeat, the largest random line is: "
-                f"{_count_by_name(others)}",
+                f"{_count_by_name(others)}{_apart(cases, others)}",
                 files,
                 "result.lines",
             ),
@@ -570,6 +600,534 @@ def shifted(f: dict) -> str:
     return _bullets([summary, *items])
 
 
+# ---------------------------------------------------------------- Study 3
+
+PREDICTION_1 = "prediction-1.json"
+VERDICTS = front.FILE_NAMES["verdicts"]
+VERDICTS_K1 = "section-verdicts-k1-log-t-initial-cycled-stored.json"
+CELL_SCORE = front.FILE_NAMES["cell score"]
+SURFACE = "surface.json"
+TOLERANCE_KEY = format(choose.TOLERANCES[1], "g")
+"""20%, the tolerance the front page and the readout are given at."""
+SETTLED_AT = readout.NEEDED[0] * 100 // readout.NEEDED[1]
+"""The share of the repeats, in percent, that settles a case (`readout.NEEDED`, 4 of 5)."""
+MAKER_IMPEDANCE_OHM = 0.060
+"""The maker's upper limit of the impedance of the stored cell at 1 kHz, as the paper quotes it
+(`docs/failed-cell.md`, "What is not known about the real cell"): a different measure from a
+steady resistance. Used only for the sentence of `docs/analysis-plan.md`, section 6, point 7."""
+PLAN_RESISTANCES = (0.5, 1.0)
+"""The two resistances, in ohm, that sentence names."""
+
+
+def _lower(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
+def _word(met) -> str:
+    return "met" if met else "not met"
+
+
+def _first(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _pair(sections) -> str:
+    return " and ".join(sections)
+
+
+def _widths(values) -> str:
+    return f"{_rounded(min(values), 2)} to {_rounded(max(values), 2)}"
+
+
+def _held(pooled: dict) -> str:
+    """The share of the pooled repeats that held the true total, from the exact fraction as
+    `errorbudget prediction-1-tables` writes it (a float share can fall on the wrong side of a
+    half)."""
+    return prediction1._percent(pooled["holds"], pooled["repeats"])
+
+
+def _files_widths(share: dict, which: str) -> str:
+    return _widths([x[which]["width_median"] for x in share["files"]])
+
+
+def _tried(found: dict) -> list[int]:
+    """The numbers of crops tried, smallest first."""
+    return sorted({int(c) for part in found["corrected_totals"].values() for c in part["runs"]})
+
+
+def _tolerances(found: dict) -> list[str]:
+    return [format(t, "g") for t in found["tolerances"]]
+
+
+def _own(found: dict) -> list[dict]:
+    """The verdicts at each section's own number of crops (the first draw), pair by pair."""
+    return [v for v in found["verdicts"] if v["level"] == "scored"]
+
+
+def _answer(entry: dict, key: str) -> str:
+    return entry["first_repeat"]["answers"][key]["answer"]
+
+
+def _modal(entry: dict, key: str) -> str:
+    shares = entry["over_repeats"]["shares"][key]
+    return max(front.verdict.ANSWERS, key=lambda a: shares[a])
+
+
+def _ratio_end(value) -> str:
+    return "no upper end" if value == choose.UNBOUNDED else two(value)
+
+
+def _flip(value) -> str:
+    if value is None:
+        return "n/a"
+    return "infinite" if value == choose.UNBOUNDED else two(value)
+
+
+def _case(entry: dict) -> str:
+    return f"{_pair(entry['sections'])}, {CRACK_WORDS[entry['class']]}"
+
+
+def prediction_1(f: dict) -> str:
+    found = f[PREDICTION_1]["scored"]
+    marks, shares, settings = found["pass_marks"], found["shares"], found["settings"]
+    passing = sum(1 for s in shares if s["passes"])
+    items = [
+        cite(
+            f"Prediction 1 was {_word(found['met'])}: {passing} of {len(shares)} shares passed. "
+            "A share passes when the corrected range holds the true total in "
+            f"{_percent(marks['corrected_at_least'], 0)} to "
+            f"{_percent(marks['corrected_at_most'], 0)} of the pooled repeats and the uncorrected "
+            f"range in below {_percent(marks['uncorrected_below'], 0)}; the prediction needed "
+            f"all {len(shares)}. Each repeat drew {settings['crops']} crops, with the "
+            f"{settings['method']} range and k {settings['k']:g}",
+            PREDICTION_1,
+            "scored.pass_marks, scored.settings, scored.shares",
+        )
+    ]
+    for s in shares:
+        c, u = s["pooled"]["corrected"], s["pooled"]["uncorrected"]
+        outcome = (
+            "passes" if s["passes"] else "fails on the " + " and ".join(s["failed"]) + " range"
+        )
+        items.append(
+            cite(
+                f"At the share {s['share']:g} of the area, the corrected range held the true "
+                f"total in {_held(c)} of {c['repeats']} repeats and the "
+                f"uncorrected range in {_held(u)}, so the share {outcome}; "
+                "the median width of the range over the true total, in each of the "
+                f"{len(s['files'])} files, was {_files_widths(s, 'corrected')} for the corrected "
+                f"range and {_files_widths(s, 'uncorrected')} for the uncorrected one",
+                PREDICTION_1,
+                "scored.shares",
+            )
+        )
+    items.append(
+        cite(
+            "A repeat with no range counts as not holding the true total. The corrected range "
+            "gave none in "
+            + ", ".join(str(s["pooled"]["corrected"]["no_range"]) for s in shares)
+            + " and the uncorrected range in "
+            + ", ".join(str(s["pooled"]["uncorrected"]["no_range"]) for s in shares)
+            + f" of {shares[0]['pooled']['corrected']['repeats']} repeats, at the shares "
+            + ", ".join(format(s["share"], "g") for s in shares),
+            PREDICTION_1,
+            "scored.shares[].pooled",
+        )
+    )
+    return _bullets(items)
+
+
+def prediction_3(f: dict) -> str:
+    found = f[VERDICTS]
+    score = found["prediction_3"]
+    if score.get("scored") is False:
+        return cite(
+            "Prediction 3 was not scored: " + "; ".join(score["problems"]), VERDICTS, "prediction_3"
+        )
+    per = score["per_section"]
+    items = [
+        cite(
+            f"Prediction 3 was {_word(score['met'])}: the guided choice had the narrower range "
+            f"for {CRACK_WORDS[score['class']]} cracks in {len(score['sections_narrower'])} of "
+            f"{len(per)} sections ({', '.join(score['sections_narrower']) or 'none'}); "
+            f"{score['needed']} were needed. Narrower means a smaller median width of the 95% "
+            f"range over the {found['repeats']} repeats, for the same number of crops",
+            VERDICTS,
+            "prediction_3",
+        )
+    ]
+    for name, one in per.items():
+        less = one["narrower"] and one["guided_share_holding"] < one["random_share_holding"]
+        items.append(
+            cite(
+                f"{_first(name)} section, {one['crops']} crops: the median width was "
+                f"{tables._width(one['guided_median_width'])} pixels for the guided choice and "
+                f"{tables._width(one['random_median_width'])} for the random one, so the guided "
+                f"range was {'narrower' if one['narrower'] else 'not narrower'}; the guided range "
+                f"held the published total in {_percent(one['guided_share_holding'])} of the "
+                f"repeats and the random one in {_percent(one['random_share_holding'])}"
+                + ("; the narrower range held it less often" if less else "")
+                + f" ({choose.WORDS})",
+                VERDICTS,
+                "prediction_3.per_section",
+            )
+        )
+    return _bullets(items)
+
+
+def corrected_totals(f: dict) -> str:
+    found = f[VERDICTS]
+    items = [
+        cite(
+            "The corrected totals are made from the labelled crops alone, weighted back by "
+            f"their odds (k {found['k']:g}), with the {found['method']} range, from "
+            f"{found['repeats']} repeated draws of seed {found['seed']}; the first of the "
+            "draws gives the total and range shown first",
+            VERDICTS,
+            "k, method, repeats, seed",
+        )
+    ]
+    cells = []
+    for section, part in found["corrected_totals"].items():
+        for crops, classes in part["runs"].items():
+            cells += [(section, crops, name, cell) for name, cell in classes.items()]
+        own = min(part["runs"], key=int)
+        cell = part["runs"][own]["any"]
+        one = cell["first_repeat"]
+        if one["lower"] is None:
+            said = "no range"
+        else:
+            said = f"a 95% range of {tables._whole(one['lower'])} to {tables._end(one['upper'])}"
+        total = "no total" if one["estimate"] is None else tables._whole(one["estimate"])
+        over = cell["median_width_over_total"]
+        items.append(
+            cite(
+                f"{_first(section)} section, {own} crops, all classes together: the corrected "
+                f"total from the first draw was {total} pixels, {said}, against the published "
+                f"total of {tables._whole(cell['published_total'])} pixels; the range held the "
+                f"published total in {_percent(cell['share_holding'])} of the "
+                f"{found['repeats']} repeats, with a median width of "
+                f"{'n/a' if over is None else over if isinstance(over, str) else two(over)} "
+                "times the published total "
+                f"({choose.WORDS})",
+                VERDICTS,
+                "corrected_totals.<section>.runs.<crops>.any",
+            )
+        )
+    low = min(cells, key=lambda c: c[3]["share_holding"])
+    high = max(cells, key=lambda c: c[3]["share_holding"])
+    none = sum(1 for *_, c in cells if c["first_repeat"]["lower"] is None)
+    items.append(
+        cite(
+            f"Over the {len(cells)} combinations of section, number of crops and crack class, the "
+            f"range held the published total in {_percent(low[3]['share_holding'])} to "
+            f"{_percent(high[3]['share_holding'])} of the repeats; the lowest was "
+            f"{CRACK_WORDS[low[2]]} cracks in the {low[0]} section at {low[1]} crops; the first "
+            f"draw gave no range in {none} of them ({choose.WORDS})",
+            VERDICTS,
+            "corrected_totals",
+        )
+    )
+    return _bullets(items)
+
+
+def between_sections(f: dict) -> str:
+    found = f[VERDICTS]
+    entries = _own(found)
+    said = front.verdict.CANNOT_TELL
+    by_tolerance = []
+    for key in _tolerances(found):
+        got = [_answer(e, key) for e in entries]
+        by_tolerance.append(
+            f"at {tables._tolerance_name(key)}: "
+            + ", ".join(f'"{a}" in {got.count(a)}' for a in front.verdict.ANSWERS)
+        )
+    key = TOLERANCE_KEY
+    modal = [_modal(e, key) for e in entries]
+    cannot = [e["over_repeats"]["shares"][key][said] for e in entries]
+    items = [
+        cite(
+            f"At the sections' own numbers of crops there are {len(entries)} cases (a pair of "
+            "sections and a crack class). The answers of the first draw, counted over the cases, "
+            "were " + "; ".join(by_tolerance) + " (each case is one draw)",
+            VERDICTS,
+            "verdicts[].first_repeat.answers",
+        ),
+        cite(
+            f"Over the {found['repeats']} repeated draws, the most common answer at "
+            f'{tables._tolerance_name(key)} was "{said}" in {modal.count(said)} of '
+            f"{len(entries)} cases, and the share of the repeats that gave it ran from "
+            f"{_percent(min(cannot))} to {_percent(max(cannot))}",
+            VERDICTS,
+            "verdicts[].over_repeats.shares",
+        ),
+    ]
+    for entry in entries:
+        if _answer(entry, key) != front.verdict.REAL:
+            continue
+        first = entry["first_repeat"]
+        higher = entry["sections"][0 if first["answers"][key]["higher"] == "A" else 1]
+        flips = " and ".join(_flip(v) for v in (first["flips"]["first"], first["flips"]["second"]))
+        items.append(
+            cite(
+                f"{_first(_case(entry))}: the first draw gave a ratio of {two(first['ratio'])} "
+                f"with a range of {two(first['lower'])} to {_ratio_end(first['upper'])}, a real "
+                f"difference with the {higher} section higher at {tables._tolerance_name(key)}, "
+                f'flipping at the ratios {flips}; over the repeats the answer was "{said}" in '
+                f"{_percent(entry['over_repeats']['shares'][key][said])} of them "
+                f"({choose.WORDS})",
+                VERDICTS,
+                "verdicts[].first_repeat, verdicts[].over_repeats",
+            )
+        )
+    return _bullets(items)
+
+
+def _crops_said(crops, pair) -> str:
+    a, b = crops
+    if a == b:
+        return f"{a} crops of each section"
+    return f"{a} crops of the {pair[0]} section and {b} of the {pair[1]} section"
+
+
+def crops_to_settle(f: dict) -> str:
+    found = f[VERDICTS]
+    repeats = found["repeats"]
+    groups: dict[tuple, list] = {}
+    for entry in found["verdicts"]:
+        groups.setdefault((tuple(entry["sections"]), entry["class"]), []).append(entry)
+    items = [
+        cite(
+            "A case is settled when one decided answer (a real difference with one section "
+            f"higher, or no difference that matters) is given in at least {SETTLED_AT}% of the "
+            f'{repeats} repeats, as on the readout; "cannot tell" settles nothing. The numbers of '
+            "crops tried are " + ", ".join(str(n) for n in _tried(found)),
+            VERDICTS,
+            "verdicts[].crops, verdicts[].over_repeats.shares",
+        )
+    ]
+    for key in _tolerances(found):
+        settled = []
+        for (pair, cls), entries in groups.items():
+            rows = sorted(entries, key=lambda v: tuple(v["crops"]))
+            got = readout.settling(
+                [(v["crops"], v["over_repeats"]["shares"][key]) for v in rows], repeats
+            )
+            if got is not None:
+                crops, words, count = got
+                words = words.replace("lot A", f"the {pair[0]} section").replace(
+                    "lot B", f"the {pair[1]} section"
+                )
+                settled.append(
+                    f"{_pair(pair)}, {CRACK_WORDS[cls]}, at {_crops_said(crops, pair)} "
+                    f"({words}, in {_percent(count / repeats)} of the repeats)"
+                )
+        items.append(
+            cite(
+                f"At {tables._tolerance_name(key)}, {len(settled)} of {len(groups)} cases were "
+                f"settled within {_tried(found)[-1]} crops: "
+                + ("; ".join(settled) if settled else "none"),
+                VERDICTS,
+                "verdicts[].over_repeats.shares",
+            )
+        )
+    return _bullets(items)
+
+
+def cost_of_acting(f: dict) -> str:
+    found = f[VERDICTS]
+    costs = found["costs"]
+    entries = _own(found)
+    items = [
+        cite(
+            "The example costs are assumptions, not measurements: a wrong accept costs "
+            f"{costs['wrong_accept']:g}, a wrong reject {costs['wrong_reject']:g} and one more "
+            f"day of imaging {costs['more_imaging']:g}, in units of one more day of imaging "
+            f'(the file says: "{costs["assumption"]}")',
+            VERDICTS,
+            "costs",
+        )
+    ]
+    with_cost = [e for e in entries if e["first_repeat"].get("cost_table")]
+    for key in _tolerances(found):
+        worth = [e for e in with_cost if e["first_repeat"]["cost_table"][key]["worth_considering"]]
+        named = "; ".join(_case(e) for e in worth) or "none"
+        items.append(
+            cite(
+                f"At {tables._tolerance_name(key)}, from the first draw, more imaging was worth "
+                f"considering in {len(worth)} of the {len(with_cost)} cases that had a range "
+                f"({named}); the other {len(entries) - len(with_cost)} cases had no range and "
+                f"no cost was computed ({choose.WORDS}, with example costs)",
+                VERDICTS,
+                "verdicts[].first_repeat.cost_table",
+            )
+        )
+    return _bullets(items)
+
+
+def other_correction(f: dict) -> str:
+    found, beside = f[VERDICTS], f[VERDICTS_K1]
+    key = TOLERANCE_KEY
+    here = {(tuple(e["sections"]), e["class"]): e for e in _own(found)}
+    there = {(tuple(e["sections"]), e["class"]): e for e in _own(beside)}
+    differ = [k for k in here if _answer(here[k], key) != _answer(there[k], key)]
+    said = front.verdict.CANNOT_TELL
+    cannot = [e["over_repeats"]["shares"][key][said] for e in there.values()]
+    items = [
+        cite(
+            f"The file made with k {beside['k']:g} (shown beside, never scoring) gave, at "
+            f"{tables._tolerance_name(key)}, the same first-draw answer as the file made with "
+            f"k {found['k']:g} in {len(here) - len(differ)} of {len(here)} cases"
+            + (
+                "; the cases that differ are " + "; ".join(_case(here[k]) for k in differ)
+                if differ
+                else ""
+            )
+            + f'; the share of its repeats giving "{said}" ran from '
+            f"{_percent(min(cannot))} to {_percent(max(cannot))} ({choose.WORDS})",
+            [VERDICTS, VERDICTS_K1],
+            "verdicts[].first_repeat.answers, verdicts[].over_repeats.shares",
+        )
+    ]
+    if beside["prediction_3"].get("scored") is False:
+        items.append(
+            cite(
+                "Prediction 3 is not scored from the k "
+                f"{beside['k']:g} file, which is not the scored form",
+                VERDICTS_K1,
+                "prediction_3.scored",
+            )
+        )
+    scored = f[PREDICTION_1]["scored"]
+    low, high = (
+        scored["pass_marks"]["corrected_at_least"],
+        scored["pass_marks"]["corrected_at_most"],
+    )
+    for variant in f[PREDICTION_1]["beside"]["variants"]:
+        if variant.get("scoring_settings") or variant["label"] != f"k {beside['k']:g}":
+            continue
+        pooled = [s["pooled"]["corrected"] for s in variant["shares"]]
+        at = ", ".join(format(s["share"], "g") for s in variant["shares"])
+        inside = sum(
+            1
+            for c in pooled
+            if Decimal(str(low))
+            <= Decimal(c["holds"]) / Decimal(c["repeats"])
+            <= Decimal(str(high))
+        )
+        items.append(
+            cite(
+                f"For Prediction 1, with k {beside['k']:g} (beside, not scoring), the corrected "
+                f"range held the true total in {', '.join(_held(c) for c in pooled)} of the "
+                f"pooled repeats at the shares {at}, inside the pass mark of {_percent(low, 0)} "
+                f"to {_percent(high, 0)} at {inside} of {len(pooled)}",
+                PREDICTION_1,
+                "beside.variants",
+            )
+        )
+    return _bullets(items)
+
+
+# ---------------------------------------------------------------- Part B
+
+
+def prediction_4(f: dict) -> str:
+    result = f[CELL_SCORE]
+    score = result["score"]
+    found = cellmodel.summary(result)["ways"]
+    items = [
+        cite(
+            f"Prediction 4 was {score['verdict']}: it holds for a cell when some resistance "
+            "lands without a hold and none lands with one, and it needed "
+            f"{score['needed']} of {score['cells']} cells under each way of charging; it held "
+            "for "
+            + " and ".join(f"{w['holds']} of {w['cells']} under {way}" for way, w in found.items()),
+            CELL_SCORE,
+            "score, rows",
+        )
+    ]
+    for way, w in found.items():
+        items.append(
+            cite(
+                f"Under {way}, some resistance lands without a hold in {w['lands_without']} of "
+                f"{w['cells']} cells and some lands with a hold in {w['lands_with']} of "
+                f"{w['cells']}, so the prediction holds in {w['holds']} of {w['cells']} cells",
+                CELL_SCORE,
+                "rows",
+            )
+        )
+    if score.get("sentence"):
+        items.append(
+            cite(f'The rule\'s own sentence: "{score["sentence"]}"', CELL_SCORE, "score.sentence")
+        )
+    return _bullets(items)
+
+
+def cell_said_whatever(f: dict) -> str:
+    result = f[CELL_SCORE]
+    found = cellmodel.summary(result)["ways"]
+    landings = sum(
+        w["landings"][h] for w in found.values() for h in (cellmodel.NO_HOLD, cellmodel.HOLD)
+    )
+    empty = sum(
+        w["empty_at_c3"][h] for w in found.values() for h in (cellmodel.NO_HOLD, cellmodel.HOLD)
+    )
+    ends = [
+        v
+        for w in found.values()
+        for pair in w["lowest_highest"].values()
+        if pair is not None
+        for v in pair
+    ]
+    low, high = (cellmodel.FAST_BAND[0], cellmodel.FAST_BAND[1])
+    times = [r / MAKER_IMPEDANCE_OHM for r in PLAN_RESISTANCES]
+    return _bullets(
+        [
+            cite(
+                f"The band for the discharge at C/3 runs from {low:g}% to {high:g}% of the same "
+                "cell with no added resistance, so it reaches down to nothing, and a cell that "
+                f"delivers nothing at C/3 lands: {empty} of the {landings} resistances that "
+                "landed, over both ways of charging and both holds, delivered nothing at C/3",
+                CELL_SCORE,
+                "rows",
+            ),
+            cite(
+                f"A resistance between {PLAN_RESISTANCES[0]:g} and {PLAN_RESISTANCES[1]:g} ohm is "
+                f"{times[0]:.0f} to {times[1]:.0f} times the {MAKER_IMPEDANCE_OHM * 1000:.0f} "
+                "milliohm that the maker gives as an upper limit of the impedance at 1 kHz, a "
+                "different measure from a steady resistance; the resistances that landed in this "
+                f"run ran from {_rounded(min(ends), 3)} to {_rounded(max(ends), 3)} ohm, which is "
+                f"{min(ends) / MAKER_IMPEDANCE_OHM:.0f} to {max(ends) / MAKER_IMPEDANCE_OHM:.0f} "
+                "times it",
+                CELL_SCORE,
+                "rows",
+            ),
+        ]
+    )
+
+
+def exposed_surface(f: dict) -> str:
+    found = f[SURFACE]
+    return _bullets(
+        [
+            cite(
+                "The crack lengths already recorded are turned into the surface that the faces "
+                f"of the cracks expose, with {found['faces']} faces for each crack and a factor of "
+                f"{_rounded(found['factor'], 3)}, from the length measurement named "
+                f"{found['length']}",
+                SURFACE,
+                "length, faces, factor",
+            ),
+            cite(f"The assumption: {found['assumption'].rstrip('.')}", SURFACE, "assumption"),
+            cite(
+                f"Not computed: {_lower(found['not_computed'].rstrip('.'))}",
+                SURFACE,
+                "not_computed",
+            ),
+        ]
+    )
+
+
 # ---------------------------------------------------------------- the blocks
 
 _FRONT = tuple(front.FILE_NAMES.values())
@@ -592,6 +1150,16 @@ BLOCKS = {
     "length of 2026-12-20, beside": (_BUDGETS + _BESIDE, length_beside),
     "label edges moved, verdicts": ((SHIFTED_FILE,), shifted),
     "not measured": ((_budget_name("initial"),), not_measured),
+    "prediction 1": ((PREDICTION_1,), prediction_1),
+    "prediction 3": ((VERDICTS,), prediction_3),
+    "corrected totals": ((VERDICTS,), corrected_totals),
+    "verdicts between sections": ((VERDICTS,), between_sections),
+    "crops that would settle it": ((VERDICTS,), crops_to_settle),
+    "cost of acting now": ((VERDICTS,), cost_of_acting),
+    "the other correction, beside": ((VERDICTS, VERDICTS_K1, PREDICTION_1), other_correction),
+    "prediction 4": ((CELL_SCORE,), prediction_4),
+    "prediction 4, said whatever the score": ((CELL_SCORE,), cell_said_whatever),
+    "exposed surface": ((SURFACE,), exposed_surface),
 }
 """Each block of the report: the files it reads, and the function that writes it from them."""
 BLOCK_NAMES = tuple(BLOCKS)
@@ -653,9 +1221,60 @@ def _budget_table(section: str):
     return make
 
 
+def _read(name: str, folder: Path | None) -> dict:
+    """The `result` of one recorded file for a table: a file that is not there is a
+    `FileNotFoundError`, one that is refused is a `ValueError` with the reason."""
+    try:
+        return read_result(name, folder)
+    except Absent:
+        raise FileNotFoundError(f"no results file {name}") from None
+    except Refused as why:
+        raise ValueError(str(why)) from None
+
+
+def _verdict_table(name: str, file: str = VERDICTS):
+    def make(folder: Path | None) -> str:
+        return tables.named_tables(_read(file, folder))[name]
+
+    return make
+
+
+def _prediction_1_table(name: str):
+    def make(folder: Path | None) -> str:
+        return prediction1.tables(_read(PREDICTION_1, folder))[name]
+
+    return make
+
+
+def _cell_table(name: str):
+    def make(folder: Path | None) -> str:
+        where = Path(paths.RESULTS if folder is None else folder)
+        record = json.loads((where / CELL_SCORE).read_text(encoding="utf-8"))
+        return tables.cell_tables(cellmodel.read_score_file(record, CELL_SCORE))[name]
+
+    return make
+
+
+def _surface_table(folder: Path | None) -> str:
+    return surface.table(_read(SURFACE, folder))
+
+
+def _four_predictions(folder: Path | None) -> str:
+    return front.predictions_table(front.read_files(folder))
+
+
 TABLES = {
     "limits in pixels across the crack": _result_table("limits in pixels across the crack"),
     **{f"budget, {s}": _budget_table(s) for s in SECTIONS},
+    **{n: _prediction_1_table(n) for n in prediction1.TABLE_NAMES[:2]},
+    **{n: _verdict_table(n) for n in tables.TABLE_NAMES},
+    "verdicts between sections, from the first draw, k 1": _verdict_table(
+        "verdicts between sections, from the first draw, k 1", VERDICTS_K1
+    ),
+    **{n: _cell_table(n) for n in tables.CELL_TABLE_NAMES},
+    "crack surface": _surface_table,
+    "four predictions": _four_predictions,
 }
 """Each table of the report, by the name it is marked with, and the function that writes it, which
-is what the table command of its page runs (`result-tables`, `budget-tables`)."""
+is what the table command of its page runs (`result-tables`, `budget-tables`, `prediction-1-tables`,
+`label-tables`, `cell-tables`, `surface`, and the front page's `front-page-text`)."""
