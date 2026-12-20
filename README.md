@@ -15,7 +15,7 @@ Two sections of one published dataset, the initial and the cycled, with 10 and 1
 ## The cell that looked fine
 
 A stored cell delivered almost nothing at a moderate rate; the paper reports no robust difference in late
-grain-boundary cracking from the initial cathodes.
+grain-boundary cracking from the initial cathode.
 
 <!-- front: cell table -->
 | Cell | C/15, Ah (share of fresh) | C/3, Ah (share of fresh) |

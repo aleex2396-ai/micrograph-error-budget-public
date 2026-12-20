@@ -539,7 +539,7 @@ def drawn_split(kind: str, size: int) -> tuple[np.ndarray, np.ndarray]:
         (200, "100_and_more"),
     ],
 )
-def test_a_feature_of_3_10_50_or_200_pixels_lands_in_its_band_for_every_kind(kind, size, band):
+def test_a_feature_at_and_inside_each_band_edge_lands_in_its_band_for_every_kind(kind, size, band):
     """The sizes at each edge of a band (4 and 5, 19 and 20, 99 and 100) are here as well, for every
     kind, wide holes included: the count is what is tested, not the helper beside it."""
     closed, thin = drawn_split(kind, size)

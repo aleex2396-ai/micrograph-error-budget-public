@@ -137,7 +137,8 @@ figures (`repeat`) and where they come from (`repeat_over`).
 **What it is not.** It is not the error of a label against the truth, and not the difference between two experts: two
 drawings of one area say how well a drawing repeats itself, whoever made it. The overlaps are small, and the drawings
 were made by hand on tiles that were then corrected, so it may not be the repeat of the published labels the other
-sections' budgets are made from. The recorded budgets were run again on 21 December with this line, and the tables below hold its figures (see "The budgets of the three sections").
+sections' budgets are made from. The recorded budgets were run again on 21 December with this line, and the tables below
+hold its figures (see "The budgets of the three sections").
 
 ## Not measured, and why
 
@@ -150,7 +151,8 @@ Three sources are named in every table that the code now makes, and have no figu
 | Section to section and cell to cell | There is one section per condition, so no spread between them. |
 
 The fourth, "labelling, person against person", is no longer in that list: the line "labelling, the dataset's own
-repeat" (above) takes its place and has figures. The recorded budgets hold its figures (see "What the tables leave out").
+repeat" (above) takes its place and has figures. The recorded budgets hold its figures (see "What the tables leave
+out").
 
 A source with no figure is not a small source. The table cannot say it is small, only that it was not
 measured.
@@ -574,9 +576,12 @@ Not measured:
 ### The same three with the length of 2026-12-20, beside
 
 In each pair of files the count and area tables are the same. In the length tables the lines of area imaged,
-segmentation (model against labels and between seeds), image quality and the combined line differ, each by 0.2
-percentage points or less, and the label-edge lines, which follow the named length since 20 December, and the two lines of the dataset's own repeat, by 0.1 percentage points or less. The three tables below were made by `errorbudget budget <section> --width 2048 --top 320
---bottom 1536 --share 0.9 --seeds 0 1 2 --length 2026-12-20`, recorded on 21 December from commit `999b755` with the six runs named above; the files of the earlier runs with that length are kept under time-stamped names.
+segmentation (model against labels and between seeds), image quality and the two combined lines differ, each by 0.2
+percentage points or less, and the label-edge lines, which follow the named length since 20 December, and the two lines
+of the dataset's own repeat, by 0.1 percentage points or less. The three tables below were made by `errorbudget budget
+<section> --width 2048 --top 320 --bottom 1536 --share 0.9 --seeds 0 1 2 --length 2026-12-20`, recorded on 21 December
+from commit `999b755` with the six runs named above; the files of the earlier runs with that length are kept under
+time-stamped names.
 
 <!-- table: budget, initial, length 2026-12-20 -->
 ### Count
@@ -903,23 +908,70 @@ used for any result"). What the line's figures show is not yet written here.
 
 ## Does the verdict change when label edges move?
 
-**Run on 21 December 2026.** One recorded run, from a clean copy of `main` at commit `9a54423`, step `shifted-verdicts-20261221`, from 01:23:18 to 01:25:36 (laptop time), exit code 0: `uv run errorbudget shifted-verdicts initial cycled --k 0 --method log-t --repeats 2000 --seed 1` (no model and no graphics card; the time had been put beforehand at an estimate of about 16 minutes, from made-up tiles). It wrote `shifted-verdicts-initial-cycled.json`, and its rows with the published labels as they are reproduce the recorded verdicts. `uv run errorbudget shifted-verdicts initial cycled --layout-only` prints only the number of tiles to move, the number of crops in each set, the number of crops drawn and that estimate; it reads no label and no map value. The tables at the end of this section are `uv run errorbudget shifted-tables <file>` on that file, held equal to its output byte for byte; what they show is not yet written here.
+**Run on 21 December 2026.** One recorded run, from a clean copy of `main` at commit `9a54423`, step
+`shifted-verdicts-20261221`, from 01:23:18 to 01:25:36 (laptop time), exit code 0: `uv run errorbudget shifted-verdicts
+initial cycled --k 0 --method log-t --repeats 2000 --seed 1` (no model and no graphics card; the time had been put
+beforehand at an estimate of about 16 minutes, from made-up tiles). It wrote `shifted-verdicts-initial-cycled.json`, and
+its rows with the published labels as they are reproduce the recorded verdicts. `uv run errorbudget shifted-verdicts
+initial cycled --layout-only` prints only the number of tiles to move, the number of crops in each set, the number of
+crops drawn and that estimate; it reads no label and no map value. The tables at the end of this section are `uv run
+errorbudget shifted-tables <file>` on that file, held equal to its output byte for byte; what they show is not yet
+written here.
 
-**What the scope promises, and what this adds.** The scope says, under the second study, that labels are shifted by half a pixel and one pixel each way and that the report shows whether the verdict changes. The label-edge line of the budgets above shows what moving every edge does to one section's **total**. This reading shows what it does to the **verdict** between the initial and the cycled section: the same corrected totals, the same ratio with its range and the same three answers at the same four tolerances (10%, 20%, 30% and 50%) as the recorded verdicts, with only the labels' edges moved. It re-scores nothing: Prediction 3's file and the recorded verdicts (`section-verdicts-k0-log-t-initial-cycled-stored.json`, the step `p3-verdicts-k0`) stay as they are. A verdict that changes with the label edge is a result and is written as one; so is one that does not.
+**What the scope promises, and what this adds.** The scope says, under the second study, that labels are shifted by half
+a pixel and one pixel each way and that the report shows whether the verdict changes. The label-edge line of the budgets
+above shows what moving every edge does to one section's **total**. This reading shows what it does to the **verdict**
+between the initial and the cycled section: the same corrected totals, the same ratio with its range and the same three
+answers at the same four tolerances (10%, 20%, 30% and 50%) as the recorded verdicts, with only the labels' edges moved.
+It re-scores nothing: Prediction 3's file and the recorded verdicts
+(`section-verdicts-k0-log-t-initial-cycled-stored.json`, the step `p3-verdicts-k0`) stay as they are. A verdict that
+changes with the label edge is a result and is written as one; so is one that does not.
 
 **What is read.**
 
-- The initial and the cycled section only. The analysis plan ([`analysis-plan.md`](analysis-plan.md), docs/analysis-plan.md, section 2) lets the stored section's published labels be read for its error budget, Prediction 3 and the corrected totals, "and for nothing else new". A verdict on moved labels is a new use, so the stored section is refused, by the functions and by the command, with a sentence.
-- The shifts of the label-edge line: -1, -0.5, +0.5 and +1 pixel, each class moved on its own, each whole tile moved and then cut into crops, so that a crack that crosses a crop's border is moved as the crack it is.
-- **The base is the label re-drawn at zero shift**, as for the label-edge line, because every shifted picture is a re-drawn label moved. The re-drawing's own effect is a row of its own: the labels re-drawn, against the published labels as they are.
-- The estimate the plan scores: `--k 0` (the labelled crops alone, the model choosing only where to look), range `log-t`, 2,000 repeats, seed 1, the guided choice of crops, 10 crops for the initial section and 11 for the cycled, as `label-draws` ran them. No example costs: the cost table is not part of this reading.
-- **Area only.** The corrected totals are crack areas. Length is not computed here (proposed, the project's own choice): the label-edge line can be read for area but not for length, because against the re-drawn label the length comes out lower at every shift, outward as well as inward, which moving an edge cannot do, and the cause is not established (issue 77). The alternative is corrected totals of length on shifted labels, shown with that caution; it was not taken because no corrected total of length exists in the project and the result could not be read.
-- For the class "all classes", the union of the three class pictures is moved as one label, as `coarsen` treats it (proposed, the project's own choice). The alternative is the sum of the three moved classes, which counts an overlap twice.
-- Besides the rows with both sections moved alike, four rows per class move one section and leave the other re-drawn: the initial section at +0.5 against the cycled re-drawn, the cycled at +0.5 against the initial re-drawn, and the same at -0.5 (proposed, the project's own choice). They are the case of a labeller who draws wider on one sample than on the other; a shift applied to both sections partly cancels in the ratio, and one applied to a single section does not. They cost no new draws: repeat `i` of one version is paired with repeat `i` of the other. The alternative is no such rows, which leaves out the case where moving edges most plausibly changes a ratio.
+- The initial and the cycled section only. The analysis plan ([`analysis-plan.md`](analysis-plan.md),
+  docs/analysis-plan.md, section 2) lets the stored section's published labels be read for its error budget, Prediction
+  3 and the corrected totals, "and for nothing else new". A verdict on moved labels is a new use, so the stored section
+  is refused, by the functions and by the command, with a sentence.
+- The shifts of the label-edge line: -1, -0.5, +0.5 and +1 pixel, each class moved on its own, each whole tile moved and
+  then cut into crops, so that a crack that crosses a crop's border is moved as the crack it is.
+- **The base is the label re-drawn at zero shift**, as for the label-edge line, because every shifted picture is a
+  re-drawn label moved. The re-drawing's own effect is a row of its own: the labels re-drawn, against the published
+  labels as they are.
+- The estimate the plan scores: `--k 0` (the labelled crops alone, the model choosing only where to look), range
+  `log-t`, 2,000 repeats, seed 1, the guided choice of crops, 10 crops for the initial section and 11 for the cycled, as
+  `label-draws` ran them. No example costs: the cost table is not part of this reading.
+- **Area only.** The corrected totals are crack areas. Length is not computed here (proposed, the project's own choice):
+  the label-edge line can be read for area but not for length, because against the re-drawn label the length comes out
+  lower at every shift, outward as well as inward, which moving an edge cannot do, and the cause is not established
+  (issue 77). The alternative is corrected totals of length on shifted labels, shown with that caution; it was not taken
+  because no corrected total of length exists in the project and the result could not be read.
+- For the class "all classes", the union of the three class pictures is moved as one label, as `coarsen` treats it
+  (proposed, the project's own choice). The alternative is the sum of the three moved classes, which counts an overlap
+  twice.
+- Besides the rows with both sections moved alike, four rows per class move one section and leave the other re-drawn:
+  the initial section at +0.5 against the cycled re-drawn, the cycled at +0.5 against the initial re-drawn, and the same
+  at -0.5 (proposed, the project's own choice). They are the case of a labeller who draws wider on one sample than on
+  the other; a shift applied to both sections partly cancels in the ratio, and one applied to a single section does not.
+  They cost no new draws: repeat `i` of one version is paired with repeat `i` of the other. The alternative is no such
+  rows, which leaves out the case where moving edges most plausibly changes a ratio.
 
-**How it is held that only the labels change.** The crops drawn in each repeat do not depend on the labels: the guided choice cuts its groups and shares out its crops on the model's marked share of each crop, and each repeat is drawn with the seed of its number. So with the same crops, the same map, the same seed and the same numbers of crops, every repeat draws the same crops under every shift, and only each crop's label value changes. The population of each version is the section's published set with only its `label` replaced; a test holds the crops drawn in every repeat equal under every version. The run also computes the reading with the published labels as they are, and compares it, field for field (the ratio, its lower and upper ends, the answers at each tolerance, the tolerances where the answer flips and the shares of the repeats giving each answer), with the initial-and-cycled entries at the scored level of the recorded file. Equal: the result says "reproduces the recorded verdicts". Not equal: the command ends with exit code 2, the result lists each difference, and nothing of the shifted reading is put on this page until the cause is found. The recorded file is never written.
+**How it is held that only the labels change.** The crops drawn in each repeat do not depend on the labels: the guided
+choice cuts its groups and shares out its crops on the model's marked share of each crop, and each repeat is drawn with
+the seed of its number. So with the same crops, the same map, the same seed and the same numbers of crops, every repeat
+draws the same crops under every shift, and only each crop's label value changes. The population of each version is the
+section's published set with only its `label` replaced; a test holds the crops drawn in every repeat equal under every
+version. The run also computes the reading with the published labels as they are, and compares it, field for field (the
+ratio, its lower and upper ends, the answers at each tolerance, the tolerances where the answer flips and the shares of
+the repeats giving each answer), with the initial-and-cycled entries at the scored level of the recorded file. Equal:
+the result says "reproduces the recorded verdicts". Not equal: the command ends with exit code 2, the result lists each
+difference, and nothing of the shifted reading is put on this page until the cause is found. The recorded file is never
+written.
 
-**What each row says.** Each row also says whether its answer at any tolerance differs from the base's answer at that tolerance (both sections re-drawn, no shift), and which tolerances, and the same against the published labels as they are. Every corrected total is corrected towards the dataset's published labels, not towards the truth.
+**What each row says.** Each row also says whether its answer at any tolerance differs from the base's answer at that
+tolerance (both sections re-drawn, no shift), and which tolerances. The same comparison with the published labels as
+they are is in the results file (`differs_from_published`), not in the tables.
+Every corrected total is corrected towards the dataset's published labels, not towards the truth.
 
 <!-- table: shifted verdicts, in-grain -->
 | Labels | Initial: corrected total, share of the set's area (95% range) | Cycled: corrected total, share of the set's area (95% range) | Ratio cycled over initial (95% range) | Answer at 10% | Answer at 20% | Answer at 30% | Answer at 50% | Repeats giving the base's answer at 20% | Differs from zero shift |

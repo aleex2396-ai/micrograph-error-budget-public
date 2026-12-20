@@ -194,6 +194,8 @@ def test_1_the_answer_counts_the_predictions_met_and_gives_the_cases_answers():
         text = front.answer_text(built_files(met))
         assert f"{sum(met)} were met" in text
     text = front.answer_text(built_files())
+    # each share is the share of the answer given, not always that of "cannot tell"
+    assert "10.0% and 20.0% of the draws give the same answer" in text
     assert "open cracks, real difference, section B higher" in text
     assert "hairline cracks, no difference that matters" in text
     assert "10 and 11 labelled crops" in text and "tolerance of 20%" in text
