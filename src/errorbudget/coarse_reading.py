@@ -482,6 +482,339 @@ def conditions_table(found: dict) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- how crack types turn into others
+
+NONE_ROW = "none"
+ROWS = (*cracks.CLASSES, NONE_ROW)
+"""The rows and the columns of a table of moves: the three crack types and none (a pixel the reader
+marks as no type)."""
+NOT_COUNTED = (NONE_ROW, NONE_ROW)
+"""The cell that is not counted: it is almost the whole image."""
+REFUSED = "stored"
+"""The section `read-transitions` and `look-alikes` refuse: it sets no limit, and its published
+labels may be read only for its error budget, Prediction 3 and the corrected totals
+(docs/analysis-plan.md, section 2)."""
+
+Kinds = Callable[[cracks.Tile, np.ndarray], dict[str, np.ndarray]]
+"""For a tile and its image, the pixels of each kind of look-alike, as boolean arrays of the
+image's shape, by name (`look_alikes.tile_kinds`)."""
+
+
+def pixel_reading_name(size: float) -> str:
+    """The name of a reading at a pixel size, as the condition that only coarsens is named."""
+    return f"coarsen-{size:g}"
+
+
+def _with_none(found: np.ndarray) -> np.ndarray:
+    """The three planes of a reading and a fourth that is set where none of them is."""
+    found = np.asarray(found, dtype=bool)
+    return np.concatenate([found, ~found.any(axis=0)[None]])
+
+
+def move_counts(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+    """Pixels that go from each row to each column, as an integer array (4, 4) in `ROWS`' order.
+
+    `before` is the reader's marks at full sharpness and `after` its marks under a condition, each
+    as three planes (one for each crack type). A pixel marked as two classes counts in each row (or
+    column) it belongs to, and a pixel marked as none is in the row (or column) "none". The cell
+    `NOT_COUNTED`, none to none, is left at 0.
+    """
+    first, second = _with_none(before), _with_none(after)
+    out = np.zeros((len(ROWS), len(ROWS)), dtype=np.int64)
+    for i in range(len(ROWS)):
+        for j in range(len(ROWS)):
+            out[i, j] = np.count_nonzero(first[i] & second[j])
+    out[ROWS.index(NOT_COUNTED[0]), ROWS.index(NOT_COUNTED[1])] = 0
+    return out
+
+
+def _moves_dict(counts: np.ndarray) -> dict[str, dict[str, int]]:
+    return {
+        row: {col: int(counts[i, j]) for j, col in enumerate(ROWS)} for i, row in enumerate(ROWS)
+    }
+
+
+def _sum_moves(parts: Sequence[dict]) -> dict[str, dict[str, int]]:
+    """Tables of moves added cell by cell: the sums come first, as the totals of the sections do."""
+    return {row: {col: sum(p[row][col] for p in parts) for col in ROWS} for row in ROWS}
+
+
+def shares(moves: dict) -> dict[str, dict[str, float | None]]:
+    """For each row, the share of its total that goes to each column.
+
+    A row's total is the sum of its cells, so its shares add to 1 even where a pixel marked as two
+    classes afterwards counts in both columns; the cell none to none is not in the total. A row
+    with a total of 0 has no share (None).
+    """
+    out: dict = {}
+    for row in ROWS:
+        total = sum(moves[row].values())
+        out[row] = {col: (moves[row][col] / total if total else None) for col in ROWS}
+    return out
+
+
+def look_alike_shares(entry: dict) -> dict[str, dict[str, float] | None]:
+    """For each crack type, the share of the pixels the reader marks as it that lie on each kind of
+    look-alike, from one reading's `marked` (pixels marked, per type) and `on` (of them, per kind).
+    A type with nothing marked has no share (None)."""
+    return {
+        crack: (
+            {kind: n / entry["marked"][crack] for kind, n in entry["on"][crack].items()}
+            if entry["marked"][crack]
+            else None
+        )
+        for crack in entry["marked"]
+    }
+
+
+def _look_alike_start(kinds: Sequence[str], readings: Sequence[str]) -> dict:
+    zero = {k: 0 for k in kinds}
+    return {
+        "kinds": list(kinds),
+        "area_px": dict(zero),
+        "readings": {
+            name: {
+                "marked": {c: 0 for c in cracks.CLASSES},
+                "on": {c: dict(zero) for c in cracks.CLASSES},
+            }
+            for name in readings
+        },
+    }
+
+
+def _look_alike_note(into: dict, found: np.ndarray, masks: dict[str, np.ndarray]) -> None:
+    for crack, plane in zip(cracks.CLASSES, found, strict=True):
+        into["marked"][crack] += int(np.count_nonzero(plane))
+        for kind, mask in masks.items():
+            into["on"][crack][kind] += int(np.count_nonzero(plane & mask))
+
+
+def _sum_look_alikes(parts: Sequence[dict]) -> dict:
+    first = parts[0]
+    return {
+        "kinds": first["kinds"],
+        "area_px": {k: sum(p["area_px"][k] for p in parts) for k in first["kinds"]},
+        "readings": {
+            name: {
+                "marked": {c: sum(p["readings"][name]["marked"][c] for p in parts)
+                           for c in cracks.CLASSES},
+                "on": {c: {k: sum(p["readings"][name]["on"][c][k] for p in parts)
+                           for k in first["kinds"]} for c in cracks.CLASSES},
+            }
+            for name in first["readings"]
+        },
+    }  # fmt: skip
+
+
+def transitions(
+    section: str,
+    mark: Reader,
+    conditions: Sequence[degrade.Condition],
+    seed: int,
+    pixel_nm=PIXEL_NM,
+    kinds: Kinds | None = None,
+) -> dict:
+    """How the types the reader marks turn into each other, for one section.
+
+    On the same tiles that do not overlap, with the same reader, the same enlarging and the same
+    seed of each tile as `read_conditions` (and, for a pixel size, the same averaging and enlarging
+    as `read_section`), each tile is read at full sharpness and once under each condition and at
+    each pixel size of `pixel_nm`. For each, the result holds a table of pixel counts, summed over
+    the tiles (`move_counts`): the rows the type the reader marks at full sharpness, the columns the
+    type it marks under the reading, none being "marked as no type".
+
+    With `kinds` (a function of a tile and its image giving the pixels of each kind of look-alike),
+    the result also holds, for full sharpness and each reading, the pixels the reader marks as each
+    type and how many of them lie on each kind (`look_alike_shares`), and each kind's own area. The
+    labels are read inside `kinds`, never here.
+    """
+    listed = list(conditions)
+    sizes = [float(p) for p in pixel_nm]
+    names = [c.name for c in listed] + [pixel_reading_name(size) for size in sizes]
+    if len(set(names)) != len(names):
+        raise ValueError("each reading is made once: two have one name")
+    if not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"the seed must be a whole number of 0 or more, not {seed!r}")
+    native = cracks.SECTIONS[section].nm_per_px
+    tiles = _not_overlapping(section)
+    counts = {name: np.zeros((len(ROWS), len(ROWS)), dtype=np.int64) for name in names}
+    look: dict | None = None
+    shape = None
+    for tile in tiles:
+        image = cracks.tile_image(tile)
+        if shape not in (None, image.shape):
+            raise ValueError(f"the tiles of {section} are not all of one size")
+        shape = image.shape
+        read = _checked(mark, image.shape)
+        sharp = read(image)
+        masks = None if kinds is None else kinds(tile, image)
+        if masks is not None:
+            if any(np.shape(m) != image.shape for m in masks.values()):
+                raise ValueError("a look-alike mask is not of the tile's shape")
+            if look is None:
+                look = _look_alike_start(list(masks), [GRID_FIRST, *names])
+            for kind, mask in masks.items():
+                look["area_px"][kind] += int(np.count_nonzero(mask))
+            _look_alike_note(look["readings"][GRID_FIRST], sharp, masks)
+        for condition in listed:
+            handed, _ = _under(image, condition, tile_seed(seed, tile), native)
+            found = read(handed)
+            counts[condition.name] += move_counts(sharp, found)
+            if masks is not None:
+                _look_alike_note(look["readings"][condition.name], found, masks)
+        for size in sizes:
+            found = read(at_pixel_size(image, size / native, "average"))
+            counts[pixel_reading_name(size)] += move_counts(sharp, found)
+            if masks is not None:
+                _look_alike_note(look["readings"][pixel_reading_name(size)], found, masks)
+    steps = {c.name: [{"function": s.function, "strength": s.strength} for s in c.steps]
+             for c in listed}  # fmt: skip
+    steps |= {pixel_reading_name(size): [{"function": degrade.COARSEN, "strength": size}]
+              for size in sizes}  # fmt: skip
+    out: dict = {
+        "seed": seed,
+        "nm_per_px": native,
+        "tiles_used": len(tiles),
+        "classes": list(ROWS),
+        "not_counted": list(NOT_COUNTED),
+        "readings": {
+            name: {"steps": steps[name], "moves": _moves_dict(counts[name])} for name in names
+        },
+    }
+    if kinds is not None:
+        out["look_alikes"] = (
+            look if look is not None else _look_alike_start([], [GRID_FIRST, *names])
+        )
+    return out
+
+
+def run_transitions(
+    sections: Sequence[str],
+    seed: int,
+    results: Path | None = None,
+    load: Callable[[str, Path], Reader] = load_reader,
+    conditions: Sequence[degrade.Condition] | None = None,
+    pixel_nm=PIXEL_NM,
+    kinds: Kinds | None = None,
+) -> dict:
+    """Read the named sections, each with its own model, for how the types turn into each other.
+
+    The sections are read in the order of SECTIONS; their tables are also added over the sections
+    named (the sums first, the shares after). The stored section is refused, before any model is
+    loaded: it sets no limit (`REFUSED`).
+    """
+    named = list(sections)
+    if not named or len(set(named)) != len(named) or not set(named) <= set(cracks.SECTIONS):
+        raise ValueError(f"name each section of {list(cracks.SECTIONS)} once, not {named}")
+    if REFUSED in named:
+        raise ValueError(
+            f"the {REFUSED} section is not read for how types turn into each other: it sets no "
+            "limit, and its published labels may be read only for its error budget, Prediction 3 "
+            "and the corrected totals (docs/analysis-plan.md, section 2)"
+        )
+    if not isinstance(seed, int) or seed < 0:
+        raise ValueError(f"the seed must be a whole number of 0 or more, not {seed!r}")
+    listed = tuple(degrade.conditions() if conditions is None else conditions)
+    read: dict[str, dict] = {}
+    for section in cracks.SECTIONS:
+        if section not in named:
+            continue
+        file = model_file(section, results)
+        about = {"model": {"file": file.name, "sha256": _file_hash(file)}}
+        read[section] = about | transitions(
+            section, load(section, file), listed, seed, pixel_nm, kinds
+        )
+    ordered = list(read.values())
+    over: dict = {
+        "sections": list(read),
+        "readings": {
+            name: {"moves": _sum_moves([r["readings"][name]["moves"] for r in ordered])}
+            for name in ordered[0]["readings"]
+        },
+    }
+    if kinds is not None:
+        over["look_alikes"] = _sum_look_alikes([r["look_alikes"] for r in ordered])
+    return {
+        "seed": seed,
+        "readings_made": list(ordered[0]["readings"]),
+        "sections": read,
+        "over_sections": over,
+    }
+
+
+def _percent(share: float | None) -> str:
+    return "n/a" if share is None else _rounded(share * 100, 1) + "%"
+
+
+def transitions_sentences(found: dict) -> list[str]:
+    """One sentence for each crack type naming the largest move into another type, from the file.
+
+    The table is the one added over the sections named (or the one section, if there is one). The
+    move is the largest share of a type's pixels, over every reading, that goes to a crack type
+    other than its own (none is not a type); the first reading of equals is named.
+    """
+    readings = (
+        found["over_sections"]["readings"]
+        if "over_sections" in found
+        else next(iter(found["sections"].values()))["readings"]
+    )
+    out = []
+    for crack in cracks.CLASSES:
+        name = TYPE_NAMES[crack]
+        best = None
+        marked = 0
+        for reading, entry in readings.items():
+            row = entry["moves"][crack]
+            total = sum(row.values())
+            marked += total
+            for other in cracks.CLASSES:
+                if other != crack and total and (best is None or row[other] / total > best[0]):
+                    best = (row[other] / total, other, reading)
+        if not marked:
+            out.append(f"{name.capitalize()}: no pixel was marked {name} at full sharpness.")
+        elif best is None or best[0] == 0:
+            out.append(
+                f"{name.capitalize()}: no pixel marked {name} at full sharpness moved into another "
+                "type under any reading."
+            )
+        else:
+            out.append(
+                f"{name.capitalize()}: the largest move into another type is to "
+                f"{TYPE_NAMES[best[1]]}, {_percent(best[0])} of the pixels marked {name} at full "
+                f"sharpness, under `{best[2]}`."
+            )
+    return out
+
+
+def transitions_table(found: dict) -> str:
+    """The shares of each row going to each column, for each reading, then the sentences.
+
+    Added over the sections named and, beside, each section's own; a row is the type the reader
+    marks at full sharpness, a column the type it marks under the reading.
+    """
+    lines = [
+        "How the types a model marks turn into each other: for each type marked at full sharpness "
+        "(row), the share of its pixels marked as each type, or as none, under the reading "
+        f"(column), seed {found['seed']}.",
+        "A pixel marked as two classes counts in each row and each column it belongs to; none to "
+        "none is not counted; a row's total is the sum of its cells.",
+    ]
+    where = {}
+    if "over_sections" in found:
+        where["all named"] = found["over_sections"]["readings"]
+    where |= {s: v["readings"] for s, v in found["sections"].items()}
+    for label, readings in where.items():
+        lines.append(f"\n{label}")
+        for name, entry in readings.items():
+            lines.append(f"  {name}")
+            made = shares(entry["moves"])
+            for row in ROWS:
+                cells = " | ".join(f"{col} {_percent(made[row][col]):>6}" for col in ROWS)
+                lines.append(f"    {row:<9} {cells}")
+    lines += ["", *transitions_sentences(found)]
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- the retrained reading
 
 NO_MODEL = {"status": "no model"}
