@@ -237,7 +237,7 @@ def _output_failures(results: Path, stem: str, record: dict, part: Part) -> list
         elif _sha256(path) != entry["sha256"]:
             found.append(
                 f"results/runs/{stem}.run.json: its output {where} has another SHA-256 than "
-                "the one recorded, so the file changed after the run"
+                "the one recorded, so the file was replaced or changed after the run"
             )
     return found
 
