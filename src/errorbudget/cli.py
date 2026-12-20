@@ -296,6 +296,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     made.add_argument("file", help="a results file of `section-verdicts`")
     made.add_argument("--out", help="write to this file, which must lie outside the results folder")
+    pool = commands.add_parser(
+        "prediction-1",
+        help="pool the recorded counts of Prediction 1, apply its pass test and write "
+        "prediction-1.json (once: it refuses a second run); reads the coverage files only",
+    )
+    pool.add_argument(
+        "--results", help="the folder holding the coverage files (default: the results folder)"
+    )
+    pool_tables = commands.add_parser(
+        "prediction-1-tables",
+        help="write the tables of Prediction 1 as Markdown, from prediction-1.json; reads that "
+        "file and writes nothing into the results folder",
+    )
+    pool_tables.add_argument(
+        "--results", help="the folder holding prediction-1.json (default: the results folder)"
+    )
+    pool_tables.add_argument(
+        "--out", help="write to this file, which must lie outside the results folder, not print"
+    )
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
     args = parser.parse_args(argv)
 
@@ -634,6 +653,41 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{args.file} is not the record of a finished run", file=sys.stderr)
             return 1
         shown = tables.markdown(record["result"])
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "prediction-1":
+        from errorbudget import prediction1
+
+        words = ["errorbudget", "prediction-1"]
+        if args.results is not None:
+            words += ["--results", args.results]
+        try:
+            done = prediction1.run(args.results, words)
+        except (FileExistsError, FileNotFoundError, ValueError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        print(prediction1.table(done["result"]))
+    elif args.command == "prediction-1-tables":
+        from pathlib import Path
+
+        from errorbudget import paths, prediction1
+        from errorbudget.coarse_reading import marked
+
+        folder = Path(paths.RESULTS if args.results is None else args.results)
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(folder.resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:
+            made = prediction1.tables(prediction1.read_result(folder))
+        except (FileNotFoundError, ValueError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        shown = marked(made)
         if out is None:
             sys.stdout.write(shown)
         else:

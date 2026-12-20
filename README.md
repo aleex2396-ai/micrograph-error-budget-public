@@ -58,6 +58,7 @@ uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycl
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md
 uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman    # how often that range holds the true total, on a population where it is known; see docs/blind-labels.md
+uv run errorbudget prediction-1    # pool the twelve recorded counts of Prediction 1 (`coverage`'s files) and apply its pass test; written once, refuses a second run; `prediction-1-tables` makes its tables; see docs/blind-labels.md
 uv run errorbudget label-draws initial --crops 10 --k 0 --method log-t --repeats 2000 --seed 1    # guided against random choice of crops on the published labels, per crack class; `--layout-only` prints counts only; see docs/blind-labels.md
 ```
 
