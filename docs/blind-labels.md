@@ -275,6 +275,41 @@ cycled sections, three shares each); what they were used for is said in [`analys
 and 9, and their figures are not reported on this page. Whether a method holds the truth as often as it claims is
 scored by the final run. The command is tested on built populations (`tests/test_coverage.py`).
 
+## How the counts of Prediction 1 are pooled and what passes
+
+The count above is written once for each population. Prediction 1 is scored from twelve of them, and
+`errorbudget prediction-1` does the pooling and the pass test the analysis plan fixes
+([`analysis-plan.md`](analysis-plan.md), section 3, point 6). It reads the twelve count files by the names
+`coverage` gives them (sections initial and cycled, shares 0.0005, 0.0025 and 0.01, population seeds 1 and
+2, each with `--method log-t --k 0 --crops 10 --cuts 0.7 0.9 --allocation neyman --repeats 2000 --seed 1`),
+writes `prediction-1.json` through the recorder and prints one line for each share and the verdict.
+
+- **Pooling.** At each share the four files (2 sections by 2 seeds, 2,000 repeats each) are pooled: the
+  repeats whose range held the true total are added up, the repeats are added up, and the pooled share is
+  the first over the second, never a mean of the files' shares. A repeat with no range has already been
+  counted as not holding the truth and a range with no upper end as holding it; both are added up
+  and shown apart.
+- **Pass.** A share passes when the corrected pooled share is from 0.92 to 0.98, both ends included, and
+  the uncorrected one is below 0.80, compared as exact fractions of the repeats, never rounded first. The
+  prediction is met when all three shares pass. The result names, for a share that fails, which half failed.
+- **Refusals.** The command refuses, with a sentence that names the file and the field, a count made with any
+  other method, `k`, number of crops, cuts, allocation, number of repeats or seed; a population of the
+  development seed 0, of another seed or share, or of the stored section; a count of a run that did not
+  finish or that was changed after it was written; two hashes for one population; a combination given
+  twice or missing; and any number of files but twelve. It writes nothing then, so that a refusal does not use
+  up the one scoring; and it refuses to write `prediction-1.json` when that file is there, because the
+  prediction is scored once.
+- **Beside, never scoring.** Counts of the other settings the plan shows beside the score (`--k 1`, the
+  methods `t` and `rescaled-bootstrap`, 20 and 40 crops), when they are found by their names, and each
+  section alone, are pooled the same way and shown in apart tables. They are never judged and cannot change
+  the verdict. A median width over the true total cannot be pooled from the files (each holds only its own
+  repeats' median), so each file's own is shown.
+- **Tables.** `errorbudget prediction-1-tables` writes the tables of the result as Markdown from
+  `prediction-1.json` and nothing else, as `result-tables` does for the image-quality pages; no figure is typed.
+
+The command is tested on built count files (`tests/test_prediction1.py`); it has not been run on the
+recorded counts, and this page gives no result.
+
 ## Commands
 
 ```bash
@@ -283,6 +318,8 @@ uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycl
 uv run errorbudget pick --plan results/plan.json --out results/blind    # draw, export, record
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json
 uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman
+uv run errorbudget prediction-1    # pool the twelve recorded counts of Prediction 1 and apply its pass test; written once
+uv run errorbudget prediction-1-tables    # its tables, as Markdown, from prediction-1.json
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
