@@ -15,7 +15,8 @@ not under those two folders. Nothing is changed, and no result is read beyond th
 
 The guard cannot tell whose write a change was. A training or reading job that runs while the
 tests do (it adds files under `runs` and `models`, and results files of its own) is reported like
-a test. There is no way to turn it off and no list of paths it leaves out. If the results folder
+a test. There is no option, variable or list of paths of its own that turns it off (pytest's
+`--noconftest` skips it), and no list of paths it leaves out. If the results folder
 does not exist when the session starts, it does nothing.
 """
 

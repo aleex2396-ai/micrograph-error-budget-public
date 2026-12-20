@@ -1,7 +1,9 @@
 # Analysis plan: every rule of the final run, fixed before it
 
-This page holds the rules by which the final run is scored and reported. The rules were decided by the
-repository's owner on 20 December 2026 and are written here before any of the final run exists. Nothing of
+This page holds the rules by which the final run is scored and reported. The scoring rules of sections 2 to
+6 were decided by the repository's owner on 20 December 2026, except the points marked "the project's own
+choice", which were fixed the same day without his ruling. The reporting choices of sections 7, 8 and 10 were
+fixed by the project on the same day. All of it is written here before any of the final run exists. Nothing of
 the final run is scored before this page is merged and the merge commit is tagged `analysis-plan`. The
 sections and points are numbered so that each can be checked off against the decision.
 
@@ -75,22 +77,28 @@ are shown beside it and do not score.
 Pass mark (unchanged): narrower range with the same number of labels in at least 2 of 3 sections, for large
 cracks.
 
-1. For each of the three sections: the crops of `crops.frame(section, 256)` inside the top coating that the
-   published labels cover completely. A crop's label is the published area of open cracks in it ("large
+1. For each of the three sections: the crops of `crops.frame(section, 256)` inside the top coating that lie
+   wholly within rows 320 to 1,536 (the rows of section 8; in every section these are the crop rows that
+   start at 320, 576, 832 and 1,088) and that the published labels cover completely (a labelled tile holds
+   the crop whole). The limit to these rows is the project's own choice, made so that this section stays
+   inside what section 2 claims. A crop's label is the published area of open cracks in it ("large
    cracks" is the open class); its model value is the area the section's seed-0 model marks as open.
-2. Guided choice: groups and shares exactly as `errorbudget plan` makes them: cut on each crop's share marked
-   as any crack by that model, at its smallest score above zero and at the 0.7 and 0.9 quantiles of the crops
-   scoring above zero, the unmarked crops a group of their own, Neyman shares from the spread of that same
-   marked share in each group, at least 2 crops a group; 10 crops in the initial section, 11 in the cycled,
-   10 in the stored (the numbers the sampling plan gave these top coatings).
+2. Guided choice: groups and shares by the rule of `errorbudget plan`, applied to the crops of point 1: cut on
+   each crop's share marked as any crack by that model, at the smallest such share above zero and at the 0.7
+   and 0.9 quantiles of the shares above zero among the crops of point 1 (`plan.cuts_of` on those crops), the
+   unmarked crops a group of their own; Neyman shares from the spread of that same marked share in each group
+   of those crops (`plan.share_out`), at least 2 crops a group; 10 crops in the initial section, 11 in the
+   cycled, 10 in the stored (the numbers the sampling plan gave these top coatings). That the cut points are
+   taken over the crops of point 1, and not over all of a section's crops as the sampling plan of 19 December
+   took them, is the project's own choice.
 3. Random choice: the same number of crops from the same crops with equal odds, without replacement.
 4. The same estimate (`--k 0`) and range method (`log-t`) for both; only the way of choosing differs.
 5. 2,000 repeats, seed 1. In each section "narrower" means that the median width of the 95% range is smaller
    for the guided choice. A repeat that gives no range counts as the widest.
 6. Met when the guided choice is narrower in at least 2 of the 3 sections.
 7. Shown beside, not scoring: how often each range holds the published total over the same crops (a narrower
-   range that holds it less often is said so in the same sentence); the other crack classes and all classes
-   together; 20 and 40 crops; `--k 1`.
+   range that holds it less often is said so in the same sentence); the other crack classes; 20 and 40 crops;
+   and, as the project's own additions, all classes together and `--k 1`.
 
 The repeated draws of this section, on the crops of the published labels, and the comparison of the two ways
 of choosing are to be added before the final run; they must do exactly this.
@@ -111,6 +119,11 @@ with a hold, none does.
 5. Twenty cells: the coating thickness of both electrodes scaled together so that the cathode's loading runs
    from 2.5 to 5.0 mAh per square centimetre in equal steps, the electrode area set so that each cell is
    3.4 Ah. These "ordinary" loadings are this project's assumption; the paper gives none.
+   A cell's loading is taken as its nominal capacity divided by its electrode area (the parameter set's
+   electrode width times its electrode height). Both coating thicknesses are multiplied by the wanted loading
+   over the set's own, and the electrode width is then set so that the nominal capacity is 3.4 Ah. Every cell
+   is therefore 3.4 Ah by that definition, and C/15 and C/3 are 3.4 A divided by 15 and by 3 for every cell.
+   This definition is the project's own choice.
 6. Under one way of charging the prediction holds when, for at least 15 of the 20 cells, some resistance lands
    without a hold and none lands with one.
    **The prediction is met only if it holds under both ways of charging.**
@@ -158,9 +171,9 @@ do exactly this.
    added in.
 4. "Person against person" is filled from the dataset itself: the 123 places where the same pixels were
    hand-labelled twice in the dataset's first hand labels, before they were corrected
-   ([`data.md`](data.md)), named as the authors' own repeat and not a second person. "A new reader against
-   the published labels", settings, and section to section and cell to cell stay "not measured", each with
-   its reason.
+   ([`data.md`](data.md)), named as the dataset's own repeat; the dataset does not say whether a second
+   person drew the second label. "A new reader against the published labels", settings, and section to
+   section and cell to cell stay "not measured", each with its reason.
 5. A first run of the budget was made on 20 December (`results/budget-initial.json`,
    `budget-cycled.json`, `budget-stored.json`). It showed that the label-edge line's length and count mix the
    shift with a re-drawing of the label. That line is corrected (compared with the same re-drawing at zero
@@ -192,5 +205,8 @@ do exactly this.
 
 ## 10. Order of the final run
 
-From one clean commit, each step recorded: the scoring populations and counts of section 3; section 5;
-section 7; the simulations of section 6; the budgets of section 8. Predictions are scored once.
+Each step is run once, recorded with its commit, from a clean commit of `main` at or after the tag
+`analysis-plan`. The populations and counts of section 3 need only code that is already on `main`; they are
+run first, straight after the tag, and the pooling and pass test of section 3, point 6, are computed
+afterwards from those recorded counts. Each later step (section 5, section 7, the simulations of section 6,
+the budgets of section 8) runs once its code is merged and checked. Predictions are scored once.
