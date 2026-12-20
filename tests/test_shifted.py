@@ -7,6 +7,7 @@ model, and nothing uses the graphics card.
 
 import json
 import math
+import re
 from pathlib import Path
 
 import built_published as world
@@ -683,6 +684,7 @@ PAGE = (Path(__file__).resolve().parents[1] / "docs" / "error-budget.md").read_t
     encoding="utf-8"
 )
 HEADING = "Does the verdict change when label edges move?"
+TABLE_NAME = re.compile(r"<!-- table: (.+?) -->")
 
 
 def section(heading=HEADING):
@@ -694,13 +696,17 @@ def section(heading=HEADING):
 def test_the_page_section_says_not_yet_read_until_the_recorded_run_exists():
     text = " ".join(section().split())
     results = Path(paths.RESULTS) / MINE
-    if not results.is_file():
-        assert "**Not yet read.**" in text
+    if "**Not yet read.**" in text:  # before the run: no table on the page
         assert "<!-- table:" not in section()
         return
+    if not results.is_file():  # a copy without the results files (the page names the run)
+        pytest.skip("the recorded run is not here")
     expected = shifted.markdown(
         read_file(results)
     )  # once the run exists, the tables are held equal
+    # the same tables, in the same order, none extra and none twice, anywhere on the page
+    on_page = [n for n in TABLE_NAME.findall(PAGE) if n.startswith("shifted verdicts")]
+    assert on_page == TABLE_NAME.findall(expected) and on_page
     for block in expected.split("<!-- end table -->")[:-1]:
         assert (block.strip("\n") + "\n<!-- end table -->") in section()
 
@@ -719,7 +725,8 @@ def test_the_page_section_says_what_is_read_and_what_is_not():
     assert "shifted-verdicts-initial-cycled.json" in text
     for name in ("section-verdicts-k0-log-t-initial-cycled-stored.json", "p3-verdicts-k0"):
         assert name in text
-    assert "no figure of a real section" in text
+    if "**Not yet read.**" in text:
+        assert "no figure of a real section" in text
 
 
 def test_the_page_shifts_are_the_budgets_shifts_and_the_tolerances_the_verdicts():
@@ -728,3 +735,22 @@ def test_the_page_shifts_are_the_budgets_shifts_and_the_tolerances_the_verdicts(
     assert "-1, -0.5, +0.5 and +1 pixel" in text or "−1, −0.5, +0.5 and +1 pixel" in text
     assert choose.TOLERANCES == (1.1, 1.2, 1.3, 1.5) and "10%, 20%, 30% and 50%" in text
     assert shifted.ONE_SECTION == (-0.5, 0.5)
+
+
+def test_the_page_names_the_one_recorded_run_and_it_reproduced_the_recorded_verdicts():
+    """Once the run exists, the section says where it comes from, and the file reproduces the
+    recorded verdicts (a file that did not is not put on the page)."""
+    results = Path(paths.RESULTS) / MINE
+    run = Path(paths.RESULTS) / "runs" / "shifted-verdicts-20261221.run.json"
+    if not (results.is_file() and run.is_file()):
+        pytest.skip("the recorded run is not here")
+    record = json.loads(run.read_text(encoding="utf-8"))
+    assert record["status"] == "finished" and record["exit_code"] == 0
+    assert record["commit"].startswith("9a54423")
+    assert read_file(results)["result"]["reproduces"]["same"] is True
+    text = " ".join(section().split())
+    assert "**Not yet read.**" not in text
+    assert "commit `9a54423`, step `shifted-verdicts-20261221`" in text
+    start, end = record["start"][11:19], record["end"][11:19]
+    assert f"from {start} to {end} (laptop time), exit code 0" in text
+    assert "its rows with the published labels as they are reproduce the recorded verdicts" in text
