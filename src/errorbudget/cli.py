@@ -124,6 +124,23 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="download and unpack the two public datasets")
     commands.add_parser("verify", help="check the downloaded files against the published MD5s")
+    show = commands.add_parser(
+        "demo",
+        help="run the whole chain on an invented example, or with --data on the published labels; "
+        "writes nothing",
+    )
+    show.add_argument(
+        "--data",
+        action="store_true",
+        help="needs the images (`errorbudget fetch`): the published labels of the initial and the "
+        "cycled section made coarser against themselves, as the table of docs/image-quality.md",
+    )
+    show.add_argument(
+        "sections",
+        nargs="*",
+        help="with --data, the sections to read: initial and cycled (the stored section is "
+        "refused); both by default",
+    )
     every = commands.add_parser("check", help="run every check of the crack data")
     _add_length(every)
     looks = commands.add_parser("realism", help="can drawn cracks be told from real ones?")
@@ -631,6 +648,21 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.fetch import fetch_all
 
         fetch_all()
+    elif args.command == "demo":
+        from errorbudget import demo
+
+        try:
+            if args.sections and not args.data:
+                raise ValueError("sections are named only with --data")
+            shown = (
+                demo.run_data(args.sections or demo.DATA_SECTIONS)
+                if args.data
+                else demo.render_example(demo.built_example())
+            )
+        except (FileNotFoundError, ValueError) as refused:
+            print("\n".join(demo.wrap(str(refused))), file=sys.stderr)
+            return 1
+        sys.stdout.write(shown)
     elif args.command == "verify":
         from errorbudget.fetch import verify
 

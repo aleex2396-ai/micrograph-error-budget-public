@@ -73,19 +73,49 @@ Left: from the first of the 2000 draws, the ratio of the cycled section's crack 
 
 ## How to run
 
-Requires [uv](https://docs.astral.sh/uv/).
+Three levels, each needing more than the one before. The times are measured on a fresh clone with the graphics card idle, by a closing run that has not been made: every time reads "not yet timed".
+
+### First level: no data, no graphics card
+
+**Needs:** [uv](https://docs.astral.sh/uv/) and nothing else: no images, no results folder.
+
+**Runs:**
 
 ```bash
 uv sync
-uv run pytest
-uv run errorbudget front-page-text    # the answer, the cell table and the prediction table, from the results files
-uv run errorbudget front-page-figure --out front-page.svg
+uv run ruff check . && uv run pytest -q    # the one check; ends with exit code 0
+uv run errorbudget demo
 ```
 
-The images are fetched by a script (`uv run errorbudget fetch`) and never stored here. The trained models and
-every results file are not in the repository, so the tables are made from results files that a fresh copy does
-not have; the two commands above need them. Remaking the models needs an NVIDIA graphics card and many hours.
-All other commands are in [`docs/commands.md`](docs/commands.md).
+**Prints:** the check passes on a fresh copy, and says how many tests it skipped because they need the images or the results files, which a fresh copy does not have; a run that reports a skip has not checked the page's numbers. `demo` runs the whole chain on an invented example with a known answer, and says so in its first line: a built population of crops for two sections, a few crops drawn with known odds, the corrected total of each section with its range and the known total inside it, the verdict between the two sections at the four tolerances with the tolerances where it flips, the cost table with example costs marked as assumptions, and how often the range held the known total over repeated draws. It writes nothing and ends with exit code `0`.
+
+**Time:** not yet timed.
+
+### Second level: the images downloaded, no graphics card
+
+**Needs:** the first level, and the images, a large download that is never stored in this repository. No graphics card and no trained model.
+
+**Runs:**
+
+```bash
+uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/
+uv run errorbudget check    # every number in docs/data.md
+uv run errorbudget demo --data
+```
+
+**Prints:** the published labels of the initial and the cycled section made coarser against themselves (labels only, no model), as the table "labels against themselves, averaging" of [`docs/image-quality.md`](docs/image-quality.md) for those two sections. Each line ends with `same` where it equals the line made from the recorded files, `DIFFERS` where it does not, and `none` where there is no recorded file, as on a fresh copy. The recorded table for the two sections is in [`docs/commands.md`](docs/commands.md). The stored section is refused. Without the images it ends with exit code `1` and a sentence naming `errorbudget fetch`.
+
+**Time:** not yet timed.
+
+### Third level: a graphics card
+
+**Needs:** the second level, an NVIDIA graphics card with enough free memory, and for the cell simulations PyBaMM, which has its own install group (`uv sync --all-groups`).
+
+**Runs:** not run by the demo. Each step is one command, listed with what it reads and writes in [`docs/commands.md`](docs/commands.md). Training the models: `uv run errorbudget train stored` and the other sections. The readings at coarser pixels and under the conditions: `uv run errorbudget coarsen-read` and `uv run errorbudget read-conditions`. The draws on the published labels: `uv run errorbudget label-draws`. The cell simulations: `uv run errorbudget cell-score`.
+
+**Prints:** results files under `results/`, which are not in the repository. From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the cell table, the prediction table and the figure of this page.
+
+**Time:** not yet timed for any step.
 
 ## Credits
 
