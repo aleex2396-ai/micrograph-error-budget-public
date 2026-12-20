@@ -395,6 +395,7 @@ def load(folder=None, published=None, limits_path=None) -> dict:
         "image": grey,
         "classes": classes,
         "colours": colour_of,
+        "layout": layout(folder, published),
         "decurtained_shape": list(decurtained(folder, published)),
         "pixel_size_nm": pixel_size(folder),
         "pixel_size_from": pixel_size_source(folder),
@@ -408,6 +409,7 @@ def run(loaded: dict, seed: int) -> dict:
     return {
         "image": IMAGE_FILE,
         "shape": [int(n) for n in grey.shape],
+        "layout": loaded["layout"],
         "decurtained_shape": loaded["decurtained_shape"],
         "colour_of_class": loaded["colours"],
         "class_shares": class_shares(classes),

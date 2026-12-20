@@ -511,6 +511,9 @@ def test_the_command_writes_through_the_recorder_and_its_table_is_the_hand_made_
     assert {"commit", "start", "end", "output_sha256"} <= set(record)
     result = record["result"]
     assert result["seed"] == 4 and result["pixel_size_nm"] is None
+    assert all(f["md5_as_published"] for f in result["layout"]["files"].values())
+    assert sorted(result["colour_of_class"]) == sorted(nmc811.CLASSES)
+    assert result["class_shares"]["pore"] == built.ground_share(built.discs()[1])
     assert result["accept"]["headline"] == "returned: pixel size not given"
     assert shown.splitlines()[0].startswith("Image kint_paper_crop.tif: checked against limits")
     # the table, made by hand from the numbers the file holds

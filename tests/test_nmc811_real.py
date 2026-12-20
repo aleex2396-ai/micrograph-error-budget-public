@@ -32,6 +32,11 @@ darkest in the image."""
 
 
 @functools.cache
+def layout() -> dict:
+    return nmc811.layout()
+
+
+@functools.cache
 def read() -> tuple[np.ndarray, np.ndarray, dict[str, str]]:
     grey = nmc811.image()
     classes, colour_of = nmc811._segment(None, None)
@@ -39,7 +44,7 @@ def read() -> tuple[np.ndarray, np.ndarray, dict[str, str]]:
 
 
 def test_each_file_has_the_published_shape_type_and_md5():
-    found = nmc811.layout()["files"]
+    found = layout()["files"]
     for name, want in nmc811.PUBLISHED.items():
         assert found[name] == {
             "shape": list(want.shape),
@@ -63,9 +68,7 @@ def test_the_image_is_an_8_bit_plane_of_the_published_shape():
 def test_the_segmentation_has_exactly_three_colours_and_the_shape_of_the_image():
     grey, classes, colour_of = read()
     assert classes.shape == grey.shape
-    assert nmc811.layout()["colours"] and sorted(nmc811.layout()["colours"]) == sorted(
-        COLOURS.values()
-    )
+    assert sorted(layout()["colours"]) == sorted(COLOURS.values())
     assert colour_of == COLOURS
 
 
@@ -91,7 +94,7 @@ def test_the_image_has_no_resolution_tag_and_the_record_gives_no_pixel_size():
     assert accept.pixel_size(FOLDER / nmc811.IMAGE_FILE) is None
     assert nmc811.RECORD_PIXEL_NM is None
     assert nmc811.pixel_size() is None
-    assert nmc811.layout()["pixel_size_nm"] is None
+    assert layout()["pixel_size_nm"] is None
 
 
 def test_the_decurtained_file_is_another_crop_and_is_read_for_its_shape_only():
