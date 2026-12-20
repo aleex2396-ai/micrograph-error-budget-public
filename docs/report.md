@@ -985,6 +985,7 @@ Each prediction was written with its pass mark before it was scored, and each wa
 ### What had been seen when each rule was fixed
 
 - Prediction 1: the rule was written before any population of drawn cracks existed. The form of the estimate was chosen afterwards, with the development figures known, and those figures had forecast that it would not be met ([`analysis-plan.md`](analysis-plan.md), section 9).
+- Prediction 2: the plan's section 9 has no entry for it ([`analysis-plan.md`](analysis-plan.md), section 9).
 - Prediction 3: the sampling plan's table, made with the model's own marks standing in for labels, favoured the guided choice by construction. What the plan scores, on the published labels, had not been computed ([`analysis-plan.md`](analysis-plan.md), section 9).
 - Prediction 4: three figures under one way of charging had been seen before any rule existed, and they pointed to "met"; the rule therefore asks for the same result under a second way of charging ([`analysis-plan.md`](analysis-plan.md), section 9).
 
