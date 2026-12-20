@@ -63,7 +63,7 @@ Every corrected number is corrected towards the dataset's published labels, not 
 
 ## What to label next
 
-"Settle" means that one decided answer (a real difference with lot A higher, a real difference with lot B higher, or no difference that matters) comes up in at least the share of repeats named under the block; "cannot tell" does not settle a case. For open cracks a larger number of crops does settle it, and the block names the smallest number tried. For hairline cracks no number tried does: the answer stays "cannot tell" in nearly every repeat.
+"Settle" means that one decided answer (a real difference with lot A higher, a real difference with lot B higher, or no difference that matters) comes up in at least the share of repeats named under the block; "cannot tell" does not settle a case. The two sides of a real difference are counted apart, never added. For open cracks a larger number of crops does settle it, and the block names the smallest number tried that settles it. For hairline cracks no number tried does: the answer stays "cannot tell" in nearly every repeat.
 
 <!-- table: readout, what to label next -->
 Shares of 2000 repeats at 20%, repeat i of one section with repeat i of the other.
@@ -122,6 +122,7 @@ Every corrected number is corrected towards the dataset's published labels, not 
 
 ## What this mock cannot show
 
+- One section per lot: the spread between sections or cells is not shown.
 - The corrected numbers are corrected towards the dataset's published labels, the reference here and not the truth.
 - Only the labelled part of the top coating is covered; the bottom coating is not.
 - The length measurement has a known fault with some diagonal cracks. It does not touch area, which these verdicts use.
