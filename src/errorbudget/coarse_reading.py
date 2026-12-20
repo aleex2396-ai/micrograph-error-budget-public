@@ -727,6 +727,9 @@ TABLE_NAMES = (
     "conditions, cycled",
     "conditions, stored",
     "conditions, corrected length compared",
+    "limits, initial and cycled",
+    "limits, each section's own",
+    "limits, disagreements",
 )
 """The tables the command makes, in the order of the page; each is marked with its name there."""
 
@@ -1071,14 +1074,16 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
     Reads the files and nothing else, and writes nothing. If a file is missing none is made and
     the error names each one that is.
     """
+    from errorbudget import limits  # here, not above: `limits` imports this module
+
     folder = paths.RESULTS if results is None else Path(results)
     missing = [name for name in result_files() if not (folder / name).is_file()]
     if missing:
         raise FileNotFoundError(f"no results file {', '.join(missing)} in {folder}")
     conditions = _results_file(folder, CONDITIONS_FILE)
     corrected = _results_file(folder, CONDITIONS_CORRECTED_FILE)
-    scored = _results_file(folder, SCORED_FILE)["score"]
-    grid = _results_file(folder, SCORED_FILE)["grid"]
+    scored_file = _results_file(folder, SCORED_FILE)
+    scored, grid = scored_file["score"], scored_file["grid"]
     labels = {s: _results_file(folder, f"coarsen-{s}.json") for s in cracks.SECTIONS}
     made = {
         "conditions, initial and cycled": conditions_markdown(
@@ -1098,6 +1103,7 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
         "retrained, beside the scored reading": retrained_markdown(
             _results_file(folder, RETRAINED_FILE)
         ),
+        **limits.tables({"conditions": conditions, "pixel": scored_file}),
     }
     return {name: made[name] for name in TABLE_NAMES}
 

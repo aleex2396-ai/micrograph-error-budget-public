@@ -203,7 +203,7 @@ A section is read under these conditions by `uv run errorbudget read-conditions 
 
 It shows that each function does what its row says, with the dial in the stated unit, on built images (below). It does not show that
 a degraded image is what a worse microscope would give: the images are the published ones with a simulated fault added. The
-conditions are listed here and read with a model below, in "Result under the other conditions"; the limits in pixels across a crack and any picture come later.
+conditions are listed here and read with a model below, in "Result under the other conditions"; the limits for imaging are derived in "Limits for imaging", below, and any picture comes later.
 
 `tests/test_degrade.py` checks, on built images: a dial of zero returns the input bit for bit; a sharp step edge blurred by `s` has a
 fitted width of `s` within 3%, and blurring by `a` then `b` equals blurring by the root of the sum of squares within one grey level away
@@ -580,8 +580,157 @@ It shows nothing about the blur, noise, streaks, low contrast or stripes of a re
 chosen, not measured, and a blur of 1 is one pixel of extra blur, which this page does not tie to any real microscope. It shows nothing about other seeds or
 other models: one model for each section and one seed of the noise and the stripes were read, once. On one tile the three strengths of noise, and of stripes, are
 one draw scaled, so they are not independent samples. Under noise, streaks and stripes a share of pixels is cut off at black or white, as the last column of each
-section's table shows, because the published images already hold many pixels at pure black, so what the model was handed there is not the noise asked for. No
-limit is declared here as a rule for imaging and no imaging request is written: the limits in pixels across a crack come later, and the stored section sets none.
+section's table shows, because the published images already hold many pixels at pure black, so what the model was handed there is not the noise asked for. The
+limits for imaging are derived below, in "Limits for imaging", and the one-page request is [`imaging-request.md`](imaging-request.md); the stored section sets none.
+
+## Limits for imaging
+
+This derives limits for imaging from the two results above, by a rule fixed before any limit was computed. It needs no new reading by a
+model, no image and no graphics card: it reads `results/conditions-read.json` (the reading under the fixed conditions) and
+`results/coarsen-read.json` (Prediction 2's scored reading, by averaging) and nothing else. `uv run errorbudget limits` prints the limits and writes
+nothing; `uv run errorbudget result-tables` writes the three tables below; `uv run errorbudget imaging-request` writes the one-page request,
+[`imaging-request.md`](imaging-request.md), from the same two files. The limits file `limits.json`, which `errorbudget limits --record` writes through
+the results-file writer, has not been written yet: it is made once, from a clean commit. Nothing here is a pass mark, and all of it is **provisional**:
+the faults are simulated (see "Result under the other conditions").
+
+**The rule.** It is the rule of Prediction 2 ("How Prediction 2 is scored", point 3), with two words that the coarsening grid did not need. For one
+kind of fault, one crack type and one measure (count, length or area), the ratios to full sharpness at the strengths read, weakest first, give the limit:
+the strongest strength before the first ratio outside 0.75 to 1.25, looked for from the weakest strength upward. A ratio back inside the band at a
+stronger strength does not move it, and a ratio on either edge holds; ratios are compared as computed, without rounding. Two cases are written in words, never as
+a number: if the weakest strength read already fails, the limit is **"below"** that strength (for blur, below 0.5 pixel), never full sharpness, because nothing
+weaker was read; if no strength fails, it is **"at least"** the strongest strength read, never a number past it. A zero total at full sharpness gives no limit,
+and the table says n/a. The band is the one of `coarse_reading`, not a copy of it.
+
+**The kinds of fault.** Pixel size, from `coarsen-read.json` (averaging, the grid of Prediction 2, in nanometres), and blur, noise, low contrast, streaks and
+stripes, from `conditions-read.json` (three strengths each, in the units of the dial: pixels of extra blur, grey levels, a share, grey levels, grey levels). The three
+pairs of the list are **not** kinds of fault: they set no limit, and the first table shows each as "holds" or "does not hold" beside the limits.
+
+**Where the totals come from.** The totals of the named sections are added first and the ratios are made on the sums, never as the mean of the sections' ratios
+(`coarse_reading.conditions_over`, and the same sum for the pixel sizes). The limits are those of the **initial and cycled sections together**; the stored section
+sets none (docs/analysis-plan.md, section 2). Each section's own limits are shown beside, the stored section's too, marked as setting none.
+
+**Choices of the project** (proposed, the project's own choice; none is a ruling):
+
+- *The limit a request asks for.* For each kind of fault, the strictest limit over the three crack types and the three measures (count, length and area: what the
+  request names), taken from the **stricter of the initial and the cycled section read alone**, with the limit of the two together shown beside it. The reason is that
+  the second table shows that a limit read from the total does not hold for a single section, and a partner images one section at a time. The alternative is to ask for
+  the limit of the two together and print the disagreements under it.
+- *Pixel size.* It is read from `coarsen-read.json` (averaging, the scored way) over the initial and cycled sections, as for the other faults, and for all three measures.
+  Prediction 2 itself was scored over all three sections and stays as scored; the alternative is to quote Prediction 2's own limits over three sections.
+- *Disagreements.* A cell is a kind of fault, a crack type and a measure. The third table counts, for each section alone, the cells where its own limit is stricter than
+  the limit of the two together, and lists them with the section's ratio at the strength of the limit of the two together (a star marks one outside the band). The stored
+  section is counted too, beside the others; the request counts the initial and cycled sections only.
+
+**How to read the tables.** A cell of the first two tables is a limit in the unit of its row: a strength, "below" the weakest strength read, "at least" the strongest strength
+read, or n/a. The first table is over the initial and cycled sections together (source: `result.sections.initial` and `result.sections.cycled` of both files, summed); the second
+has a row for each section and kind of fault, from that section's totals alone.
+
+<!-- table: limits, initial and cycled -->
+| Kind of fault | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pixel size (nm) | 32 | 32 | 45 | 32 | 32 | 32 | 90 | 45 | 64 |
+| Blur (pixels of extra blur) | 1 | 0.5 | 1 | 0.5 | 0.5 | 0.5 | 0.5 | 1 | 1 |
+| Noise (grey levels) | at least 20 | 10 | 10 | 10 | at least 20 | at least 20 | at least 20 | 10 | 10 |
+| Low contrast (share) | at least 0.75 | 0.5 | 0.5 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 |
+| Streaks (grey levels) | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 |
+| Stripes (grey levels) | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 |
+| `coarsen-45+noise-10` (a pair, sets no limit) | does not hold | does not hold | does not hold | does not hold | does not hold | does not hold | holds | holds | holds |
+| `coarsen-45+blur-1` (a pair, sets no limit) | does not hold | does not hold | does not hold | does not hold | does not hold | does not hold | does not hold | does not hold | does not hold |
+| `streaks-20+noise-10` (a pair, sets no limit) | holds | holds | holds | holds | holds | holds | holds | holds | holds |
+<!-- end table -->
+
+<!-- table: limits, each section's own -->
+| Section | Kind of fault | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| initial | Pixel size (nm) | 64 | 45 | below 32 | 32 | 32 | 32 | 32 | 32 | below 32 |
+| initial | Blur (pixels of extra blur) | 0.5 | 1 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 |
+| initial | Noise (grey levels) | 10 | 10 | 5 | 5 | 10 | 10 | below 5 | 5 | 5 |
+| initial | Low contrast (share) | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.5 | 0.25 | 0.25 |
+| initial | Streaks (grey levels) | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 |
+| initial | Stripes (grey levels) | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 |
+| cycled | Pixel size (nm) | below 32 | below 32 | below 32 | below 32 | below 32 | below 32 | 64 | 45 | 45 |
+| cycled | Blur (pixels of extra blur) | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 1 | 1 |
+| cycled | Noise (grey levels) | 10 | 10 | 10 | 10 | 5 | 5 | 10 | 10 | 10 |
+| cycled | Low contrast (share) | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 | 0.25 |
+| cycled | Streaks (grey levels) | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 |
+| cycled | Stripes (grey levels) | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 |
+| stored (shown beside, sets no limit) | Pixel size (nm) | 32 | 32 | 45 | below 32 | below 32 | below 32 | below 32 | below 32 | below 32 |
+| stored (shown beside, sets no limit) | Blur (pixels of extra blur) | 1 | 0.5 | 1 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 |
+| stored (shown beside, sets no limit) | Noise (grey levels) | 5 | 5 | 5 | 5 | 10 | 10 | 10 | 10 | below 5 |
+| stored (shown beside, sets no limit) | Low contrast (share) | 0.25 | 0.25 | at least 0.75 | 0.25 | 0.5 | at least 0.75 | below 0.25 | 0.25 | 0.25 |
+| stored (shown beside, sets no limit) | Streaks (grey levels) | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 | at least 40 |
+| stored (shown beside, sets no limit) | Stripes (grey levels) | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 | at least 20 |
+<!-- end table -->
+
+<!-- table: limits, disagreements -->
+| Section | Cells where its own limit is stricter | Cells compared |
+| --- | --- | --- |
+| initial | 19 | 54 |
+| cycled | 17 | 54 |
+| stored (shown beside, sets no limit) | 19 | 54 |
+
+| Section | Kind of fault | Crack type | Measure | Its own limit | Limit of the two together | Its ratio at the strength of the limit of the two together |
+| --- | --- | --- | --- | --- | --- | --- |
+| initial | Pixel size (nm) | in-grain | area | below 32 | 45 | 1.24 at 45 |
+| initial | Pixel size (nm) | open | count | 32 | 90 | 6.18* at 90 |
+| initial | Pixel size (nm) | open | length | 32 | 45 | 1.66* at 45 |
+| initial | Pixel size (nm) | open | area | below 32 | 64 | 2.06* at 64 |
+| initial | Blur (pixels of extra blur) | in-grain | count | 0.5 | 1 | 1.38* at 1 |
+| initial | Blur (pixels of extra blur) | in-grain | area | 0.5 | 1 | 1.38* at 1 |
+| initial | Blur (pixels of extra blur) | open | length | 0.5 | 1 | 1.72* at 1 |
+| initial | Blur (pixels of extra blur) | open | area | 0.5 | 1 | 1.87* at 1 |
+| initial | Noise (grey levels) | in-grain | count | 10 | at least 20 | 1.35* at 20 |
+| initial | Noise (grey levels) | in-grain | area | 5 | 10 | 0.74* at 10 |
+| initial | Noise (grey levels) | hairline | count | 5 | 10 | 0.73* at 10 |
+| initial | Noise (grey levels) | hairline | length | 10 | at least 20 | 0.42* at 20 |
+| initial | Noise (grey levels) | hairline | area | 10 | at least 20 | 0.43* at 20 |
+| initial | Noise (grey levels) | open | count | below 5 | at least 20 | 2.80* at 20 |
+| initial | Noise (grey levels) | open | length | 5 | 10 | 1.48* at 10 |
+| initial | Noise (grey levels) | open | area | 5 | 10 | 1.51* at 10 |
+| initial | Low contrast (share) | in-grain | count | 0.25 | at least 0.75 | 2.00* at 0.75 |
+| initial | Low contrast (share) | in-grain | length | 0.25 | 0.5 | 2.35* at 0.5 |
+| initial | Low contrast (share) | in-grain | area | 0.25 | 0.5 | 2.36* at 0.5 |
+| cycled | Pixel size (nm) | in-grain | count | below 32 | 32 | 0.57* at 32 |
+| cycled | Pixel size (nm) | in-grain | length | below 32 | 32 | 0.56* at 32 |
+| cycled | Pixel size (nm) | in-grain | area | below 32 | 45 | 0.46* at 45 |
+| cycled | Pixel size (nm) | hairline | count | below 32 | 32 | 0.70* at 32 |
+| cycled | Pixel size (nm) | hairline | length | below 32 | 32 | 0.67* at 32 |
+| cycled | Pixel size (nm) | hairline | area | below 32 | 32 | 0.69* at 32 |
+| cycled | Pixel size (nm) | open | count | 64 | 90 | 0.04* at 90 |
+| cycled | Pixel size (nm) | open | area | 45 | 64 | 0.61* at 64 |
+| cycled | Blur (pixels of extra blur) | in-grain | count | 0.5 | 1 | 0.45* at 1 |
+| cycled | Blur (pixels of extra blur) | in-grain | area | 0.5 | 1 | 0.49* at 1 |
+| cycled | Noise (grey levels) | in-grain | count | 10 | at least 20 | 0.60* at 20 |
+| cycled | Noise (grey levels) | hairline | length | 5 | at least 20 | 1.65* at 20 |
+| cycled | Noise (grey levels) | hairline | area | 5 | at least 20 | 1.80* at 20 |
+| cycled | Noise (grey levels) | open | count | 10 | at least 20 | 0.59* at 20 |
+| cycled | Low contrast (share) | in-grain | count | 0.25 | at least 0.75 | 0.00* at 0.75 |
+| cycled | Low contrast (share) | in-grain | length | 0.25 | 0.5 | 0.11* at 0.5 |
+| cycled | Low contrast (share) | in-grain | area | 0.25 | 0.5 | 0.11* at 0.5 |
+| stored | Pixel size (nm) | hairline | count | below 32 | 32 | 0.54* at 32 |
+| stored | Pixel size (nm) | hairline | length | below 32 | 32 | 0.59* at 32 |
+| stored | Pixel size (nm) | hairline | area | below 32 | 32 | 0.63* at 32 |
+| stored | Pixel size (nm) | open | count | below 32 | 90 | 2.80* at 90 |
+| stored | Pixel size (nm) | open | length | below 32 | 45 | 2.09* at 45 |
+| stored | Pixel size (nm) | open | area | below 32 | 64 | 2.89* at 64 |
+| stored | Blur (pixels of extra blur) | open | length | 0.5 | 1 | 2.36* at 1 |
+| stored | Blur (pixels of extra blur) | open | area | 0.5 | 1 | 2.55* at 1 |
+| stored | Noise (grey levels) | in-grain | count | 5 | at least 20 | 0.38* at 20 |
+| stored | Noise (grey levels) | in-grain | length | 5 | 10 | 0.67* at 10 |
+| stored | Noise (grey levels) | in-grain | area | 5 | 10 | 0.65* at 10 |
+| stored | Noise (grey levels) | hairline | count | 5 | 10 | 1.45* at 10 |
+| stored | Noise (grey levels) | hairline | length | 10 | at least 20 | 1.28* at 20 |
+| stored | Noise (grey levels) | hairline | area | 10 | at least 20 | 1.33* at 20 |
+| stored | Noise (grey levels) | open | count | 10 | at least 20 | 0.39* at 20 |
+| stored | Noise (grey levels) | open | area | below 5 | 10 | 0.90 at 10 |
+| stored | Low contrast (share) | in-grain | count | 0.25 | at least 0.75 | 0.58* at 0.75 |
+| stored | Low contrast (share) | in-grain | length | 0.25 | 0.5 | 0.73* at 0.5 |
+| stored | Low contrast (share) | open | count | below 0.25 | 0.25 | 0.57* at 0.25 |
+<!-- end table -->
+
+**What this does not show.** Nothing about a real microscope: every fault but pixel size is simulated, one model for each section and one seed of the noise and the stripes were
+read, once, and the strengths between those read are not known to hold. Where a limit is "at least" the strongest strength read, no failure was seen; that is not evidence that the
+fault never matters. A limit that is "below" the weakest strength read says only that the first strength already failed.
 
 ## What the first piece can show
 
@@ -605,4 +754,4 @@ factor 1 hands over the original array, totals in nanometres match a hand calcul
 only by its own model file. No trained weights are used in the tests. `tests/test_record.py` checks the results
 file. `tests/test_tables.py` checks the table command on built files with hand-made tables, that the total over the initial and cycled sections
 is a ratio of sums, and, where the results files are present, that each table on this page is the command's output byte for byte and that the sentences about
-the tables that give a figure are true of the files. See [`checks.md`](checks.md).
+the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. See [`checks.md`](checks.md).

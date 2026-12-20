@@ -198,6 +198,18 @@ def _read_map_for(section: str, crops: list[Crop], size: int, results) -> tuple[
             f"{file.name} was made by the model {read_by!r}, not by the seed-0 model of the "
             f"{section} section ({wanted}); the population is read from that model alone"
         )
+    model = paths.model_file(section, SEED, results=folder)
+    if not model.is_file():
+        raise ValueError(
+            f"the seed-0 model of the {section} section ({wanted}) is not in {model.parent}; the "
+            f"hash {file.name} records for it cannot be checked"
+        )
+    recorded_hash = mapped["model"].get("sha256")
+    if recorded_hash != _file_hash(model):
+        raise ValueError(
+            f"{file.name} records the hash {recorded_hash!r} for {wanted}, which is not the hash "
+            f"of the file {model}: the map was made by another model"
+        )
     if mapped.get("section", section) != section:
         raise ValueError(f"{file.name} is the map of the {mapped['section']} section")
     if mapped["size"] != size:

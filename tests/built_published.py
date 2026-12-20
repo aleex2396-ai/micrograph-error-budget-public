@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from errorbudget import cracks, paths
-from errorbudget.crops import SCORE_NAMES, frame
+from errorbudget.crops import SCORE_NAMES, _file_hash, frame
 from errorbudget.record import recorded
 
 SIZE = 256
@@ -78,9 +78,18 @@ def map_shares(seed: int = 5) -> dict[tuple[int, int], dict[str, float]]:
     return shares
 
 
-def write_map(results, shares, section=SECTION, model_file=None, size=SIZE, drop=None):
-    """The results file `errorbudget map` writes, built; `drop` is a crop (row, column) left out."""
+def write_map(
+    results, shares, section=SECTION, model_file=None, size=SIZE, drop=None, sha256=None, model=True
+):
+    """The results file `errorbudget map` writes, built; `drop` is a crop (row, column) left out.
+
+    A few bytes stand in for the section's seed-0 model file (`model=False` leaves it out) and the
+    map records their hash, unless `sha256` says another."""
     model_file = f"{section}-seed0.pt" if model_file is None else model_file
+    stand_in = paths.model_file(section, 0, results=results)
+    if model:
+        stand_in.parent.mkdir(parents=True, exist_ok=True)
+        stand_in.write_bytes(f"stand-in for the model of the {section} section".encode())
     crops = []
     for crop in frame(SECTION, SIZE, shape=SHAPE, rows=ROWS, coatings=("top", "bottom")):
         if drop is not None and (crop.row, crop.col) == drop and crop.coating == "top":
@@ -95,7 +104,10 @@ def write_map(results, shares, section=SECTION, model_file=None, size=SIZE, drop
     result = {
         "section": section,
         "size": size,
-        "model": {"file": model_file, "sha256": "0" * 64},
+        "model": {
+            "file": model_file,
+            "sha256": sha256 or (_file_hash(stand_in) if model else "0" * 64),
+        },
         "marked_above": 0.5,
         "crops": crops,
     }

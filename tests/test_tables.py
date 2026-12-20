@@ -12,6 +12,7 @@ import json
 import re
 from pathlib import Path
 
+import built_limits
 import pytest
 
 from errorbudget import cli, coarse_reading, cracks, paths
@@ -505,16 +506,31 @@ def test_the_comparison_table_says_none_where_nothing_differs_or_crosses():
 # ---------------------------------------------------------------- the command
 
 
+def completed(found: dict) -> dict:
+    """The built reading with each condition of the fixed list that it lacks added, as the
+    reading of a section that is no different from its reading at full sharpness. The limits are
+    made from the whole list, so the files the command reads must hold all of it."""
+    out = json.loads(json.dumps(found))
+    for part in out["sections"].values():
+        full = part["full_sharpness"]
+        part["conditions"] = {
+            name: part["conditions"].get(name) or entry(full, full)
+            for name in built_limits.CONDITIONS
+        }
+    out["conditions_read"] = list(built_limits.CONDITIONS)
+    return out
+
+
 def lay_results(folder: Path) -> None:
     """Every results file the tables are made from, built, in the layout the commands write."""
 
     def write(name: str, result: dict) -> None:
         (folder / name).write_text(json.dumps({"result": result}), encoding="utf-8")
 
-    first = conditions_found()
+    first = completed(conditions_found())
     write("conditions-read.json", first)
     write("conditions-read-length-2026-12-20.json", changed(first))
-    write("coarsen-read.json", {"grid": GRID, "score": score_both(
+    write("coarsen-read.json", {**built_limits.pixel_result(), "grid": GRID, "score": score_both(
         {"average": {n: scored_types_values(n) for n in cracks.CLASSES},
          "sample": {n: scored_types_values(n) for n in cracks.CLASSES}})})  # fmt: skip
     write("coarsen-read-retrained.json", retrained_found())
@@ -546,6 +562,9 @@ def test_there_is_one_table_for_each_name_and_the_names_are_those_the_page_uses(
         "conditions, cycled",
         "conditions, stored",
         "conditions, corrected length compared",
+        "limits, initial and cycled",
+        "limits, each section's own",
+        "limits, disagreements",
     )
 
 
@@ -554,10 +573,10 @@ def test_every_table_is_made_from_the_files_and_none_from_anything_else(tmp_path
     made_ = result_tables(tmp_path)
     assert tuple(made_) == NAMES
     assert made_["conditions, initial and cycled"] == conditions_markdown(
-        conditions_over(conditions_found(), ["initial", "cycled"])["conditions"]
+        conditions_over(completed(conditions_found()), ["initial", "cycled"])["conditions"]
     )
     assert made_["conditions, stored"] == conditions_markdown(
-        conditions_found()["sections"]["stored"]["conditions"]
+        completed(conditions_found())["sections"]["stored"]["conditions"]
     )
     assert made_["prediction 2, beside, sampling"].count("\n") == 7
 
