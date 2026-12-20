@@ -101,7 +101,10 @@ cracks.
    and, as the project's own additions, all classes together and `--k 1`.
 
 The repeated draws of this section, on the crops of the published labels, and the comparison of the two ways
-of choosing are to be added before the final run; they must do exactly this.
+of choosing are made by `errorbudget label-draws <section> --crops N --k 0 --method log-t --repeats 2000
+--seed 1`, one run for each section; Prediction 3 is scored from those three files by `errorbudget
+section-verdicts`. Both are written and tested on built populations and have been run on no real label
+except the counts-only listing of `label-draws --layout-only`.
 
 ## 6. Prediction 4: whether one added resistance explains the stored cell depends on how it was charged
 
@@ -152,8 +155,11 @@ cannot yet be varied), are to be added before the final run; they must do exactl
 4. The cost table (`verdict.cost_table`) is shown with example costs, each marked as an assumption.
 5. How many crops would settle it: the same repeated draws at 10, 20, 40 and 80 crops (10 meaning the numbers of section 5: 10, 11 and 10), with, at each, the share of the 2,000 repeats that gives each of the three answers at each tolerance.
 
-The repeated draws of this section, on the published labels, are to be added before the final run; they must
-do exactly this.
+The repeated draws of this section, on the published labels, are made by `errorbudget label-draws <section>
+--k 0 --method log-t --repeats 2000 --seed 1` (and with `--k 1`, beside); the verdicts and the cost table by
+`errorbudget section-verdicts`, with example costs given on its command line; the tables by `errorbudget
+label-tables`. They are written and tested on built populations and have been run on no real label
+except the counts-only listing of `label-draws --layout-only`.
 
 ## 8. The error budget
 

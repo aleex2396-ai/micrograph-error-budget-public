@@ -275,6 +275,64 @@ cycled sections, three shares each); what they were used for is said in [`analys
 and 9, and their figures are not reported on this page. Whether a method holds the truth as often as it claims is
 scored by the final run. The command is tested on built populations (`tests/test_coverage.py`).
 
+## Choosing guided against at random, on the published labels
+
+`errorbudget label-draws <section> --crops N --k K --method M --repeats R --seed S` repeats the draw of
+crops many times on one section's published labels, once by the guided choice and once at random, and works out the corrected
+total and its 95% range every time. It is written (`src/errorbudget/published.py`, `choose.py`) and tested on built
+sections only; it has been run on no real label except the counts-only listing described below. The analysis plan ([`analysis-plan.md`](analysis-plan.md), sections 5 and 7)
+fixes how it is scored; the scoring belongs to the final run.
+
+**What is drawn from what.** The population of a section is the set of its crops that `crops.frame(section, 256)` gives in the top
+coating, that lie wholly within rows 320 to 1,536, and that a labelled tile holds whole (the first tile in the order of the tile
+numbers that holds the crop is the one read). For each crop of the set and each class (`in_grain`, `hairline`, `open`, and `any`, all
+classes together) there are three numbers: the label (the pixels the published labels mark as that class in the crop), the model value
+(the share the section's seed-0 model marks as that class, from `results/map-<section>.json`, times the pixels of a crop), and the score
+(the share the same model marks as any crack, whatever the class). A map file that lacks a crop of the set, is for another crop size, or
+was made by another model than the section's seed-0 model is refused. The published labels of all three sections are read here, the stored
+one's too, because its error budget, Prediction 3 and the corrected totals are what the analysis plan lets them be read for; the sampling
+plan's rule that it never read them (`plan.PUBLISHED_SECTIONS`) is about that plan and is unchanged.
+
+**What the truth is here.** The published total of a class is the sum of the labels over the crops of the set: the dataset's published
+labels, hand-drawn for some tiles and model drafts corrected by a person for the rest, not the cracks themselves. Every corrected number
+in a result or a table is followed by the words "corrected towards the dataset's published labels, not towards the truth".
+
+**The two ways.** Guided is `errorbudget coverage`'s repeat with `--cuts 0.7 0.9 --allocation neyman`, on the crops of the set: the cut
+points and the Neyman shares are made from the scores of the crops of the set themselves, with at least 2 crops in a group. Random takes the same number
+of crops from the same crops with equal odds and without replacement: one group holding every crop, the same estimate and the same range code.
+Both take `--k` and `--method` as given and repeat `--repeats` times; repeat `i` of the guided way is drawn with the seed `[seed, i]`
+as `coverage` draws it, and the random way uses a stream of its own, `[seed, i, 3]`. With no `--crops` a run covers the section's own
+number of crops (10 in the initial section, 11 in the cycled, 10 in the stored) and 20, 40 and 80, for each class; the file's name carries the
+numbers of crops, `k` and the method, and a file is never overwritten.
+
+**What is counted**, for each way: the median width of the 95% range, where a repeat with no range and a repeat whose range has no upper
+end both count as infinitely wide, so that the median can be infinite (written "unbounded"; a median whose middle pair holds an infinite
+width is infinite); the share of repeats with no range and the share with no upper end, each apart; how often the range holds the published total over
+the same crops; and the median width over that total. The guided way is **narrower** than the random one only when its median width is
+strictly smaller: two infinite medians, or two equal ones, are not narrower. A narrower range that holds the published total less
+often is not an unqualified gain, and the score says so in the same sentence.
+
+**The score of Prediction 3** (`choose.prediction_3`, and `errorbudget section-verdicts` when its three files are among those given) reads only
+the open class, at 10 crops in the initial section, 11 in the cycled and 10 in the stored, with `--k 0`, the `log-t` range, 2,000 repeats and
+seed 1, one run for each section, made with the cut quantiles and the allocation above. It is met when the guided way is narrower in at least 2 of the 3
+sections, and it says which sections, both medians in each, and how often each range held the published total. Other classes, other numbers of crops, `--k 1`
+and the other methods are computed and shown beside; they never enter the score. Any other run is refused with the reason. Nothing is scored by writing this code:
+the score is made once, by the final run, from a clean commit.
+
+**Corrected totals and verdicts between sections.** From the first repeat (repeat 0 of seed 1) a run gives the corrected total and its range as
+a user with that many labelled crops would have got it, and over all repeats how often the range holds the published total and the median width over that total.
+`errorbudget section-verdicts <file> <file> ...` (`--cost-wrong-accept`, `--cost-wrong-reject` and `--cost-more-imaging` have no default) takes the files of two or three sections made alike and, for each pair, each class and
+each number of crops (each section's own, then 20, 40 and 80), gives the ratio of the two corrected totals per unit of area of their sets with its range
+(`verdict.ratio_range`), the answer at tolerances of 10%, 20%, 30% and 50% (`verdict.across`) with the two tolerances at which the answer flips
+(`verdict.flips`), all from the first repeat; and, over the repeats (repeat `i` of one section with repeat `i` of the other), the share of repeats giving each of the three answers
+at each tolerance. "Cannot tell" is a result like the other two. The cost table (`verdict.cost_table`) is made for each pair at the
+sections' own numbers of crops, with example costs that are marked as assumptions. `errorbudget label-tables <section-verdicts file> --out tables.md` writes the tables of
+the result as Markdown, from the results file, so that no figure is typed onto a page.
+
+**The listing.** `errorbudget label-draws <section> --layout-only` reads the real crops, tiles and map and prints counts only: the number of crops in the set, the number in each
+group, the crops each group would take at the section's own number of crops and at 20, 40 and 80, and whether every label and model value is a finite number
+at or above zero. It computes and writes no area, total, share or range.
+
 ## Commands
 
 ```bash
@@ -283,6 +341,10 @@ uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycl
 uv run errorbudget pick --plan results/plan.json --out results/blind    # draw, export, record
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json
 uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman
+uv run errorbudget label-draws initial --layout-only    # counts only; the one form that is run on a real section before the final run
+uv run errorbudget label-draws initial --crops 10 --k 0 --method log-t --repeats 2000 --seed 1
+uv run errorbudget section-verdicts results/label-draws-initial-... results/label-draws-cycled-... --cost-wrong-accept 5 --cost-wrong-reject 2 --cost-more-imaging 0.5
+uv run errorbudget label-tables results/section-verdicts-... --out tables.md
 ```
 
 `map` reads the model saved for that section, writes `results/map-<section>.json` (the crop size, the
@@ -324,3 +386,4 @@ against the formula, the counter against ranges with a known share that hold the
 population of normal values, that `t` holds the truth in 93% to 97% of 4,000 repeats. That any method
 holds the truth as often as it claims on a real section is not known; `coverage` was run only on the six development populations of 20 December 2026 (see its section above),
 whose figures are not reported here; the final run scores it.
+The crops of the published labels, the two ways of choosing, the score of Prediction 3, the verdicts between sections and their tables (`tests/test_published.py`, `tests/test_choose.py`) are tested on built sections, built maps and built results only; none has been run on a real label except the listing of `--layout-only`, which prints counts.
