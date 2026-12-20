@@ -184,7 +184,7 @@ Every flag but `--length` is required, and none has a default: the width of a bl
 the smallest share of its pixels that must be labelled for a block to be kept, and the seeds. The first
 seed is the one the model-against-labels line is for. `--length` passes to `measure_blocks` and, when it
 is not the default, is in the file's name (`budget-<section>-length-<NAME>.json`), as for the other
-commands. The command reads each seed's trained model where `paths.model_file` puts it, through the
+commands. It also passes to the label-edge line (`edges.edge_line(..., length=...)`), which measures every one of its lengths the way `--length` names, and is as before with the default. The command reads each seed's trained model where `paths.model_file` puts it, through the
 loader the other readings use, and writes `results/budget-<section>.json` through the recorded run, with
 the layout, the seeds, the models' hashes and the length in the file.
 

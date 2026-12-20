@@ -12,7 +12,7 @@ import pytest
 from test_coarse_reading import built, lay_models
 from test_conditions_reading import at_native, dark_lines, single, strips, textured, three_classes
 
-from errorbudget import cli, coarse_reading, cracks, degrade, paths
+from errorbudget import cli, coarse_reading, cracks, degrade, look_alikes, paths
 from errorbudget.coarse_reading import ROWS, read_conditions, shares, transitions
 from errorbudget.degrade import COARSEN
 
@@ -371,6 +371,155 @@ def test_the_shares_on_look_alikes_are_the_marks_on_a_kind_over_all_the_marks_of
     found = coarse_reading.look_alike_shares({"marked": marked, "on": on | {"hairline": {}}})
     assert found["in_grain"] == {"gap_between_particles": 0.5, "enclosed": 0.25, "dead_end": 0.0}
     assert found["hairline"] is None  # nothing marked: no share
+
+
+# ---------------------------------------------------------------- 11b: the share on each size band
+
+BANDS = look_alikes.BANDS
+
+
+def banded_kinds(tile, image):
+    """A stand-in for `look_alikes.tile_kinds`, with size bands: columns 32 to 35 are a gap between
+    particles, in two features, rows 0 to 31 (128 pixels, band 20 to 99) and rows 32 to 63 (128
+    pixels, band 100 and more); columns 36 to 39 are one enclosed feature of 256 pixels (100 and
+    more)."""
+    columns = np.arange(image.shape[1])[None, :] + np.zeros(image.shape, int)
+    rows = np.arange(image.shape[0])[:, None] + np.zeros(image.shape, int)
+    gap = (columns >= 32) & (columns < 36)
+    nobody = np.zeros(image.shape, bool)
+    by_band = {
+        "gap_between_particles": {
+            "under_5": nobody,
+            "5_to_19": nobody,
+            "20_to_99": gap & (rows < 32),
+            "100_and_more": gap & (rows >= 32),
+        },
+        "enclosed": {
+            "under_5": nobody,
+            "5_to_19": nobody,
+            "20_to_99": nobody,
+            "100_and_more": (columns >= 36) & (columns < 40),
+        },
+        "dead_end": dict.fromkeys(BANDS, nobody),
+        "wide_enclosed": dict.fromkeys(BANDS, nobody),
+    }
+    masks = look_alikes.Masks(
+        {kind: np.logical_or.reduce(list(b.values())) for kind, b in by_band.items()}
+    )
+    masks.bands = by_band
+    return masks
+
+
+def test_the_share_on_each_size_band_is_counted_beside_the_share_on_each_kind(monkeypatch):
+    # The reader marks the dark strip of 8 (columns 32 to 39: 512 pixels) as in-grain at full
+    # sharpness, and under `coarsen-4` columns 33 to 38 (384 pixels). Of the 512: the gap's rows 0
+    # to 31 are 4 * 32 = 128 pixels (20 to 99), its rows 32 to 63 128 (100 and more), the enclosed
+    # feature 256 (100 and more). Of the 384: 3 * 32 = 96, 96 and 192.
+    at_native(monkeypatch, 20.0)
+    built(monkeypatch, {"initial": strips((32, 8))})
+    found = transitions("initial", dark_lines, [BY_FOUR], 0, pixel_nm=(), kinds=banded_kinds)
+    look = found["look_alikes"]
+    assert look["bands"] == list(BANDS)
+    assert look["area_px_by_band"]["gap_between_particles"] == {
+        "under_5": 0,
+        "5_to_19": 0,
+        "20_to_99": 128,
+        "100_and_more": 128,
+    }
+    assert look["area_px"]["gap_between_particles"] == 256  # the total is the sum of its bands
+    sharp = look["readings"]["full sharpness"]["on_by_band"]["in_grain"]
+    assert sharp["gap_between_particles"] == {
+        "under_5": 0,
+        "5_to_19": 0,
+        "20_to_99": 128,
+        "100_and_more": 128,
+    }
+    assert sharp["enclosed"]["100_and_more"] == 256 and sharp["enclosed"]["20_to_99"] == 0
+    assert sharp["dead_end"] == dict.fromkeys(BANDS, 0)
+    coarse = look["readings"]["coarsen-4"]["on_by_band"]["in_grain"]
+    assert coarse["gap_between_particles"]["20_to_99"] == 96
+    assert coarse["gap_between_particles"]["100_and_more"] == 96
+    assert coarse["enclosed"]["100_and_more"] == 192
+    assert look["readings"]["coarsen-4"]["on_by_band"]["hairline"]["enclosed"] == dict.fromkeys(
+        BANDS, 0
+    )
+    for name, reading in look["readings"].items():  # the bands add to the kind's own count
+        for crack in cracks.CLASSES:
+            for kind in KINDS:
+                assert (
+                    sum(reading["on_by_band"][crack][kind].values()) == reading["on"][crack][kind]
+                ), name
+    json.dumps(found)
+
+
+def test_the_shares_on_the_bands_are_the_marks_on_a_band_over_all_the_marks_of_the_class():
+    entry = {
+        "marked": {"in_grain": 384, "hairline": 0},
+        "on_by_band": {
+            "in_grain": {"enclosed": {"under_5": 96, "100_and_more": 48}},
+            "hairline": {"enclosed": {"under_5": 0, "100_and_more": 0}},
+        },
+    }
+    found = coarse_reading.look_alike_band_shares(entry)
+    assert found["in_grain"] == {"enclosed": {"under_5": 0.25, "100_and_more": 0.125}}
+    assert found["hairline"] is None
+
+
+def test_asking_for_the_bands_changes_nothing_else_the_tables_of_moves_are_the_same(monkeypatch):
+    at_native(monkeypatch, 20.0)
+    built(monkeypatch, {"initial": strips((8, 2), (20, 4), (32, 8))})
+    plain = transitions("initial", dark_lines, [BY_FOUR], 0, kinds=None)
+    banded = transitions("initial", dark_lines, [BY_FOUR], 0, kinds=banded_kinds)
+
+    def without_bands(kinds, tile, image):
+        return dict(kinds(tile, image))  # the same kinds, a plain dict: no bands
+
+    totals_only = transitions(
+        "initial", dark_lines, [BY_FOUR], 0, kinds=lambda t, i: without_bands(banded_kinds, t, i)
+    )
+    assert plain["readings"] == banded["readings"] == totals_only["readings"]
+    assert "bands" in banded["look_alikes"] and "bands" not in totals_only["look_alikes"]
+    for key in ("kinds", "area_px"):
+        assert banded["look_alikes"][key] == totals_only["look_alikes"][key]
+    for name, reading in banded["look_alikes"]["readings"].items():
+        plain_reading = totals_only["look_alikes"]["readings"][name]
+        assert reading["marked"] == plain_reading["marked"] and reading["on"] == plain_reading["on"]
+
+
+def test_a_band_mask_that_is_not_of_the_tiles_shape_is_refused(monkeypatch):
+    built(monkeypatch, {"initial": strips((32, 8))})
+
+    def wrong(tile, image):
+        masks = banded_kinds(tile, image)
+        masks.bands["enclosed"]["under_5"] = np.zeros((3, 3), bool)
+        return masks
+
+    with pytest.raises(ValueError, match="shape"):
+        transitions("initial", dark_lines, [], 0, pixel_nm=(), kinds=wrong)
+
+
+def test_the_bands_are_added_over_two_sections_before_a_share_is_made(monkeypatch, tmp_path):
+    at_native(monkeypatch, 20.0)
+    built(monkeypatch, {"initial": strips((32, 8)), "cycled": strips((32, 8))})
+    found = run(
+        monkeypatch,
+        tmp_path,
+        ["initial", "cycled"],
+        conditions=[BY_FOUR],
+        pixel_nm=(),
+        kinds=banded_kinds,
+    )
+    over = found["over_sections"]["look_alikes"]
+    assert over["bands"] == list(BANDS)
+    assert over["area_px_by_band"]["enclosed"]["100_and_more"] == 512
+    assert (
+        over["readings"]["full sharpness"]["on_by_band"]["in_grain"]["enclosed"]["100_and_more"]
+        == 512
+    )
+    assert (
+        over["readings"]["coarsen-4"]["on_by_band"]["in_grain"]["enclosed"]["100_and_more"] == 384
+    )
+    json.dumps(found)
 
 
 # ---------------------------------------------------------------- the run over sections

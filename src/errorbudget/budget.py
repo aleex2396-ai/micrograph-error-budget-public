@@ -31,6 +31,8 @@ The lines made here, for each measurement and class:
   to the label's own pixels would hold the re-drawing as well and is not used. The line is of the
   whole label picture, not of the kept blocks only (the edge line says what happens at the
   picture's border and between classes).
+  Its length rows are measured the way the budget's length names (`--length`), the label's own
+  pixels, the re-drawing and every shifted label alike.
 - label edges, re-drawing at zero shift (`bias`): the re-drawn label over the label's own pixels,
   minus one (`edge_line`'s `redrawing`): what the re-drawing alone does to the measurement, shown
   so that nothing is hidden. Like every bias it is listed and never added in.
@@ -731,7 +733,7 @@ def run(
 
     coarse_file = folder / f"{file_name(COARSE_FILE, length)}.json"
     coarse = json.loads(coarse_file.read_text(encoding="utf-8")) if coarse_file.exists() else None
-    edge = edges.edge_line(label.classes)
+    edge = edges.edge_line(label.classes, length=length)
     from errorbudget import checks  # looked up here: it loads the data-checking libraries
 
     pairs = (repeat or checks.repeat_pairs)()
@@ -763,7 +765,7 @@ def run(
         "repeat_over": (f"{REPEAT_FROM}, not the labels of this section; length as of {length}"),
         "edge_line_over": (
             "edges.edge_line of the whole label picture, not only the kept blocks; "
-            f"length as of {DEFAULT_LENGTH}"
+            f"length as of {length}"
         ),
         **result(found),
     }
