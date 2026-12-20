@@ -118,7 +118,7 @@ def test_the_limits_as_pixels_across_section_gives_its_choice_and_its_source_fil
 
 
 def test_the_readme_and_the_checks_page_name_the_commands_and_the_tests():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
     assert "errorbudget look-alikes initial cycled" in readme
     assert "errorbudget read-transitions initial cycled --seed 0" in readme
     checks = (ROOT / "docs" / "checks.md").read_text(encoding="utf-8")
