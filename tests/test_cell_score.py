@@ -207,7 +207,8 @@ def test_6_tables_that_are_not_the_rules_are_refused_by_score():
             t[name] = {rate: values[:3] for rate, values in t[name].items()}
     strange = [table(no_hold={5}, loading=2.5 + i) for i in range(20)]
     assert [t["loading"] for t in strange] != rules
-    for bad in (twice, three, strange):
+    reordered = list(reversed(tables(15)))  # the rule's loadings, in another order
+    for bad in (twice, three, strange, reordered):
         with pytest.raises(ValueError, match="twenty loadings and 49 resistances"):
             cellmodel.score({"own-rate": bad, "fixed-c3": tables(15)})
         with pytest.raises(ValueError, match="twenty loadings and 49 resistances"):
