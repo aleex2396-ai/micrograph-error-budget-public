@@ -69,8 +69,13 @@ def rows(report: dict, name: str = FIRST) -> dict:
 )
 def test_on_a_straight_strip_the_ratios_to_the_redrawn_label_are_the_move_alone(columns, length):
     """4 px wide: area ratios 0.5, 0.75, 1.25 and 1.5 within the 2% edges.py states for that
-    width; length within 2% of 1 at all four shifts. (A strip along the columns shorter than
-    about 300 px is read up to 4% off by `measure.py` after a shift, which is not claimed here.)"""
+    width; length within 2% of 1 at all four shifts.
+
+    Left out on purpose, so that nothing here claims them: strips along the columns shorter than
+    400 px, and bands at 45 degrees. `measure.py` reads the length of both wrongly after a shift,
+    and that is the length measurement, not the move of the edge: a strip along the columns of 100
+    to 200 px comes out up to 4.1% off, and a 4 px band at 45 degrees comes out with about half
+    its length, about double or nothing, and up to 28% off at 44 or 46 degrees."""
     found = rows(edge_line(stack(strip(length, columns=columns)), shifts=SHIFTS))
     for by, expect in zip(SHIFTS, (0.5, 0.75, 1.25, 1.5), strict=True):
         assert found[by]["area_ratio_to_redrawn"] == pytest.approx(expect, rel=0.02), by

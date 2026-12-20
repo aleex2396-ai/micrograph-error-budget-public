@@ -1,16 +1,23 @@
-"""The tables of the corrected totals and the verdicts between sections, as Markdown.
+"""The tables of the corrected totals, the verdicts between sections and Prediction 4, as Markdown.
 
 `errorbudget label-tables` reads the result of `errorbudget section-verdicts` (one results file) and
 writes the tables below, each between a comment with its name and one that ends it, as
 `coarse_reading.marked` does, so that no figure is typed onto a page by hand. It reads the file and
 writes nothing into the results folder. Every corrected number is followed by the words "corrected
 towards the dataset's published labels, not towards the truth"; the tables that hold one end with
-them. Example costs are marked as assumptions. Pixels are the unit of every total.
+them. Example costs are marked as assumptions. Pixels are the unit of every total. A file made
+with `k` other than 0 (shown beside the score, never scoring) marks its tables with ", k 1" after
+each name, so that the tables of both files can stand on one page.
+
+`errorbudget cell-tables` reads the result of `errorbudget cell-score` and writes the tables of
+Prediction 4 the same way (`cell_tables`); the counts are made in `cell.summary` from the rows of
+the file, with no simulation.
 """
 
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal
 
+from errorbudget import cell as cellmodel
 from errorbudget.choose import UNBOUNDED, WORDS
 from errorbudget.coarse_reading import _rounded, _table, marked, two
 
@@ -259,6 +266,83 @@ def result_tables(found: dict) -> dict[str, str]:
     return {name: made[name] for name in TABLE_NAMES}
 
 
+def named_tables(found: dict) -> dict[str, str]:
+    """`result_tables`, each name followed by ", k 1" (the `k` of the file) when `k` is not 0."""
+    k = found["k"]
+    return {
+        (name if k == 0 else f"{name}, k {k:g}"): text
+        for name, text in result_tables(found).items()
+    }
+
+
 def markdown(found: dict) -> str:
     """The tables as they are pasted into a page (see `coarse_reading.marked`)."""
-    return marked(result_tables(found))
+    return marked(named_tables(found))
+
+
+CELL_TABLE_NAMES = (
+    "prediction 4, cells by way of charging",
+    "prediction 4, resistances that land",
+    "prediction 4, rows by status",
+    "prediction 4, landings with nothing delivered at C/3",
+)
+HOLD_WORDS = (("no_hold", "without"), ("hold", "with"))
+
+
+def _ohm(value) -> str:
+    return "none" if value is None else _rounded(value, 3)
+
+
+def cell_tables(result: dict) -> dict[str, str]:
+    """The tables of Prediction 4 by name (`CELL_TABLE_NAMES`), made from the `result` of
+    `errorbudget cell-score` and from nothing else, so that no figure is typed onto a page. The
+    counts are worked from the rows (`cell.summary`); only the last line of the first table, the
+    verdict, is the file's own."""
+    found = cellmodel.summary(result)
+    ways = found["ways"]
+    by_way = _table(
+        [
+            "Way of charging",
+            "Cells",
+            "Prediction holds",
+            "Some resistance lands without a hold",
+            "Some resistance lands with a hold",
+        ],
+        [
+            [name, str(w["cells"]), str(w["holds"]), str(w["lands_without"]), str(w["lands_with"])]
+            for name, w in ways.items()
+        ]
+        + [["Prediction 4", "", "", "", result["score"]["verdict"]]],
+    )
+    landing_rows, empty_rows = [], []
+    for name, w in ways.items():
+        for hold, word in HOLD_WORDS:
+            low_high = w["lowest_highest"][hold]
+            low, high = (None, None) if low_high is None else low_high
+            landing_rows.append([name, word, str(w["landings"][hold]), _ohm(low), _ohm(high)])
+            empty_rows.append([name, word, str(w["landings"][hold]), str(w["empty_at_c3"][hold])])
+    landing = _table(
+        [
+            "Way of charging",
+            "Hold",
+            "Landings",
+            "Lowest resistance (ohm)",
+            "Highest resistance (ohm)",
+        ],
+        landing_rows,
+    )
+    status = _table(
+        ["Status", "Rows", "Without a hold", "With a hold"],
+        [[s, str(a), str(b), str(c)] for s, a, b, c in found["statuses"]]
+        + [["Runs with no result (no percentage)", *(str(n) for n in found["no_result"])]],
+    )
+    empty = _table(
+        [
+            "Way of charging",
+            "Hold",
+            "Landings",
+            "Landings whose discharge at C/3 delivered nothing",
+        ],
+        empty_rows,
+    )
+    return dict(zip(CELL_TABLE_NAMES, (by_way, landing, status, empty), strict=True))

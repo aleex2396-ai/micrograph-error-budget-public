@@ -61,11 +61,31 @@ def test_the_page_holds_the_ten_sections_in_order():
         assert heading.startswith(start), (heading, start)
 
 
-def test_the_note_after_the_tag_is_the_last_thing_on_the_page_and_changes_no_section():
+def test_the_notes_after_the_tag_are_the_last_thing_on_the_page_and_change_no_section():
     last = text().split("\n## Notes after the tag\n\n")[1]
     assert last.startswith("20 December 2026, before any draw on the published labels was made: ")
-    assert last.endswith("as the development counts were.\n")
-    assert "\n## " not in last and last.count("\n") == 1
+    assert "\n## " not in last
+    first, *scores = last.rstrip("\n").split("\n\n")
+    assert first.endswith("as the development counts were.")
+    assert "\n" not in first
+    # one dated line for each prediction, naming the file and the recorded step of its one score
+    assert [line.split(": ")[0] for line in scores] == [
+        "19 December 2026, Prediction 2",
+        "20 December 2026, Prediction 1",
+        "20 December 2026, Prediction 3",
+        "20 December 2026, Prediction 4",
+    ]
+    for line, (file, step) in zip(
+        scores,
+        [
+            ("results/coarsen-read.json", "coarsen-read-all"),
+            ("results/prediction-1.json", "p1-score"),
+            ("results/section-verdicts-k0-log-t-initial-cycled-stored.json", "p3-verdicts-k0"),
+            ("results/cell-score.json", "p4-cell-score"),
+        ],
+        strict=True,
+    ):
+        assert "\n" not in line and f"`{file}`" in line and f"`{step}`" in line
 
 
 @pytest.mark.parametrize("pinned", PINNED)

@@ -4,9 +4,10 @@ The stored cell delivered 74% at C/15 and 4% at C/3 of the mean of two fresh cel
 ([label-record.md](label-record.md)). In this model a healthy cell loses about 1% between those two rates when
 both follow the same charge. The question this page
 belongs to is whether an added resistance, together with a stated way of charging, could produce both
-figures, and whether the answer depends on how the cell was charged. **This page does not answer it.**
-It describes the model that will be asked, the values it assumes and what was checked. Nothing is scored,
-no resistance has been searched for, and no cause of the stored cell's failure is stated or suggested.
+figures, and whether the answer depends on how the cell was charged. **Prediction 4 was scored once, on 20 December
+2026, and is not met (see "Result of Prediction 4" below).** This page describes the model that was asked, the
+values it assumes and what was checked. No resistance is fitted to the stored cell, and no cause of the stored
+cell's failure is stated or suggested.
 The page also holds, after the model, the six explanations the project names and how they could be told
 apart, how much surface the cracks in the images expose, and what to say to a customer; none of that
 names a cause either.
@@ -80,12 +81,113 @@ folder until it has finished.
 first field that it is a trial and not the score, is named `cell-score-trial.json`, and `score` is not called
 on it.
 
-**Nothing is scored yet.** The scoring is `cell.lands`, `cell.holds_for_cell` and `cell.score`, which work on
+**Scored on 20 December 2026.** The scoring is `cell.lands`, `cell.holds_for_cell` and `cell.score`, which work on
 tables of percentages and run no simulation: a resistance lands when the percentage at C/15 is within 69 to 79
 and the one at C/3 within 0 to 9, both ends included, compared unrounded, for the same resistance (a missing
 percentage does not land); a cell holds when some resistance lands without a hold and none with one; under one
 way of charging the prediction holds when at least 15 of the 20 cells hold, and it is met only if it holds under
-both ways. The recorded run is made afterwards, from a clean commit.
+both ways. The recorded run was made from a clean commit; its result is under "Result of Prediction 4" below.
+
+## Result of Prediction 4
+
+**Prediction 4 is not met: the prediction holds for 0 of the 20 cells under each of the two ways of charging, and 15
+of the 20 were needed under each.** It holds under neither way, so the sentence the rule gives for a prediction that
+holds under one way only is not used.
+
+**Where it comes from.** One run, `errorbudget cell-score`, at commit `238434e`, exit code 0, working tree clean at
+the start and at the end, started on 20 December 2026 at 13:29:25 and ended at 13:40:11 (laptop time). Its
+output is `results/cell-score.json`; its run record is `results/runs/p4-cell-score.run.json`. It holds 8,000 rows,
+7,840 with an added resistance and 160 without, and none failed. Both files are outside Git, like all results. The
+tables are printed by `errorbudget cell-tables`, which counts the rows of the file (it does not read the score the
+file holds, and the first table ends with the file's verdict), runs no simulation and writes nothing into the
+results folder.
+
+### Cells, by way of charging
+
+A cell is one of the twenty loadings. "Prediction holds" is the number of cells in which some resistance lands
+without a hold and none lands with one; the other two columns count the cells in which some resistance lands
+without a hold, and with one. A resistance lands when the percentage at C/15 is within 69 to 79 and the one at C/3
+within 0 to 9, both ends included, for the same resistance.
+
+<!-- table: prediction 4, cells by way of charging -->
+| Way of charging | Cells | Prediction holds | Some resistance lands without a hold | Some resistance lands with a hold |
+| --- | --- | --- | --- | --- |
+| own-rate | 20 | 0 | 20 | 20 |
+| fixed-c3 | 20 | 0 | 0 | 20 |
+| Prediction 4 |  |  |  | not met |
+<!-- end table -->
+
+Under the way `own-rate` (each discharge follows a charge at its own current) some resistance lands without a hold
+in 20 of the 20 cells, and some also lands with a hold in 20 of the 20, so the prediction, which needs none to
+land with a hold, holds in no cell. Under the way `fixed-c3` (both discharges follow a charge at C/3) no
+resistance lands without a hold in any cell, so the prediction, which needs some to land without one, holds in no
+cell; some resistance lands with a hold in 20 of the 20.
+
+### The resistances that land
+
+A landing is one cell's resistance that lands. The lowest and highest are over the 20 cells.
+
+<!-- table: prediction 4, resistances that land -->
+| Way of charging | Hold | Landings | Lowest resistance (ohm) | Highest resistance (ohm) |
+| --- | --- | --- | --- | --- |
+| own-rate | without | 80 | 0.721 | 1.030 |
+| own-rate | with | 28 | 1.159 | 1.306 |
+| fixed-c3 | without | 0 | none | none |
+| fixed-c3 | with | 28 | 1.159 | 1.306 |
+<!-- end table -->
+
+Under `own-rate`, 80 landings without a hold lie between 0.721 and 1.030 ohm and 28 with a hold between 1.159 and
+1.306 ohm; under `fixed-c3` none lands without a hold and 28 with a hold lie between 1.159 and 1.306 ohm.
+
+### The rows, by status
+
+<!-- table: prediction 4, rows by status -->
+| Status | Rows | Without a hold | With a hold |
+| --- | --- | --- | --- |
+| complete | 6840 | 3300 | 3540 |
+| charge ended on the voltage limit at once; discharge ended on the voltage limit at once | 700 | 420 | 280 |
+| discharge ended on the voltage limit at once | 320 | 280 | 40 |
+| charge ended on the voltage limit at once | 140 | 0 | 140 |
+| Runs with no result (no percentage) | 0 | 0 | 0 |
+<!-- end table -->
+
+Of the 8,000 rows 6840 are complete; the others are runs that ended on a voltage limit at once, in the charge, in the
+discharge or in both. No run is without a result.
+
+### Landings with nothing delivered at C/3
+
+A landing's discharge at C/3 delivered nothing when the capacity in that row is exactly 0.0 Ah
+(`cell.delivered_nothing`, applied to the row at C/3 of each landing).
+
+<!-- table: prediction 4, landings with nothing delivered at C/3 -->
+| Way of charging | Hold | Landings | Landings whose discharge at C/3 delivered nothing |
+| --- | --- | --- | --- |
+| own-rate | without | 80 | 80 |
+| own-rate | with | 28 | 20 |
+| fixed-c3 | without | 0 | 0 |
+| fixed-c3 | with | 28 | 20 |
+<!-- end table -->
+
+**What the rule says in the report, whatever the score.** The band around 4% reaches down to 0%, so a cell that
+delivers nothing at C/3 "lands"; in the table above, 80 of the 80 landings without a hold under `own-rate`, 20 of the
+28 with a hold under `own-rate` and 20 of the 28 with a hold under `fixed-c3` delivered nothing at C/3. A resistance
+between 0.5 and 1 ohm is 8 to 17 times the 60 milliohm that the maker gives as an upper limit of the impedance at 1 kHz,
+which is a different measure from a steady resistance.
+
+**What had been seen when the rule was fixed.** The first way of charging, `own-rate`, is the cell model's default as
+committed at 02:22 on 20 December 2026. At 02:40, before any rule existed, three figures under it were seen, and they
+pointed to "met" under it; the rule therefore requires the same result under the second way, which had not been run,
+and a finer table of 20 resistances under the first way had also been computed before the rule
+([`analysis-plan.md`](analysis-plan.md#9-what-had-been-seen-when-these-rules-were-fixed), section 9, which gives the
+figures).
+
+**Two trials before the score (20 December 2026).** Before the score two trials were made that are outside that
+list: a timing of one cell, and a trial of the first and the last of the twenty cells with three resistances. Both
+were made in scratch folders, and the percentages of the trial were not reported.
+
+**What this does not say.** This page states no cause for the stored cell's failure and ranks none of the six
+explanations. The stored cell is one cell. The simulation is of the parameter set's cell, at twenty assumed
+loadings, and narrows nothing more than the tables above show.
 
 ## Every assumed value
 
@@ -126,8 +228,8 @@ Capacity delivered, in Ah, ran on 20 December 2026 (`tests/test_cell.py` runs th
 The model loses about 1% between the rates when both discharges follow the same charge. The last
 row loses 8% because a charge at C/3 stops at the voltage limit sooner than one at C/15, so the C/3 discharge
 starts from a less full cell: that is the effect of the charge, not of the discharge. Whether the charge follows
-the discharge rate is therefore settled in [`analysis-plan.md`](analysis-plan.md), section 6, where both ways of charging are to be run
-and scored.
+the discharge rate is therefore settled in [`analysis-plan.md`](analysis-plan.md), section 6, where both ways of charging were run
+and scored (see "Result of Prediction 4" below).
 
 With a hold, the charge put in hardly depends on the resistance (0.9% over 0 to 0.1 ohm at C/3, where the hold
 always ends on its current cut-off); without one it falls as the resistance rises, because the charge reaches the
@@ -157,7 +259,8 @@ once; a run that does not converge; and that the same arguments give the same nu
 also checks the loadings (a cell of the set's own loading is the earlier cell; half the loading gives both
 coatings halved and twice the width; a cell of another loading runs and gives 100% with no added resistance; an
 upper voltage limit above the set's own, and a boolean as a rate, are refused) and `tests/test_cell_score.py`
-checks the scoring on built tables and the command on a stand-in for the simulation. It does not check that the
+checks the scoring on built tables and the command on a stand-in for the simulation; `tests/test_scored_tables.py` checks
+every count of `errorbudget cell-tables` against a hand-worked value on a built file. It does not check that the
 model describes the stored cell, and does not estimate any resistance. The tests need the battery-simulation package
 (optional group `cell`); they are skipped, with the reason stated, where it is not installed, as in the automatic run
 on GitHub.
@@ -324,8 +427,8 @@ and not over the hundreds that follow ([7]), a reminder that crack length does n
 ## What to say to a customer
 
 Do not accept or reject a cell on crack area alone. Ask for a slow recharge with a voltage hold followed
-by discharges again at C/15 and at C/3 (test 3) and for the impedance measured over a range of frequencies (test 4)
-to be sent with the images.
+by discharges again at C/15 and at C/3 (test 3) and for the impedance measured over a range of frequencies
+(test 4) to be sent with the images.
 
 How the two were named, from the second table above and not from outside it: for each of the first five
 tests (those that leave the cell whole), count the groups into which the six explanations fall when cells

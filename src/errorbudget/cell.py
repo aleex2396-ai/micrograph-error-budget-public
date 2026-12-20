@@ -941,3 +941,119 @@ def _tables(rows: list[dict], cell_loadings: list[float], added: list[float]) ->
         ]
         for way in WAYS
     }
+
+
+# ---- The counts behind the tables of the page (`errorbudget cell-tables`) ----------------------
+
+
+def _check_rows(result: dict) -> None:
+    """The rows of a file of the rule: every way, cell, hold, rate and resistance once, and each
+    group's run with no added resistance once. Anything else is not the table of the rule."""
+    rows, added, cell_loadings = result["rows"], result["resistances"], result["loadings"]
+    keys = {
+        (r["way"], r["loading_index"], r["hold"], r["rate"], r["resistance_index"]) for r in rows
+    }
+    wanted = {
+        (way, li, hold, rate, index)
+        for way in WAYS
+        for li in range(len(cell_loadings))
+        for hold in (False, True)
+        for rate, _ in RATES
+        for index in (None, *range(len(added)))
+    }
+    if len(rows) != len(keys) or keys != wanted:
+        raise ValueError(
+            f"the file does not hold each of the {len(wanted)} rows of the rule once "
+            f"({len(rows)} rows, {len(keys)} different)"
+        )
+
+
+def landing_indices(table: dict, hold: str) -> list[int]:
+    """Where in `table["resistances"]` the resistances that land are (`landing` gives them)."""
+    if hold not in (NO_HOLD, HOLD):
+        raise ValueError(f"which of {NO_HOLD!r} or {HOLD!r}, not {hold!r}")
+    _check_table(table)
+    return [
+        i
+        for i, (slow, fast) in enumerate(zip(table[hold][SLOW], table[hold][FAST], strict=True))
+        if lands(slow, fast)
+    ]
+
+
+def delivered_nothing(row: dict) -> bool:
+    """A discharge delivered nothing when its row's capacity is exactly 0.0 Ah. A run with no
+    result (no capacity) did not deliver nothing: it has no result."""
+    capacity = row["capacity_delivered_Ah"]
+    return not isinstance(capacity, bool) and isinstance(capacity, int | float) and capacity == 0
+
+
+def summary(result: dict) -> dict:
+    """The counts the tables of the page show, worked from the rows of a `cell-score` file alone
+    (the file's own `score` is not read), with no simulation.
+
+    Per way of charging: the cells for which the prediction holds, the cells in which some
+    resistance lands without a hold and the cells in which some lands with one; the lowest and
+    highest resistance that lands, over the cells, without and with a hold; the landings (a cell's
+    resistance that lands) and, of them, those whose discharge at C/3 delivered nothing
+    (`delivered_nothing` on that resistance's row at C/3). Over all rows: the rows by status, each
+    split by hold, and the runs with no result (no percentage)."""
+    _check_rows(result)
+    rows = result["rows"]
+    ohms = result["resistances"]
+    c3 = {
+        (r["way"], r["loading_index"], r["hold"], r["resistance_index"]): r
+        for r in rows
+        if r["rate"] == FAST and r["resistance_index"] is not None
+    }
+    found = _tables(rows, result["loadings"], ohms)
+    ways: dict[str, dict] = {}
+    for way, cells in found.items():
+        at = {
+            hold: [(li, i) for li, t in enumerate(cells) for i in landing_indices(t, hold)]
+            for hold in (NO_HOLD, HOLD)
+        }
+        values = {hold: [ohms[i] for _, i in pairs] for hold, pairs in at.items()}
+        ways[way] = {
+            "cells": len(cells),
+            "holds": sum(
+                bool(landing_indices(t, NO_HOLD)) and not landing_indices(t, HOLD) for t in cells
+            ),
+            "lands_without": len({li for li, _ in at[NO_HOLD]}),
+            "lands_with": len({li for li, _ in at[HOLD]}),
+            "lowest_highest": {hold: (min(v), max(v)) if v else None for hold, v in values.items()},
+            "landings": {hold: len(pairs) for hold, pairs in at.items()},
+            "empty_at_c3": {
+                hold: sum(delivered_nothing(c3[(way, li, hold == HOLD, i)]) for li, i in pairs)
+                for hold, pairs in at.items()
+            },
+        }
+    by_status: dict[str, list[int]] = {}
+    for r in rows:
+        counts = by_status.setdefault(r["status"], [0, 0, 0])
+        counts[0] += 1
+        counts[2 if r["hold"] else 1] += 1
+    none = [r for r in rows if r["percent"] is None]
+    return {
+        "rows": len(rows),
+        "ways": ways,
+        "statuses": [
+            (status, *counts)
+            for status, counts in sorted(by_status.items(), key=lambda kv: (-kv[1][0], kv[0]))
+        ],
+        "no_result": (len(none), sum(not r["hold"] for r in none), sum(r["hold"] for r in none)),
+    }
+
+
+def read_score_file(record: dict, name: str = "cell-score.json") -> dict:
+    """The `result` of a `cell-score` file, refusing a record of a run that did not finish, one
+    changed after it was written, a trial and anything that holds no score."""
+    from errorbudget.record import output_hash
+
+    result = record.get("result")
+    if record.get("exit_code") != 0 or not isinstance(result, dict):
+        raise ValueError(f"{name} records a run that did not finish: it is not a result")
+    if record.get("output_sha256") != output_hash(result):
+        raise ValueError(f"{name}: its recorded hash does not match its result")
+    if str(result.get("this_file", "")).startswith("a trial") or "score" not in result:
+        raise ValueError(f"{name} is a trial, not the score of the rule: it holds no table")
+    return result
