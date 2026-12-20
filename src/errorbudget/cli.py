@@ -138,6 +138,40 @@ def main(argv: list[str] | None = None) -> int:
         help="write to this file, which must lie outside the results folder, instead of printing "
         "(a file keeps the line endings the page has; a pipe on Windows does not)",
     )
+    budget = commands.add_parser(
+        "budget",
+        help="one error budget per measurement for a section: area imaged, segmentation, label "
+        "edges and image quality in one table (see docs/error-budget.md)",
+    )
+    budget.add_argument("section", choices=["initial", "cycled", "stored"])
+    budget.add_argument(
+        "--width", type=int, required=True, help="width of a block in pixels (no default)"
+    )
+    budget.add_argument(
+        "--top", type=int, required=True, help="first row of the blocks (no default)"
+    )
+    budget.add_argument(
+        "--bottom",
+        type=int,
+        required=True,
+        help="end of the blocks' rows, not in them (no default)",
+    )
+    budget.add_argument(
+        "--share",
+        type=float,
+        required=True,
+        help="smallest share of a block's pixels that must be labelled for it to be kept; "
+        "between 0 and 1 (no default)",
+    )
+    budget.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        required=True,
+        help="the seeds whose models read the section; the first is the one the model-against-"
+        "labels line is for (no default)",
+    )
+    _add_length(budget)
     compare = commands.add_parser(
         "length-check",
         help="how far the length of the published labels moves when the skeleton is made "
@@ -336,6 +370,39 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(shown)
         else:
             out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "budget":
+        from errorbudget import budget
+        from errorbudget.record import recorded
+
+        done = recorded(
+            file_name(f"budget-{args.section}", args.length),
+            [
+                "errorbudget",
+                "budget",
+                args.section,
+                "--width",
+                str(args.width),
+                "--top",
+                str(args.top),
+                "--bottom",
+                str(args.bottom),
+                "--share",
+                str(args.share),
+                "--seeds",
+                *(str(seed) for seed in args.seeds),
+                *_length_words(args),
+            ],
+            lambda: budget.run(
+                args.section,
+                args.width,
+                args.top,
+                args.bottom,
+                args.share,
+                args.seeds,
+                **_length_kwargs(args),
+            ),
+        )
+        print(done["result"]["table"])
     elif args.command == "length-check":
         from errorbudget.length_check import compare, table
         from errorbudget.record import recorded

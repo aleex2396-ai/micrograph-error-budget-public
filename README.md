@@ -28,6 +28,7 @@ The result of 19 December stands as scored. The tables are in
 - [`docs/image-quality.md`](docs/image-quality.md): how pixels are made coarser, and the choices fixed in advance.
 - [`docs/blind-labels.md`](docs/blind-labels.md): how crops are picked at random with known odds, hidden for labelling by hand, and weighted back.
 - [`docs/labelling-protocol.md`](docs/labelling-protocol.md): the one page for whoever paints the cracks on the crops in ImageJ; the macro is `tools/label-crops.ijm`.
+- [`docs/error-budget.md`](docs/error-budget.md): the lines of one error budget per measurement, what each is and is not, and why a bias is not added in; built numbers only.
 - [`docs/verdict.md`](docs/verdict.md): how two sections are given one of the three answers, the tolerance, and the cost of acting now; built numbers only.
 - [`docs/failed-cell.md`](docs/failed-cell.md): a cell model with a charge, a rest and one added resistance, its assumed values, and what is not known about the stored cell.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
@@ -48,6 +49,7 @@ uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: e
 uv run errorbudget coarsen-read initial cycled stored --length 2026-12-20    # the same reading with the alternative way of measuring length, written to its own file; with no `--length` the length is 2026-12-18, which every earlier result used (limits of 2026-12-20 in docs/checks.md)
 uv run errorbudget coarsen-read initial cycled stored --retrained    # the same, and beside it (not scoring) each section's models retrained at 45 and 90 nm, those that exist, read the coarse image itself; written to `coarsen-read-retrained.json`, or with `--length 2026-12-20` to `coarsen-read-length-2026-12-20-retrained.json`
 uv run errorbudget read-conditions initial cycled stored --seed 0    # each held-out model reads its section under the fixed list of image conditions (blur, noise, low contrast, streaks, stripes, pairs); ratios to full sharpness, no limit; seed has no default
+uv run errorbudget budget initial --width W --top T --bottom B --share S --seeds 0 1 2    # one error budget per measurement (area imaged, segmentation, label edges, image quality) in one table; every flag is required, there is no default layout; see docs/error-budget.md
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md
