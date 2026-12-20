@@ -186,6 +186,74 @@ def _labels(section: str, crops: list[Crop]) -> dict[str, np.ndarray]:
     return counts
 
 
+SHIFTED_SECTIONS = ("initial", "cycled")
+AS_PUBLISHED = "as_published"
+
+
+def shifted_labels(section: str, crops: list[Crop], shifts) -> dict:
+    """The label of each crop with every label edge of its tile moved, for each class.
+
+    The result maps the key `AS_PUBLISHED` to what `_labels` gives (the pixels the published labels
+    mark, per crop and class), the shift 0 to the label **re-drawn** at zero shift, and each shift
+    of `shifts` to the sum of the covered shares inside the crop (`edges.shifted_shares`); each
+    value is `{class: array with one number per crop}`. A crop is read from the first tile that
+    holds it whole, as `_labels` reads it, and each such tile is read once, for all of it.
+
+    **Each whole tile is shifted, then cut into crops**, so that a crack that crosses a crop's
+    border is moved as the crack it is and not cut at the border; the tile's own border is
+    `edges`' rule (the border pixels are repeated). Each class is shifted on its own; for `any` the
+    union of the three classes is shifted as one label (as `coarsen` treats `any`), not the sum of
+    the three shifted classes, which would count an overlap twice.
+
+    Only the initial and the cycled section are read: the analysis plan (section 2) lets the stored
+    section's published labels be read for its error budget, Prediction 3 and the corrected totals,
+    "and for nothing else new", and a verdict on moved labels is a new use. The stored section, or
+    any other name, is refused with a sentence.
+    """
+    from errorbudget import edges
+
+    if section not in SHIFTED_SECTIONS:
+        raise ValueError(
+            f"the {section} section is not read for moved labels: the analysis plan (section 2) "
+            "lets the stored section's published labels be read for its error budget, "
+            "Prediction 3 and the corrected totals, and for nothing else new"
+        )
+    asked = [float(by) for by in shifts]
+    if 0 in asked:
+        raise ValueError("a shift of 0 is always included, as the re-drawn label: leave it out")
+    if len(set(asked)) != len(asked):
+        raise ValueError(f"a shift is named once, not {asked}")
+    held = holding_tiles(section, crops)
+    found: dict = {
+        AS_PUBLISHED: {name: np.zeros(len(crops)) for name in CLASSES},
+        **{by: {name: np.zeros(len(crops)) for name in CLASSES} for by in (0.0, *asked)},
+    }
+    order = sorted({t.number for t in held if t is not None})
+    for tile in (t for t in cracks.tiles(section) if t.number in order):
+        mine = [i for i, t in enumerate(held) if t is not None and t.number == tile.number]
+        if not mine:
+            continue
+        mask = np.asarray(cracks.tile_mask(tile))
+        if mask.shape != (len(cracks.CLASSES), cracks.TILE, cracks.TILE):
+            raise ValueError(f"a label tile has shape {mask.shape}, not (3, 1024, 1024)")
+        rows, cols = tile.box
+        pictures = dict(zip(CLASSES, [*mask, mask.any(0)], strict=True))
+        moved = {
+            name: edges.shifted_shares(picture, (0.0, *asked)) for name, picture in pictures.items()
+        }
+        for i in mine:
+            c = crops[i]
+            inside = (
+                slice(c.row - rows.start, c.row - rows.start + c.size),
+                slice(c.col - cols.start, c.col - cols.start + c.size),
+            )
+            for name, picture in pictures.items():
+                found[AS_PUBLISHED][name][i] = float(picture[inside].sum())
+                for by, share in moved[name].items():
+                    found[by][name][i] = float(share[inside].sum(dtype=np.float64))
+    return found
+
+
 def _read_map_for(section: str, crops: list[Crop], size: int, results) -> tuple[dict, dict]:
     """The shares of each crop of the set and what the map file is, after refusing a map that is not
     the section's seed-0 model's, not for this crop size, or that lacks a crop of the set."""

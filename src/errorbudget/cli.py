@@ -478,6 +478,39 @@ def main(argv: list[str] | None = None) -> int:
     )
     made.add_argument("file", help="a results file of `section-verdicts`")
     made.add_argument("--out", help="write to this file, which must lie outside the results folder")
+    moved = commands.add_parser(
+        "shifted-verdicts",
+        help="the verdicts between the initial and the cycled section with every label edge moved "
+        "by half a pixel and one pixel (area only; the stored section is refused); writes "
+        "shifted-verdicts-initial-cycled.json through the recorder and compares its rows as "
+        "published with the recorded section-verdicts file; --layout-only prints counts and an "
+        "estimate of the length of the run and reads no label or map value",
+    )
+    moved.add_argument("sections", nargs="+", help="the initial and the cycled section")
+    moved.add_argument("--k", type=float, help="0 = the labels alone (no default)")
+    moved.add_argument("--method", choices=METHODS, help="how the range is made (no default)")
+    moved.add_argument("--repeats", type=int, help="repeats of the draw (no default)")
+    moved.add_argument("--seed", type=int, help="seeds every repeat (no default)")
+    moved.add_argument(
+        "--recorded",
+        help="the section-verdicts file to compare with (default: the one of the same k and "
+        "method in the results folder)",
+    )
+    moved.add_argument(
+        "--layout-only",
+        action="store_true",
+        help="print tiles to move, crops in the set, crops drawn and an estimate of the length of "
+        "the run; reads no label and no map value and writes nothing",
+    )
+    moved_tables = commands.add_parser(
+        "shifted-tables",
+        help="write the tables of a `shifted-verdicts` results file as Markdown; writes nothing "
+        "into the results folder",
+    )
+    moved_tables.add_argument("file", help="a results file of `shifted-verdicts`")
+    moved_tables.add_argument(
+        "--out", help="write to this file, which must lie outside the results folder"
+    )
     pool = commands.add_parser(
         "prediction-1",
         help="pool the recorded counts of Prediction 1, apply its pass test and write "
@@ -1083,6 +1116,53 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{args.file} is not the record of a finished run", file=sys.stderr)
             return 1
         shown = tables.markdown(record["result"])
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "shifted-verdicts":
+        from errorbudget import shifted
+
+        if args.layout_only:
+            try:
+                lines = shifted.layout_lines(shifted.layout(args.sections))
+            except (ValueError, FileNotFoundError) as refusal:
+                print(refusal, file=sys.stderr)
+                return 1
+            print("\n".join(lines))
+            return 0
+        lacking = [n for n in ("k", "method", "repeats", "seed") if getattr(args, n) is None]
+        if lacking:
+            parser.error("shifted-verdicts needs " + ", ".join(f"--{n}" for n in lacking))
+        try:
+            done = shifted.run(
+                args.sections, args.k, args.method, args.repeats, args.seed, args.recorded
+            )
+        except (ValueError, FileNotFoundError) as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        print(shifted.summary(done["result"]))
+        if not done["result"]["reproduces"]["same"]:
+            for line in done["result"]["reproduces"]["differences"]:
+                print(line, file=sys.stderr)
+            return 2
+    elif args.command == "shifted-tables":
+        import json
+        from pathlib import Path
+
+        from errorbudget import paths, shifted
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:
+            shown = shifted.markdown(json.loads(Path(args.file).read_text(encoding="utf-8")))
+        except (ValueError, OSError) as refusal:
+            print(f"{args.file}: {refusal}", file=sys.stderr)
+            return 1
         if out is None:
             sys.stdout.write(shown)
         else:
