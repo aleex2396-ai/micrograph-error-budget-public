@@ -58,7 +58,7 @@ rarities; the uncorrected one in less than 80%. Range width is always shown besi
    seeds); `coverage --repeats 2000 --seed 1 --method log-t --k 0` on each. At each share the 8,000 repeats
    of both sections and both seeds are pooled. A repeat with no range counts as not holding the truth; an
    unbounded range counts as holding it and is reported apart. A share passes when the corrected share is
-   within 92% to 98% and the uncorrected one is below 80%. The prediction is met when all three shares pass.
+   within 92% to 98%, both ends included (the project's own choice), and the uncorrected one is below 80%. The prediction is met when all three shares pass.
    The pooling of the repeats over sections and seeds and the pass test of each share are to be added before
    the final run; they must do exactly this.
 7. Shown beside, not scoring: each section alone; `--k 1`; the two other methods; 20 and 40 crops; the median
@@ -94,7 +94,7 @@ cracks.
 3. Random choice: the same number of crops from the same crops with equal odds, without replacement.
 4. The same estimate (`--k 0`) and range method (`log-t`) for both; only the way of choosing differs.
 5. 2,000 repeats, seed 1. In each section "narrower" means that the median width of the 95% range is smaller
-   for the guided choice. A repeat that gives no range counts as the widest.
+   for the guided choice. A repeat that gives no range, or a range with no upper end, counts as the widest; equal medians are not narrower. (That a range with no upper end counts as the widest, and that equal medians are not narrower, is the project's own choice.)
 6. Met when the guided choice is narrower in at least 2 of the 3 sections.
 7. Shown beside, not scoring: how often each range holds the published total over the same crops (a narrower
    range that holds it less often is said so in the same sentence); the other crack classes; 20 and 40 crops;
@@ -117,7 +117,7 @@ with a hold, none does.
    that discharge's own current; (ii) both discharges follow the same charge at C/3. In both: a hold, when
    there is one, ends at C/20; one hour of rest; limits 2.5 and 4.2 V; 25 degrees C.
 3. Percentages are of the same cell under the same steps with no added resistance.
-4. "Lands": 69% to 79% at C/15 and 0% to 9% at C/3, for the same resistance. A run with no result does not
+4. "Lands": 69% to 79% at C/15 and 0% to 9% at C/3, both ends included, compared unrounded (the project's own choice), for the same resistance. A run with no result does not
    land.
 5. Twenty cells: the coating thickness of both electrodes scaled together so that the cathode's loading runs
    from 2.5 to 5.0 mAh per square centimetre in equal steps, the electrode area set so that each cell is
@@ -143,19 +143,17 @@ cannot yet be varied), are to be added before the final run; they must do exactl
 ## 7. Corrected totals and verdicts on the real sections
 
 1. For each section, crack class and for all classes together: the crops, groups, shares and numbers of crops
-   of section 5, the estimate `--k 0`, the range `log-t`. Reported: from one draw (seed 1), the corrected
+   of section 5, the estimate `--k 0`, the range `log-t`. Reported: from one draw (the first of the 2,000 repeats of seed 1), the corrected
    total with its 95% range, as a user with that many labelled crops would have got it; and over 2,000
    repeats (seed 1) how often the range holds the published total over the same crops and its median width
    over that total. The same with 20 and 40 crops, and with `--k 1`, shown beside.
 2. Every corrected number is followed by: "corrected towards the dataset's published labels, not towards the
    truth".
-3. Verdicts: for each pair of sections and each class, the ratio of the two corrected totals per unit of area
-   sampled, with its range (`verdict.ratio_range`), read against tolerances of 10%, 20%, 30% and 50%
+3. Verdicts: for each pair of sections and each class, the ratio of the two corrected totals, each divided by the area of its section's crops of section 5, point 1 (the crops drawn from, not the crops labelled), with its range (`verdict.ratio_range`), read against tolerances of 10%, 20%, 30% and 50%
    (`verdict.across`), with the two tolerances at which the verdict flips (`verdict.flips`). "Cannot tell" is
    a result. A pair of sections is compared as two sections, never as two kinds of cell.
 4. The cost table (`verdict.cost_table`) is shown with example costs, each marked as an assumption.
-5. How many crops would settle it: the same repeated draws at 10, 20, 40 and 80 crops, with the verdict at
-   each.
+5. How many crops would settle it: the same repeated draws at 10, 20, 40 and 80 crops (10 meaning the numbers of section 5: 10, 11 and 10), with, at each, the share of the 2,000 repeats that gives each of the three answers at each tolerance.
 
 The repeated draws of this section, on the published labels, are made by `errorbudget label-draws <section>
 --k 0 --method log-t --repeats 2000 --seed 1` (and with `--k 1`, beside); the verdicts and the cost table by
@@ -192,11 +190,10 @@ except the counts-only listing of `label-draws --layout-only`.
 - **Prediction 1.** The rule of section 3 was written at 03:55 on 20 December, before any population of drawn
   cracks existed. The development figures (read at 04:29) forecast "not met" under either form of the
   estimate, because the uncorrected range is wide enough at the two rarer shares to hold the truth more often
-  than 80%. The form `--k 0` was chosen afterwards, with those figures known: with `--k 1` and 10 crops the
-  corrected range held the truth in 86.0% of repeats at the rarest share of the cycled section.
+  than 80%. The form `--k 0` was chosen afterwards, with those figures known: with `--k 1`, 10 crops and the method the rule of section 3, point 5, picks for that form (`t`), the corrected range held the truth in 86.0% of repeats at the rarest share of the cycled section.
 - **Prediction 3.** The sampling plan's table of 19 December (`results/plan.json`) holds, with the model's own
   marks standing in for labels, the predicted spread under guided and under random choice (0.11 to 0.12
-  against 0.30 to 0.38 for all cracks; 0.22 to 0.84 against 0.64 to 1.40 for open cracks), and the guided
+  against 0.30 to 0.38 for all cracks; 0.22 to 0.84 against 0.63 to 1.40 for open cracks), and the guided
   design's expected error on the published labels for all classes in the initial and cycled sections (0.24
   and 0.37). The design was chosen by that table, so on the model's own marks the guided choice wins by
   construction. What section 5 scores (open cracks, published labels, guided against random) had not been
