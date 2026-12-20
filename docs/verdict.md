@@ -180,7 +180,8 @@ range of 1.35 to 16.96: a real difference at 10%, 20% and 30% and "cannot tell" 
 0.98 with a range of 0.59 to 1.64: "cannot tell" at all four. For open cracks the first draw of the initial section
 gave no range, so the row has none. For the initial and the stored section, and for the cycled and the stored
 section, all classes together, the answer at the sections' own numbers of crops is "cannot tell" at all four
-tolerances (ratios 1.77 and 0.80, ranges 1.04 to 3.01 and 0.47 to 1.38).
+tolerances (ratios 1.77 and 0.80, ranges 1.04 to 3.01 and 0.47 to 1.38); every one of these figures is corrected
+towards the dataset's published labels, not towards the truth.
 
 ### How many crops would settle it
 
