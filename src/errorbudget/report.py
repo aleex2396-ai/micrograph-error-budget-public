@@ -585,7 +585,7 @@ def shifted(f: dict) -> str:
                 f"{len(moved)} rows with moved edges; over the {base['over_repeats']['repeats']} "
                 f'repeats, "{modal}" is the answer at {_percent(choose.TOLERANCES[1] - 1, 0)} '
                 f"in {_percent(shares[modal])} of the repeats of the zero-shift row, and "
-                f"in {_spread(over)} of the repeats across all {len(rows)} rows",
+                f"in {_spread(over)} of the repeats across all {len(rows)} rows ({choose.WORDS})",
                 SHIFTED_FILE,
                 "result.verdicts",
             )

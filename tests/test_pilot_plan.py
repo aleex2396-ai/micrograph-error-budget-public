@@ -57,7 +57,8 @@ def is_command_or_file(code: str) -> bool:
         return False
     if words[0].startswith("--") or words[0] in COMMANDS:
         return True
-    return len(words) == 1 and ("/" in code or bool(FILE_NAME.fullmatch(code)))
+    path = "/" in code and bool(re.fullmatch(r"[\w.\-]*[A-Za-z][\w.\-/]*", code))
+    return len(words) == 1 and (path or bool(FILE_NAME.fullmatch(code)))
 
 
 def is_quotable(code: str) -> bool:
@@ -225,6 +226,7 @@ def test_the_figure_rule_lets_names_code_links_and_dates_through_and_finds_a_typ
         "Ends in 2026.",
         "It held in `88%` of repeats.",
         "Only `3` sections.",
+        "Only `3/4` held.",
         "Held in `88% of`.",
     ):
         assert figures_in_prose(allowed + typed), typed
