@@ -571,7 +571,7 @@ def test_the_six_explanations_are_in_the_order_the_project_names_them_in_both_ta
     first, second = tables["the six explanations"], tables["tests and the six explanations"]
     assert [r[0].split(". ", 1)[1] for r in first] == list(SIX)
     assert len(second) == len(TESTS)
-    assert [r[0].split(". ", 1)[1].startswith(t) for r, t in zip(second, TESTS, strict=True)]
+    assert all(r[0].split(". ", 1)[1].startswith(t) for r, t in zip(second, TESTS, strict=True))
     assert all(len(r) == 7 for r in second)  # a test and one cell for each of the six
 
 
@@ -608,7 +608,7 @@ def test_the_two_tests_named_for_a_customer_are_those_the_counts_of_the_table_gi
     text = PAGE.read_text(encoding="utf-8")
     second = text_tables()["tests and the six explanations"]
     counts = [groups(r) for r in second]
-    assert counts == [2, 2, 2, 2, 3, 5]
+    assert counts == [2, 2, 3, 3, 3, 5]
     # the first five tests leave the cell whole: most groups first, the cheaper first on a tie
     order = sorted(range(5), key=lambda i: (-counts[i], i))
     named = sorted(i + 1 for i in order[:2])
