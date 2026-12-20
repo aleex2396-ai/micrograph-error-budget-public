@@ -25,9 +25,15 @@ The lines made here, for each measurement and class:
 - segmentation, between seeds (`random`): the standard deviation (n - 1) of each seed's total over
   the blocks, as a share of their mean.
 - label edges (`bias`, four settings): the change of the measurement when every label edge is
-  moved by -1, -0.5, +0.5 and +1 pixel, from `edges.edge_line` on the label picture. The line is
-  of the whole label picture, not of the kept blocks only (the edge line says what happens at the
+  moved by -1, -0.5, +0.5 and +1 pixel, from `edges.edge_line` on the label picture, as the ratio
+  to the label re-drawn with no shift, minus one (`edge_line`'s `*_ratio_to_redrawn`). A shifted
+  label is the label traced, smoothed and moved, so this is the effect of the move alone; the ratio
+  to the label's own pixels would hold the re-drawing as well and is not used. The line is of the
+  whole label picture, not of the kept blocks only (the edge line says what happens at the
   picture's border and between classes).
+- label edges, re-drawing at zero shift (`bias`): the re-drawn label over the label's own pixels,
+  minus one (`edge_line`'s `redrawing`): what the re-drawing alone does to the measurement, shown
+  so that nothing is hidden. Like every bias it is listed and never added in.
 - image quality, one step coarser (`bias`): from a coarsening result of the shape
   `coarse_reading.run` returns, the ratio at the first coarser pixel size minus one. That ratio is
   taken over the three sections together, not over this section.
@@ -60,6 +66,7 @@ NAME_AREA = "area imaged"
 NAME_MODEL = "segmentation, model against labels"
 NAME_SEEDS = "segmentation, between seeds"
 NAME_EDGES = "label edges"
+NAME_REDRAWING = "label edges, re-drawing at zero shift"
 NAME_QUALITY = "image quality, one step coarser"
 STATED = (
     ("labelling, person against person", "no second reader of the labels"),
@@ -71,8 +78,17 @@ STATED = (
     ("section to section and cell to cell", "one section per condition, so no spread between them"),
 )
 NO_LABEL = "no labelled crack of this class"
+NO_REDRAWN = "the re-drawn label has none of this measurement"
+NO_OWN = "the label's own pixels have none of this measurement"
+NO_TOTAL = "the coarsening result has no total for this class and measurement"
 NO_RANDOM = "no random line measured"
 COARSE_FILE = "coarsen-read"
+EDGES_NOTE = (
+    "Label edges: each shifted line is the measurement of the label moved by that many pixels over "
+    "the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The "
+    "re-drawing line is that re-drawn label over the label's own pixels, minus one: what the "
+    "re-drawing alone does, a bias that is shown and never added in."
+)
 
 
 @dataclass(frozen=True)
@@ -106,6 +122,8 @@ class Line:
                 raise ValueError("a line not measured needs its reason")
         elif self.value is None or not math.isfinite(self.value):
             raise ValueError(f"a {self.kind} line needs a finite value, not {self.value!r}")
+        if self.kind == RANDOM and self.value < 0:
+            raise ValueError("a random line is a spread and cannot be negative")
 
     @property
     def label(self) -> str:
@@ -188,34 +206,48 @@ def _shift_name(shift: float) -> str:
     return f"{shift:+g} px"
 
 
+EDGE_SOURCE = "edges.edge_line of the label picture"
+
+
 def edge_lines(edge: dict, measure: str, crack: str) -> list[Line]:
-    """One bias line for each shift of an `edges.edge_line` result: the ratio minus one."""
+    """One bias line for each shift of an `edges.edge_line` result: the ratio of the label moved
+    by that shift to the same label re-drawn with no shift (`<measure>_ratio_to_redrawn`), minus
+    one. That is the effect of moving the edge; the re-drawing itself is `redrawing_line`."""
     about = edge["classes"][crack]
-    source = "edges.edge_line of the label picture"
+    source = f"{EDGE_SOURCE}: the ratio to the label re-drawn at zero shift, minus one"
     cracks_labelled = int(about["unshifted"]["count"])
     lines = []
     for row in about["shifts"]:
         setting = _shift_name(row["shift"])
-        ratio = row[f"{measure}_ratio"]
+        ratio = row[f"{measure}_ratio_to_redrawn"]
         if ratio is None:
+            why = NO_LABEL if cracks_labelled == 0 else NO_REDRAWN
             lines.append(
                 Line(
-                    measure,
-                    crack,
-                    NAME_EDGES,
-                    NOT_MEASURED,
-                    None,
-                    cracks_labelled,
-                    source,
-                    setting,
-                    NO_LABEL,
+                    measure, crack, NAME_EDGES, NOT_MEASURED, None, cracks_labelled, source,
+                    setting, why,
                 )
-            )
+            )  # fmt: skip
         else:
             lines.append(
                 Line(measure, crack, NAME_EDGES, BIAS, ratio - 1, cracks_labelled, source, setting)
             )
     return lines
+
+
+def redrawing_line(edge: dict, measure: str, crack: str) -> Line:
+    """What the re-drawing alone does: the re-drawn label over the label's own pixels (the
+    `redrawing` of an `edges.edge_line` result), minus one. One value, so no setting."""
+    about = edge["classes"][crack]
+    source = f"{EDGE_SOURCE}: the re-drawn label over the unshifted label, minus one"
+    cracks_labelled = int(about["unshifted"]["count"])
+    ratio = about["redrawing"][measure]
+    if ratio is None:
+        why = NO_LABEL if cracks_labelled == 0 else NO_OWN
+        return Line(
+            measure, crack, NAME_REDRAWING, NOT_MEASURED, None, cracks_labelled, source, None, why
+        )
+    return Line(measure, crack, NAME_REDRAWING, BIAS, ratio - 1, cracks_labelled, source)
 
 
 def image_quality(found: dict | None, how: str, measure: str, crack: str) -> Line:
@@ -244,14 +276,23 @@ def image_quality(found: dict | None, how: str, measure: str, crack: str) -> Lin
     setting = f"to {size} nm pixels ({how}), three sections together"
     tiles = sum(s.get("tiles_used", 0) for s in found.get("sections", {}).values()) or None
     key = KEYS[measure]
-    full = found["totals"]["full_sharpness"][crack][key]
+
+    def total(where: dict) -> float | None:
+        """The total of this class and measurement, or None if the class or the total is missing."""
+        return (where.get(crack) or {}).get(key)
+
+    full = total(found["totals"]["full_sharpness"])
+    coarser = total(by_way[how][size])
+    if full is None or coarser is None:
+        return Line(
+            measure, crack, NAME_QUALITY, NOT_MEASURED, None, tiles, source, setting, NO_TOTAL
+        )
     if not full > 0:
         return Line(
             measure, crack, NAME_QUALITY, NOT_MEASURED, None, tiles, source, setting,
             "the total at full sharpness is zero",
         )  # fmt: skip
-    ratio = by_way[how][size][crack][key] / full
-    return Line(measure, crack, NAME_QUALITY, BIAS, ratio - 1, tiles, source, setting)
+    return Line(measure, crack, NAME_QUALITY, BIAS, coarser / full - 1, tiles, source, setting)
 
 
 def stated_lines(measure: str, crack: str) -> list[Line]:
@@ -333,6 +374,7 @@ def build(
                 model_against_labels(label_total, totals[seeds[0]], measure, crack, seeds[0], n),
                 between_seeds(list(totals.values()), measure, crack),
                 *edge_lines(edge, measure, crack),
+                redrawing_line(edge, measure, crack),
                 image_quality(coarse, how, measure, crack),
                 *stated_lines(measure, crack),
             ]
@@ -343,6 +385,10 @@ def build(
 
 
 def _share(value: float, signed: bool) -> str:
+    """A share as a percentage with one decimal, with its sign if `signed`. A value that rounds to
+    zero is `0.0%`, never `+0.0%` or `-0.0%`: a sign would claim a direction that is not shown."""
+    if f"{value * 100:.1f}" in ("0.0", "-0.0"):
+        return "0.0%"
     return f"{value * 100:+.1f}%" if signed else f"{value * 100:.1f}%"
 
 
@@ -402,13 +448,15 @@ def table(budget: Budget) -> str:
             combined[c].words if combined[c].value is None else _share(combined[c].value, False)
             for c in classes
         ]
-        went = " ".join(f"{c}: {', '.join(combined[c].random) or 'none'}." for c in classes)
+        went = " ".join(f"{c}: {'; '.join(combined[c].random) or 'none'}." for c in classes)
         out += [
             f"| combined random lines | {' | '.join(cells)} |",
             "",
             "Combined: the root of the sum of squares of the random lines only. "
             f"{went} A bias is shown with its sign and is never added in.",
         ]
+        if any(line.name in (NAME_EDGES, NAME_REDRAWING) for line in mine):
+            out += ["", EDGES_NOTE]
         if reasons:
             out += ["", "Not measured:"]
             out += [f"- {label}, {_names(c)}: {why}" for (label, why), c in reasons.items()]
@@ -525,6 +573,9 @@ def run(
         },
         "models": models,
         "coarsen_file": coarse_file.name if coarse is not None else None,
-        "edge_line_over": "the whole label picture",
+        "edge_line_over": (
+            "edges.edge_line of the whole label picture, not only the kept blocks; "
+            f"length as of {DEFAULT_LENGTH}"
+        ),
         **result(found),
     }
