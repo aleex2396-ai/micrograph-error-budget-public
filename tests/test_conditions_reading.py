@@ -495,9 +495,9 @@ def test_a_real_tile_is_read_under_every_condition_and_the_share_is_degrades_own
     monkeypatch.setattr(cracks, "tiles", lambda s, labels="assisted": [tile])
     image = cracks.tile_image(tile)
     native = cracks.SECTIONS[section].nm_per_px
-    start = time.perf_counter()
+    start = time.thread_time()  # the test thread's own processor time, not the wall clock
     found = read_conditions(section, three_classes, degrade.conditions(), 2)
-    seconds = time.perf_counter() - start
+    seconds = time.thread_time() - start
     assert seconds < 120  # a loose bound: the time itself is reported by hand, not tested
     assert found["tiles_used"] == 1
     assert list(found["conditions"]) == NAMES

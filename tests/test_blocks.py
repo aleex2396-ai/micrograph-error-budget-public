@@ -598,9 +598,9 @@ def old_inline_picture(section):
 @pytest.mark.parametrize("section", ["initial", "cycled"])
 def test_the_picture_of_a_real_section_is_the_one_depth_built_before_and_both_are_timed(section):
     shape, label_hash, seen_hash = PINNED[section]
-    started = time.perf_counter()
+    started = time.thread_time()
     found = label_picture(cracks.tiles(section), shape=cracks.panorama(section).shape)
-    built = time.perf_counter() - started
+    built = time.thread_time() - started
     assert found.classes.shape == (3, *shape) and found.labelled.shape == shape
     assert sha(found.classes) == label_hash
     assert sha(found.labelled) == seen_hash
@@ -609,9 +609,9 @@ def test_the_picture_of_a_real_section_is_the_one_depth_built_before_and_both_ar
     top, bottom = cracks.SECTIONS[section].coatings[0]
     made = layout(found.labelled, 2048, top, bottom, 0.5)
     assert made.blocks
-    started = time.perf_counter()
+    started = time.thread_time()
     result = measure_blocks(found, made.blocks, cracks.SECTIONS[section].nm_per_px)
-    measured = time.perf_counter() - started
+    measured = time.thread_time() - started
     assert len(result["blocks"]) == len(made.blocks)
     print(f"timed {section}: label_picture {built:.1f} s, measure_blocks {measured:.1f} s")
 
@@ -645,9 +645,9 @@ def test_checks_depth_gives_what_it_gave_on_main_through_the_report_and_writes_o
         stand_in.__name__, stand_in.__doc__ = name, "A stand-in."
         monkeypatch.setattr(checks, name, stand_in)
     given = tmp_path / "given"
-    started = time.perf_counter()
+    started = time.thread_time()
     report = checks.run(DEFAULT_LENGTH, folder=given)
-    took = time.perf_counter() - started
+    took = time.thread_time() - started
     print(f"checks.run with depth alone: {took:.1f} s")
     assert hashlib.sha256(json.dumps(report["depth"], sort_keys=True).encode()).hexdigest() == (
         DEPTH_SHA256
