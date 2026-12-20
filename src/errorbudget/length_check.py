@@ -1,9 +1,10 @@
 """How much the length of the published labels changes with the way the skeleton is made.
 
 Every crack length reported before 20 Dec 2026 was measured with the thinning named
-"2026-12-18"; `measure.measure` now measures with "2026-12-20" unless told otherwise (see
-`measure.LENGTHS` and the module text of `measure`). This module measures the same labels both
-ways, on the tiles of a section that do not overlap, and says how far apart the two readings are.
+"2026-12-18", which is still what `measure.measure` does unless told otherwise; "2026-12-20" is the
+alternative (see `measure.LENGTHS` and the module text of `measure`). This module measures the same
+labels both ways, on the tiles of a section that do not overlap, and says how far apart the two
+readings are.
 It reads labels only: no image, no model.
 
 A crack is a connected set of marked pixels (eight neighbours), as `measure` counts them. Each is

@@ -36,9 +36,10 @@ uv run pytest
 uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never committed
 uv run errorbudget check    # every number in docs/data.md
 uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
-uv run errorbudget length-check initial cycled stored    # how far the length of the published labels moves between the two ways of measuring it, 2026-12-18 and 2026-12-20 (`check`, `coarsen`, `coarsen-read` and `read-conditions` take `--length` to say which); labels only, no card
+uv run errorbudget length-check initial cycled stored    # how far the length of the published labels moves between the two ways of measuring it, 2026-12-18 and 2026-12-20, so it takes no `--length`; labels only, no card
 uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: each section's held-out model reads coarsened images
-uv run errorbudget coarsen-read initial cycled stored --retrained    # the same, and beside it (not scoring) each section's models retrained at 45 and 90 nm, those that exist, read the coarse image itself; written to a file whose name ends -retrained
+uv run errorbudget coarsen-read initial cycled stored --length 2026-12-20    # the same reading with the alternative way of measuring length, written to its own file; with no `--length` the length is 2026-12-18, which every earlier result used (limits of 2026-12-20 in docs/checks.md)
+uv run errorbudget coarsen-read initial cycled stored --retrained    # the same, and beside it (not scoring) each section's models retrained at 45 and 90 nm, those that exist, read the coarse image itself; written to `coarsen-read-retrained.json`, or with `--length 2026-12-20` to `coarsen-read-length-2026-12-20-retrained.json`
 uv run errorbudget read-conditions initial cycled stored --seed 0    # each held-out model reads its section under the fixed list of image conditions (blur, noise, low contrast, streaks, stripes, pairs); ratios to full sharpness, no limit; seed has no default
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md

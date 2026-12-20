@@ -11,60 +11,87 @@ Two lengths. `skimage.morphology.skeletonize` thins a straight band at 45 degree
 an even number of pixel diagonals (1.41, 2.83 or 4.24 pixels) from one end to a single pixel, so
 the band reads full, half or no length depending only on where it is cut and where it lies on
 the pixel grid; a tapered crack, an L or a Y can lose a quarter to a third in the same way. Every
-length measured up to 20 Dec 2026 was made that way. It stays callable as `length="2026-12-18"`,
-bit for bit, so that those results can be reproduced. The default, `length="2026-12-20"`, screens
-each crack (eight-neighbour part) with a second thinning, `skeletonize(method="lee")`: where the
-`skeletonize` length is at least `SCREEN` = 0.95 of the `lee` length it keeps it exactly. Where it
-is under, that crack alone is thinned with `skimage.morphology.thin` and the longer of the
-`skeletonize` and the `thin` length is taken. The `lee` length is never the answer: its centre
-line can jog and read up to 10% long on a healthy crack. The two numbers were fixed before any
-real section was measured.
+length measured up to 20 Dec 2026 was made that way. It is `length="2026-12-18"`, the default, bit
+for bit what `main` measured, so that those results can be reproduced and no result changes.
+`length="2026-12-20"` is the alternative, chosen with `--length 2026-12-20` on a command. It
+screens each crack (eight-neighbour part) with a second thinning, `skeletonize(method="lee")`:
+where the `skeletonize` length is at least `SCREEN` = 0.95 of the `lee` length it keeps it
+exactly. Where it is under, that crack alone is thinned with `skimage.morphology.thin` and the
+longer of the `skeletonize` and the `thin` length is taken. The `lee` length is never the answer:
+its centre line can jog and read up to 10% long on a healthy crack. The two numbers were fixed
+before any real section was measured.
+
+Why the earlier length remains the default: no thinning measured here is right everywhere, each
+change of the default trades one error for another, and the earlier one is what every earlier
+result used. "2026-12-20" exists to measure how much the fault matters on real sections
+(`errorbudget length-check`, and a second reading shown beside the first) and to be available for
+later runs.
 
 How it was judged (tests/test_measure.py). Straight bands 100 pixels long, ends square, drawn by
 sampling the exact shape at 16 x 16 points a pixel and marking a pixel when at least half of it is
 inside. The error is the length read over the drawn length, less 1. The worst error short, the
 worst long and the mean, raw and with one width added to the length for the ends (a skeleton
-stops about half a width short of each end), over this sweep (19 angles, every 5 degrees from 0
-to 90, 20 seeded places on the pixel grid, 380 bands a width):
+stops about half a width short of each end), over this sweep, for "2026-12-20" (19 angles, every
+5 degrees from 0 to 90, 20 seeded places on the pixel grid and one more, a band along a pixel
+column whose edges lie on pixel centres, 399 bands a width):
 
     width px   short    long    mean  |  short    long    mean (left raw, right with a width added)
     1           -9.0%   +1.8%   -1.9%  |   -8.0%   +2.8%   -0.9%
     1.2         -9.0%   +1.8%   -2.0%  |   -7.8%   +3.0%   -0.8%
     1.41        -9.0%   +1.9%   -2.2%  |   -7.6%   +3.3%   -0.8%
-    2           -8.0%   +1.8%   -2.4%  |   -6.0%   +3.8%   -0.4%
+    2           -9.9%   +1.8%   -2.4%  |   -7.9%   +3.8%   -0.4%
     2.5         -8.0%   +2.5%   -2.3%  |   -5.5%   +5.0%   +0.2%
     2.83        -8.6%   +2.8%   -2.7%  |   -5.8%   +5.7%   +0.1%
     3           -9.9%   +2.8%   -2.7%  |   -6.9%   +5.8%   +0.3%
     4           -9.7%   +3.1%   -3.1%  |   -5.7%   +7.1%   +0.9%
     4.24       -11.8%   +4.8%   -3.0%  |   -7.6%   +9.0%   +1.2%
-    5          -11.4%   +6.5%   -3.0%  |   -6.4%  +11.5%   +2.0%
-    6          -11.6%  +10.8%   -2.5%  |   -5.6%  +16.8%   +3.5%
+    5          -11.4%   +6.5%   -2.9%  |   -6.4%  +11.5%   +2.1%
+    6          -12.4%  +10.8%   -2.5%  |   -6.4%  +16.8%   +3.5%
 
 The mean error of every width is short, raw, by 1.9% to 3.1%. The suite runs the same sweep with 5
-places a width, the first 5 of the 20, because 20 take about 54 s, and asserts its own table to a
-point either way and that it is no worse than the table above; the table above was made by the
-same code with 20. Adding a width overshoots for the wide bands, up to 16.8% long at 6 pixels.
-The direction weights alone read a line along a row or a diagonal 5.2% short and one at 20 to 25
-degrees 2.5% long.
+seeded places and the one more, because the full one takes about a minute, and asserts its own
+table to a point either way and that it is no worse than the table above; the table above was made
+by the same code with 20 seeded places and the one more. Adding a width overshoots for the wide
+bands, up to 16.8% long at 6 pixels. The direction weights alone read a line along a row or a
+diagonal 5.2% short and one at 20 to 25 degrees 2.5% long. The place that was added is where the
+worst short error at 2 pixels (9.9%, not 8.0%) and at 6 pixels (12.4%, not 11.6%) occurs; no
+figure of the table fell by adding it, except that the mean at 5 pixels is 2.9% short where 20
+places alone gave 3.0%.
 
 Shapes that taper, bend or branch (the same drawing): a crack 60 px long widening from 1.5 to 5 px
 at 45 degrees, an L and a Y, which "2026-12-18" reads up to 33%, 30% and 25% short, read 6% to
-11% short at every one of eight places; 200 tapered cracks at 45 and 135 degrees read 5.0% to 18.7%
-short, none more. 300 straight or gently bent cracks away from 45 and 135 degrees read as before.
-On fields of very small blobs (a few pixels across) the total can be up to about 4% above the
-earlier one, because the earlier skeleton of a blob that changes is often a single pixel (4 in 10
-on 60 of the fields): 1.006 at the median and 1.032 at the largest on 300 fields of smoothed noise
-(sigma 2 to 3 pixels, cut at 0.8 of its standard deviation), about 1.04 at the median for sigma 1.5
-cut at 1.5. On the labels of 12 tiles
-of the initial and of the cycled section (a first look, not recorded) the default reads 0% to
-0.15% more length per class.
+11% short at every one of eight places with "2026-12-20"; 200 tapered cracks at 45 and 135
+degrees read 5.0% to 18.7% short, none more. 300 straight or gently bent cracks away from 45 and
+135 degrees read as before.
+
+Limits of "2026-12-20", all measured on drawn shapes:
+
+- Short, wide cracks near 45 degrees, about 4.5 to 6 px wide and under 45 px long, can still read
+  up to 28% short (28.1% at 46.5 degrees in a second check, a band 5.4 px wide and 35 px long; 5
+  of 1,000 bands beyond 25%). `skeletonize` and `lee` are both short on them, so the screen does
+  not fire. In the suite's own 1,000 seeded bands (30 to 45 px long, 4.5 to 6 px wide, angles over
+  0 to 180 degrees) the worst reads 25.7% short and 2 are beyond 25%; "2026-12-18" reads 16
+  beyond 25%, the worst 59% short.
+- On fields of very small blobs (a few pixels across) its total is above the earlier one, because
+  the earlier skeleton of a blob that changes is often a single pixel (4 in 10 on 60 of the
+  fields): 0.6% above at the median and 3.2% at the largest on 300 fields of smoothed noise
+  (sigma 2 to 3 pixels, cut at 0.8 of its standard deviation), and about 4% at the median for
+  sigma 1.5 cut at 1.5. A 2 x 2 and a 3 x 3 square read the same under both names. On the labels
+  of 12 tiles of the initial and of the cycled section (a first look, not recorded) it reads 0%
+  to 0.15% more length per class.
+- What it costs, `measure` on one 1,024 px mask, the median of seven runs on this laptop with no
+  other job running: 0.02 s under "2026-12-18" and 0.07 s under "2026-12-20" for a mask of about
+  300 separate cracks; 0.02 s and 0.15 s for a mask of 3,100 dense blobs; 0.02 s and 0.12 s for
+  6,700 very small blobs. Thinning all the screened cracks of a mask in one call instead of one
+  at a time gave the same skeleton and took 0.2 s instead of 0.05 s on the first of those masks,
+  so each is thinned alone, in a box of its own.
 
 What else was tried on straight bands: `skeletonize` alone loses 100% of a band at 45 degrees at
 several widths; the longer of `skeletonize` and `lee` reads a crack 1.2 pixels wide, widened by half
 a pixel as tests/test_edges.py does, 8% to 12% long; `lee` where `skeletonize` is under 0.75 of it
-(the default for a day) leaves a crack that loses a quarter to a third at 25% to 33% short; `thin`
-alone reads a strip 8 pixels wide 7.7% short, past the 7% tests/test_degrade.py allows, and is
-slower; the medial axis reads up to 22% long.
+leaves a crack that loses a quarter to a third at 25% to 33% short; `thin` alone reads a strip 8
+pixels wide 7.7% short, past the 7% tests/test_degrade.py allows, and is slower; the medial axis
+reads up to 22% long.
 
 Width has two estimators. `distance_width` is twice the distance from the skeleton to the nearest
 background pixel, the rule used by the crack dataset's authors, at the skeleton of the length
@@ -90,8 +117,9 @@ LENGTHS = ("2026-12-18", "2026-12-20")
 `skimage.morphology.skeletonize`, kept exactly so that those results can be reproduced.
 "2026-12-20" keeps every crack that `skeletonize` reads at 0.95 or more of the `lee` thinning, and
 reads any other with the longer of `skeletonize` and `thin` (see `skeleton`). The default is the
-last."""
-DEFAULT_LENGTH = LENGTHS[-1]
+first: no thinning measured is right everywhere, and the first is what every earlier result used
+(see the text of this module for the limits of the other)."""
+DEFAULT_LENGTH = LENGTHS[0]
 
 
 @dataclass(frozen=True)
