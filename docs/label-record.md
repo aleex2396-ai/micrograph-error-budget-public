@@ -159,7 +159,9 @@ the layout for each real section is not fixed in that piece of code (the layout 
   holds its upper end (its left end if it runs along a row). So the counts of blocks that tile the
   picture add up to the count of the whole, their areas add up exactly, and their lengths to
   that of the whole up to the rounding of the sum. A crack with no pixel in any block belongs to
-  no block, so blocks that do not tile the picture add up to less than the whole.
+  no block, so blocks that do not tile the picture add up to less than the whole. A crack partly
+  outside every block is counted in the block holding the larger part of its pixels that lie in blocks;
+  only its area and centre-line steps inside blocks are added.
 - **What this does not settle.** Which width, rows and share suit each section, and how many
   blocks are enough for a spread to mean anything. The layout takes all three as
   arguments with no default.

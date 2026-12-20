@@ -13,6 +13,7 @@ writer that used to do so has a test that points `paths.RESULTS` at a temporary 
 import ast
 import importlib.util
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -215,6 +216,36 @@ def test_nothing_under_blind_or_practice_and_no_large_file_is_opened(tmp_path):
 def test_a_folder_that_does_not_exist_has_no_snapshot(tmp_path):
     assert guard.snapshot(tmp_path / "missing") is None
     assert guard.snapshot(None) is None
+
+
+def make_junction(link: Path, target: Path) -> bool:
+    """A folder junction `link` to `target` (Windows only); False where one cannot be made."""
+    if os.name != "nt":
+        return False
+    done = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, check=False
+    )
+    return done.returncode == 0 and link.exists()
+
+
+def test_a_folder_junction_inside_the_folder_is_not_entered(tmp_path):
+    folder = tmp_path / "results"
+    folder.mkdir()
+    build(folder)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "inner.txt").write_text("outside the folder\n", encoding="utf-8")
+    link = folder / "link"
+    if not make_junction(link, outside):
+        pytest.skip("a folder junction cannot be made here (Windows only)")
+    try:
+        before = guard.snapshot(folder)
+        assert not [key for key in before if key.startswith("link/")]  # nothing under it is listed
+        (outside / "inner.txt").write_text("changed outside the folder\n", encoding="utf-8")
+        (outside / "new.txt").write_text("added outside the folder\n", encoding="utf-8")
+        assert guard.compare(before, guard.snapshot(folder)) == []  # and a change there is not seen
+    finally:
+        os.rmdir(link)  # takes the junction away and leaves what it points to
 
 
 def test_the_guard_has_no_switch():

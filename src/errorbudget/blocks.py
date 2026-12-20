@@ -292,8 +292,11 @@ def column(result: dict, name: str, quantity: str) -> list[float]:
 def spread(values: Sequence[float]) -> Spread:
     """How much one measure of one class varies from block to block: the number of blocks, the
     mean, the standard deviation between blocks (n - 1), and that over the root of n, also as a
-    share of the mean. Fewer than two blocks give no spread; a mean of zero gives no share."""
+    share of the mean. Fewer than two blocks give no spread; a mean of zero gives no share. A value
+    that is not finite is refused."""
     x = np.asarray(values, dtype=float)
+    if not np.isfinite(x).all():
+        raise ValueError("values must be finite")
     n = len(x)
     if n < 2:
         return Spread(n, float(x.mean()) if n else None, None, None, None, "fewer than two blocks")

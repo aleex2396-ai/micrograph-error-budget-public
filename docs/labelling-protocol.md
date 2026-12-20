@@ -25,6 +25,19 @@ The dataset gives these three names and no description. The last column is this 
 says how wide a gap must be to count as open, or where a crack that changes along its length turns
 from one class to the other. The rules in the next section stand in for that.
 
+## What counts as a crack
+
+The dataset's authors give no description of what a crack looks like. The description below was given to the labeller on 20 December 2026 before the first crop; the labeller had no background in microscopy.
+
+- The light-grey shapes are the solid material: grains. The black around and between separate grains is empty space. Neither is a crack.
+- A crack is a thin dark line or a dark gap inside the solid, where the solid has split.
+- Red (in-grain): a dark line that cuts into or through one grain, a piece that is otherwise one even grey.
+- Green (hairline): a thin dark line along the seam where two grains sit against each other and still touch: a line, not a gap.
+- Blue (open): the same kind of seam, pulled apart: a black gap between two faces that would fit back together like pieces of a broken plate.
+- Not a crack: black space between grains whose outlines do not match each other; small round black dots; the fine speckle of the picture.
+
+The rule of two matching faces is this project's own (see [`label-record.md`](label-record.md)); the rest is a plain description of the pictures, not a definition from the dataset.
+
 ## When unsure
 
 - Not sure a mark is a crack: leave it unpainted.
