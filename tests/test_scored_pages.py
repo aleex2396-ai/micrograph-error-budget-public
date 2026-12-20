@@ -583,10 +583,8 @@ def test_the_six_budget_runs_are_the_ones_the_page_names():
     for marker, (name, length) in budget_files().items():
         found = record(name)
         section = marker.split(", ")[1]
-        # the default-length budgets of the corrected label-edge line, and the length of 2026-12-20
-        # recorded once more after the line was made to follow the named length (issue 77)
-        made_at = "9850874" if length == "2026-12-18" else "c6024e4"
-        assert found["exit_code"] == 0 and found["commit"].startswith(made_at)
+        # all six recorded once more after the line of the dataset's own repeat was added (issue 90)
+        assert found["exit_code"] == 0 and found["commit"].startswith("999b755")
         assert found["result"]["section"] == section and found["result"]["length"] == length
         assert found["result"]["blocks"] == 8 and found["result"]["seeds"] == [0, 1, 2]
         assert found["result"]["layout"]["width"] == 2048
@@ -594,15 +592,29 @@ def test_the_six_budget_runs_are_the_ones_the_page_names():
             "--width 2048 --top 320 --bottom 1536 --share 0.9 --seeds 0 1 2"
             + ("" if length == "2026-12-18" else " --length 2026-12-20")
         )
-    assert record("budget-initial.json")["set_aside"] == "budget-initial.20261220T103449+0800.json"
-    assert record("budget-cycled.json")["set_aside"] == "budget-cycled.20261220T103725+0800.json"
-    assert record("budget-stored.json")["set_aside"] == "budget-stored.20261220T105344+0800.json"
+    # each run set aside the file of the run before it; the first run's files stay set aside too
+    assert record("budget-initial.json")["set_aside"] == "budget-initial.20261220T140752+0800.json"
+    assert record("budget-cycled.json")["set_aside"] == "budget-cycled.20261220T141612+0800.json"
+    assert record("budget-stored.json")["set_aside"] == "budget-stored.20261220T141826+0800.json"
+    for first in (
+        "budget-initial.20261220T103449+0800.json",
+        "budget-cycled.20261220T103725+0800.json",
+        "budget-stored.20261220T105344+0800.json",
+    ):
+        assert first in page_text("error-budget.md") and record(first)["result"]["section"]
 
 
-def test_the_budgets_leave_person_against_person_not_measured_as_the_page_says():
+def test_the_budgets_hold_the_dataset_s_own_repeat_and_the_total_without_it():
+    """Recorded after issue 90: the repeat line, measured on the cycled section's first hand
+    labels, is in every table, and the total without it is beside the combined row."""
     for table in budget_tables().values():
-        assert "labelling, person against person (not measured)" in table
-        assert "no second reader of the labels" in table
+        assert "labelling, person against person" not in table
+        assert (
+            "| labelling, the dataset's own repeat, spread of two labellings of one area, measured "
+            "on the cycled section's first hand labels (random) |"
+        ) in table
+        assert "| combined random lines, without the dataset's own repeat |" in table
+        assert "not measured |" not in table.split("labelling, the dataset's own repeat")[1][:200]
 
 
 # ---------------------------------------------------------------- Prediction 4
