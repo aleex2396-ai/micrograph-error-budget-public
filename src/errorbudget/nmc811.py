@@ -65,7 +65,7 @@ refused."""
 RECORD_PIXEL_NM: float | None = None
 """The pixel size the dataset's record gives, in nanometres. The record page of the dataset (Zenodo
 record 17176861, DOI 10.5281/zenodo.17176861, "Battery Imaging Library: 2D FIB SEM NMC811 electrode
-(pre-kintsugi)"), read on 20 December 2026, gives a title, a one-sentence description, a licence and
+(pre-kintsugi)"), read on 20 December 2026, gives a title, a short description, a licence and
 the three files, and no pixel size and no field of view; so none is given, and the TIFF has no
 resolution tag (`pixel_size` reads the tags first; `tests/test_nmc811_real.py` shows there is
 none)."""
@@ -164,10 +164,12 @@ def _colours(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return keys, found, inverse.reshape(keys.shape)
 
 
-def _segment(folder, published) -> tuple[np.ndarray, dict[str, str]]:
-    """The class map and the colour of each class, from the image and the segmentation."""
+def _segment(folder, published, grey=None) -> tuple[np.ndarray, dict[str, str]]:
+    """The class map and the colour of each class, from the image and the segmentation. `grey` is
+    the image if the caller has read it already; it is not read again."""
     folder, published = _folder(folder), _expected(published)
-    grey = image(folder, published)
+    if grey is None:
+        grey = image(folder, published)
     path = _checked(SEGMENTATION_FILE, folder, published)
     _, found, inverse = _colours(path)
     if inverse.shape != grey.shape:
@@ -390,7 +392,7 @@ def load(folder=None, published=None, limits_path=None) -> dict:
     """Everything the recorded run reads, refused with a sentence before anything is recorded."""
     folder, published = _folder(folder), _expected(published)
     grey = image(folder, published)
-    classes, colour_of = _segment(folder, published)
+    classes, colour_of = _segment(folder, published, grey)
     return {
         "image": grey,
         "classes": classes,
