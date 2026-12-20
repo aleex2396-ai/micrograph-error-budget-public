@@ -7,7 +7,9 @@ describes (18 conditions, six pixel sizes, 3 pixels) are compared with the lists
 import re
 from pathlib import Path
 
-from errorbudget import degrade, look_alikes
+import pytest
+
+from errorbudget import degrade, look_alikes, paths
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "docs" / "image-quality.md").read_text(encoding="utf-8")
@@ -27,10 +29,43 @@ def flat(text: str) -> str:
 TYPES = flat(section("How crack types turn into each other, and look-alikes"))
 
 
-def test_the_section_says_not_yet_read_and_holds_no_table_made_from_a_results_file():
-    assert "**Not yet read.**" in TYPES
-    assert "<!-- table:" not in section("How crack types turn into each other, and look-alikes")
-    assert "no number, share or count of this section comes from a results file" in TYPES
+def test_the_section_says_what_was_run_and_that_what_the_tables_show_is_not_yet_written():
+    assert "**Run on 20 December 2026.**" in TYPES
+    assert "**Not yet read.**" not in TYPES
+    assert "from a clean commit, `cecb2e0`, each ending with exit code 0" in TYPES
+    assert "(step `read-transitions-20261220`;" in TYPES
+    assert "(step `look-alikes-20261220`;" in TYPES
+    assert "wrote `transitions.json`" in TYPES and "wrote `look-alikes.json`" in TYPES
+    assert "what the tables show is not yet written" in TYPES
+    assert (
+        "The counts of the recorded run are in the table below; what they show is not yet "
+        "written." in TYPES
+    )
+    assert "Still **not yet read**" not in TYPES
+    assert "no number, share or count of this section comes from a results file" not in TYPES
+
+
+def test_the_section_holds_the_two_tables_the_command_makes_and_no_other():
+    from errorbudget import coarse_reading
+
+    own = section("How crack types turn into each other, and look-alikes")
+    names = re.findall(r"<!-- table: (.+?) -->", own)
+    assert names == [coarse_reading.LOOK_ALIKES_TABLE, coarse_reading.TRANSITIONS_TABLE]
+
+
+def test_the_commit_and_the_exit_codes_the_section_gives_are_those_of_the_run_records():
+    import json
+
+    steps = ("look-alikes-20261220", "read-transitions-20261220")
+    runs = paths.RESULTS / "runs"
+    if not all((runs / f"{name}.run.json").is_file() for name in steps):
+        pytest.skip("the two run records are not here")
+    for name in steps:
+        record = json.loads((runs / f"{name}.run.json").read_text(encoding="utf-8"))
+        assert record["exit_code"] == 0 and record["status"] == "finished"
+        assert record["commit"].startswith("cecb2e0")
+        assert record["start"].startswith("2026-12-20")
+        assert f"`{name}`" in TYPES
 
 
 def test_the_section_names_the_two_recorded_runs_that_make_the_readings():
@@ -105,7 +140,7 @@ def test_the_threshold_is_said_to_be_found_once_on_each_sections_whole_picture()
     assert "found on each tile, not on the whole section" not in TYPES
     assert "once, on the section's whole picture" in TYPES
     assert "sorted by its whole shape" in TYPES
-    assert "**not yet read**" in TYPES
+    assert "what they show is not yet written" in TYPES
 
 
 def test_the_page_says_the_figure_quoted_is_the_total_with_its_four_bands_beside_it():
