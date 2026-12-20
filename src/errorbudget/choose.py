@@ -284,8 +284,14 @@ def scoring_problems(results: Sequence[dict]) -> list[str]:
                 f"the {section} run was guided with {one.get('guided_rule')}; Prediction 3 is "
                 f"scored with the cut quantiles {list(CUTS_AT)} and the {ALLOCATION} allocation"
             )
-        if str(crops) not in one.get("runs", {}):
+        draw = one.get("runs", {}).get(str(crops))
+        if draw is None:
             problems.append(f"the {section} run has no draw of {crops} crops")
+        elif SCORED_CLASS not in draw.get("classes", {}):
+            problems.append(
+                f"the {section} run's draw of {crops} crops has no {SCORED_CLASS} class, "
+                "which is the one Prediction 3 is scored on"
+            )
     return problems
 
 

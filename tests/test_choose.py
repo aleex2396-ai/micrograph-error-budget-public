@@ -386,6 +386,19 @@ def test_7_a_missing_or_wrong_run_is_named_and_nothing_is_scored():
     assert any("more than one" in p for p in choose.scoring_problems(twice))
 
 
+def test_7_a_result_with_no_open_class_is_named_and_not_a_key_error():
+    results = scenario({"initial", "cycled"})
+    (scored,) = [
+        r for r in results if (r["section"], r["k"], r["method"]) == ("cycled", 0.0, "log-t")
+    ]
+    del scored["runs"][str(OWN["cycled"])]["classes"]["open"]
+    problems = choose.scoring_problems(results)
+    assert len(problems) == 1 and "cycled" in problems[0] and "no open class" in problems[0]
+    with pytest.raises(ValueError, match="no open class"):
+        choose.prediction_3(results)
+    assert choose.scoring_problems(scenario({"initial", "cycled"})) == []
+
+
 def test_7_only_the_open_class_at_the_sections_own_numbers_of_crops_with_k0_and_log_t_enter():
     assert choose.SCORED_CROPS == OWN
     assert (choose.SCORED_CLASS, choose.SCORED_K, choose.SCORED_METHOD) == ("open", 0.0, "log-t")
@@ -492,14 +505,16 @@ def test_8_repeat_i_of_one_section_goes_with_repeat_i_of_the_other():
         "standard_error": [5.0, 5.0],
         "degrees_of_freedom": [20.0] * 2,
     }
-    rb = {
-        "estimate": [100.0, 100.0],
+    rb = {  # two different repeats, so that pairing repeat 0 with repeat 1 would give other shares
+        "estimate": [100.0, 200.0],
         "standard_error": [5.0, 5.0],
         "degrees_of_freedom": [20.0] * 2,
     }
     found = choose.pair_verdicts(totals(100, 5, 20), totals(100, 5, 20), ra, rb, 1000, 1000)
     shares = found["over_repeats"]["shares"]["1.2"]
-    assert shares[verdict.NO_MATTER] == 0.5 and shares["real_higher_A"] == 0.5  # [1,1] and [4,1]
+    # paired as they are: ratios 100/100 = 1 and 400/200 = 2 (the second is real, A higher); paired
+    # the other way round (100/200 = 0.5 and 400/100 = 4) both are real, one for each section
+    assert shares[verdict.NO_MATTER] == 0.5 and shares["real_higher_A"] == 0.5
     assert shares[verdict.REAL] == 0.5 and shares["real_higher_B"] == 0
 
 
