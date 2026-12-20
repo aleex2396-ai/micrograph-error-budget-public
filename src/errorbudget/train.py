@@ -17,9 +17,9 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from errorbudget import cracks
+from errorbudget import cracks, paths
 from errorbudget.degrade import coarsen, coarsen_mask
-from errorbudget.paths import RESULTS, check_retrained, model_name
+from errorbudget.paths import check_retrained, model_name
 from errorbudget.place import particle_level
 
 ENCODER = "resnet50.a1_in1k"
@@ -316,7 +316,7 @@ def train(
 def run(held_out: str, steps: int, batch: int, seed: int, pixel_nm: float | None = None) -> dict:
     check_retrained(held_out, seed, pixel_nm)
     net, about = train(held_out, steps, batch, seed, pixel_nm=pixel_nm)
-    out = Path(RESULTS) / "models"
+    out = Path(paths.RESULTS) / "models"
     out.mkdir(parents=True, exist_ok=True)
     name = model_name(held_out, seed, pixel_nm)
     torch.save(net.state_dict(), out / f"{name}.pt")

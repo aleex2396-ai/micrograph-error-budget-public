@@ -26,7 +26,7 @@ SOURCE = Path(paths.__file__).parent
 
 
 def load_guard():
-    """A private copy of the guard's functions, loaded from the file whatever pytest's import mode."""
+    """A private copy of the guard's functions, loaded from the file, whatever the import mode."""
     spec = importlib.util.spec_from_file_location("results_guard_under_test", CONFTEST)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -300,9 +300,7 @@ def test_a_session_that_reads_the_folder_and_writes_nothing_passes(project):
     assert done.ret == 0
 
 
-def test_a_session_whose_results_folder_does_not_exist_passes_and_says_nothing(
-    project, tmp_path
-):
+def test_a_session_whose_results_folder_does_not_exist_passes_and_says_nothing(project, tmp_path):
     (project.home / "results" / "kept.json").unlink()
     (project.home / "results" / "other.json").unlink()
     (project.home / "results").rmdir()
@@ -362,7 +360,7 @@ def test_the_scan_finds_a_folder_taken_at_import_and_not_one_looked_up_when_call
     ]
     default = ast.parse("def f(folder=paths.RESULTS):\n    return folder\n")
     assert early_names(default) == ["line 1: .RESULTS"]
-    late = ast.parse("def f(folder=None):\n    return paths.RESULTS if folder is None else folder\n")
+    late = ast.parse("def f(folder=None):\n    return paths.RESULTS if folder else folder\n")
     assert early_names(late) == []
 
 
@@ -371,7 +369,7 @@ def test_no_module_takes_the_results_folder_when_it_is_imported(path):
     assert early_names(ast.parse(path.read_text(encoding="utf-8"))) == []
 
 
-# ---------------------------------------------------------------- each writer that did so, redirected
+# ------------------------------------------------------------ each writer that did so, redirected
 
 
 def test_the_detection_report_goes_where_the_package_results_folder_points(monkeypatch, tmp_path):
@@ -391,9 +389,8 @@ def test_the_detection_report_goes_where_the_package_results_folder_points(monke
     written = tmp_path / "results" / "detect-initial.json"
     assert [p.name for p in (tmp_path / "results").iterdir()] == ["detect-initial.json"]
     assert report == {"section": "initial", "seed": 3, "rates": {}}
-    assert written.read_bytes() == (
-        b'{\n  "section": "initial",\n  "seed": 3,\n  "rates": {}\n}'  # no newline at the end
-    )
+    text = written.read_text(encoding="utf-8")  # line ends as the platform writes them
+    assert text == '{\n  "section": "initial",\n  "seed": 3,\n  "rates": {}\n}'  # no final newline
 
 
 class StandInNet:
@@ -439,9 +436,13 @@ def test_the_realism_files_go_where_the_package_results_folder_points(monkeypatc
     monkeypatch.setattr(realism, "classify", lambda real, drawn: np.arange(80, dtype=float) % 7)
     assert not hasattr(realism, "RESULTS")
     report = realism.run(["initial"])
-    assert sorted(p.name for p in home.iterdir()) == ["realism-initial.json", "realism-initial.npz"]
+    assert sorted(p.name for p in home.iterdir()) == [
+        "realism-initial.json",
+        "realism-initial.npz",
+    ]
     text = (home / "realism-initial.json").read_text(encoding="utf-8")
-    assert text.startswith('{\n  "runs": 7,\n  "told_apart": {\n    "no_blur": {\n      "drawn": 40,')
+    start = '{\n  "runs": 7,\n  "told_apart": {\n    "no_blur": {\n      "drawn": 40,'
+    assert text.startswith(start)
     assert not text.endswith("\n")  # as before: no newline at the end
     assert report["initial"]["runs"] == 7
     kept = np.load(home / "realism-initial.npz")

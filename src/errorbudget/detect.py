@@ -16,10 +16,10 @@ import numpy as np
 import torch
 from scipy import ndimage
 
-from errorbudget import cracks
+from errorbudget import cracks, paths
 from errorbudget.appearance import traces
 from errorbudget.implant import implant
-from errorbudget.paths import RESULTS, model_file
+from errorbudget.paths import model_file
 from errorbudget.place import copy_of, match_look, particle_level, place, real_widths, rooted_crack
 from errorbudget.realism import MIDDLE, stands_alone
 from errorbudget.train import UNet, predict
@@ -38,7 +38,7 @@ def found_share(marked: np.ndarray, points: np.ndarray) -> float:
 def run(section: str, seed: int = 0) -> dict:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = UNet(pretrained=False).to(device)
-    net.load_state_dict(torch.load(model_file(section, seed, results=RESULTS), device))
+    net.load_state_dict(torch.load(model_file(section, seed), device))
     rng = np.random.default_rng(seed)
     found, look = traces(section)
     look = match_look(found, look)
@@ -84,6 +84,6 @@ def run(section: str, seed: int = 0) -> dict:
                 about = {"cracks": int(pick.sum()), "found": round(float(share[pick].mean()), 3)}
                 about["error"] = round(float(share[pick].std() / np.sqrt(pick.sum())), 3)
                 report["rates"].setdefault(name, {})[f"{low:g} to {high:g} px"] = about
-    (RESULTS / f"detect-{section}.json").write_text(json.dumps(report, indent=2), "utf-8")
+    (paths.RESULTS / f"detect-{section}.json").write_text(json.dumps(report, indent=2), "utf-8")
     print(json.dumps(report, indent=1))
     return report
