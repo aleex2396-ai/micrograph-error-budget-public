@@ -76,6 +76,29 @@ into real images, as done here, follows the second.
 - No source was found that states how many pixels must span a crack before its count, length or area
   can be trusted.
 
+## Why a cell can fail while its images look fine, and surface from crack length
+
+Read on 20 December 2026 for [`failed-cell.md`](failed-cell.md), each in the passages that page names, none
+about the stored cell. The page marks every expected result either with one of these or as the project's
+reading, not checked against a source.
+
+- Birkl (doctoral thesis, Oxford, 2017) sets out three signatures of degradation (lithium lost to side
+  reactions such as film growth, and active material lost at each electrode, among them through lost
+  electrical contact) and how a slow discharge curve and its differential show each.
+- Cai and others (Advanced Materials, 2025) find in Ni-rich cells cycled to 4.6 V that a large capacity loss
+  is mostly limited by slow transport and almost fully comes back under slow, "kinetic-free" conditions.
+- Giles and others (2025) take apart two retired pouch cells: lost lithium through a thicker surface film, and
+  in the overcharged one dry layers of the stack; the electrodes' capacity came back when lithium was put back.
+- Morali and Erol (2020) fit impedance spectra of commercial cells with circuits that have separate parts for
+  ohmic resistance, transfer through the surface film and charge transfer, and note that the semicircles overlap.
+- Rieder and others (2024) say cracks can both raise the reactive surface and cut internal connectivity, and
+  in their model of cracked particles raise a particle's specific surface by a factor of 1.5 (short cracks) to 2
+  (long cracks). The page also uses the passage that cracking can expose active material to the electrolyte.
+- For turning crack length in a section into surface: a stereology page (stereology.info) and a lecture
+  report on integral geometry (Kiderlen, 2010), whose two results combine to S_V = (4/pi) L_A; Furat and others
+  (2024) apply the same prefactor 4/pi to the perimeter per area of the solid. The textbooks they cite were not
+  opened.
+
 ## Are there real paired images to test on?
 
 Looked for: the same area imaged at a fine and a coarse pixel size, openly downloadable.
@@ -116,6 +139,11 @@ images; prediction-powered inference with microscopy and with segmentation; bias
 fractions from few labels; uncertainty budgets and inconclusive verdicts for microstructure
 measurement; pixel size and crack measurement; disagreement between annotators on electrode images.
 
+Further web searches on 20 December 2026, for: the stereological relation between crack length in a section
+and surface per volume; degradation signatures and differential voltage analysis; gas evolution, electrolyte
+dry-out, surface reconstruction of Ni-rich cathodes and impedance of commercial cells. Several publisher pages
+refused the download and were not read; the ones listed above were.
+
 ## References
 
 - Tegetmeyer-Kleine, Schmitt, Aquino, Rahe, Sauer and Li, "Label-efficient crack quantification in lithium-ion cathodes with pretrained encoders", arXiv 2608.27162v2, 2026. Data: doi 10.6084/m9.figshare.32975921.
@@ -138,3 +166,9 @@ measurement; pixel size and crack measurement; disagreement between annotators o
 - Bajcsy, Wiseman, Majurski and Vladar, "Detection limits of AI-based SEM dimensional metrology", SPIE Advanced Lithography + Patterning, 2025; data: doi 10.18434/mds2-3838 (dataset page only).
 - Qian, Xu, Drummy and Ding, "Effective super-resolution methods for paired electron microscopic images", IEEE Transactions on Image Processing 29, 7317–7330, 2020. Data: Zenodo 5525321 (dataset page only).
 - de Haan, Ballard, Rivenson, Wu and Ozcan, "Resolution enhancement in scanning electron microscopy using deep learning", Scientific Reports 9, 12050, 2019. doi 10.1038/s41598-019-48444-2 (abstract only).
+- Birkl, "Diagnosis and Prognosis of Degradation in Lithium-Ion Batteries", doctoral thesis, University of Oxford, 2017. https://ora.ox.ac.uk/objects/uuid:7d8ccb9c-1469-4209-9995-5871fc908b54 (passages read).
+- Cai, Zhou, Li, Yang, Huang and others, "Kinetically dormant Ni-rich layered cathode during high-voltage operation", Advanced Materials 37(14), 2419253, 2025. doi 10.1002/adma.202419253 (abstract, introduction and first results section read).
+- Giles, Jarvis, Attidekou and others, "Probing the cause of capacity fade in large-format Li-ion pouch cells through multimodal characterization", Advanced Energy and Sustainability Research, 2025. doi 10.1002/aesr.202500243 (teardown, discussion and conclusions read).
+- Morali and Erol, "Analysis of electrochemical impedance spectroscopy response for commercial lithium-ion batteries: modeling of equivalent circuit elements", Turkish Journal of Chemistry 44(3), 602-613, 2020. doi 10.3906/kim-1910-72 (abstract and discussion read).
+- Kiderlen, "Introduction into integral geometry and stereology", Thiele Centre research report 03, Aarhus University, 2010 (the passage on the Steinhaus estimator read).
+- "Surface - region", stereology.info. https://stereology.info/surface/ (read).
