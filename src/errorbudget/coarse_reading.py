@@ -13,11 +13,17 @@ coarsening dropped is filled by the nearest coarse values. Every output value is
 two coarse values on each axis, so none lies outside the range of the coarse image. At factor 1 the
 image is handed to the model unchanged.
 
+Beside the scored reading, and not scoring, models retrained at coarser pixels (`run_retrained`)
+read the coarse image itself, on its own grid, and what they find is measured there and converted
+back to full-sharpness pixels, to be set against the full-sharpness reading in the same ratios. See
+docs/image-quality.md ("Retrained at coarser pixels", under the choices fixed in advance).
+
 Scoring is a pure function of a table of totals; its rule is in docs/image-quality.md ("How
 Prediction 2 is scored") and is repeated here only as comments. This module does not import PyTorch;
 only `load_reader`, which builds the model, does, inside itself.
 """
 
+import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -244,10 +250,13 @@ def load_reader(section: str, file: Path) -> Reader:
     return lambda image: predict(net, image, section) > 0.5
 
 
-def model_file(section: str, results: Path | None = None) -> Path:
-    """The model trained with this section held out: the only one that may read it."""
-    folder = paths.RESULTS if results is None else Path(results)
-    return folder / "models" / f"{section}-seed{SEED}.pt"
+def model_file(section: str, results: Path | None = None, pixel_nm: float | None = None) -> Path:
+    """The model trained with this section held out: the only one that may read it.
+
+    Without `pixel_nm` the model trained at full sharpness, whose file name carries no pixel size;
+    with it the one trained at that coarser size, whose name does (`paths.model_file`).
+    """
+    return paths.model_file(section, SEED, pixel_nm, results)
 
 
 def run(
@@ -469,6 +478,201 @@ def conditions_table(found: dict) -> str:
             share = entry.get("share_cut_off")
             cut = "" if share is None else f"  cut off {max(share) * 100:4.1f}%"
             lines.append(f"  {name:<22} " + " | ".join(cells) + cut)
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- the retrained reading
+
+NO_MODEL = {"status": "no model"}
+"""What is reported for a section and size that has no retrained model: not zero, nothing read."""
+
+
+def retrained_model(
+    section: str, pixel_nm: float, results: Path | None = None
+) -> tuple[Path, dict] | None:
+    """The model trained with this section held out at this pixel size, and its description.
+
+    None if there is no such model: the stored section has none by design, and a size or a file
+    that is not there has none. A file that is there is taken only if the description beside it
+    (`<name>.json`, written when it was trained) says it is that model, with that section held out
+    and that pixel size; a file whose description is missing or says otherwise is refused.
+    """
+    if pixel_nm not in paths.RETRAINED_NM:
+        raise ValueError(f"the sizes retrained at are fixed: {paths.RETRAINED_NM}, not {pixel_nm}")
+    if section not in paths.RETRAINED_SECTIONS:
+        return None
+    file = model_file(section, results, pixel_nm)
+    if not file.exists():
+        return None
+    description = file.with_suffix(".json")
+    try:
+        about = json.loads(description.read_text(encoding="utf-8"))
+        says = (about["held_out"], about["seed"], float(about["pixel_nm"]))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(
+            f"{file.name} has no usable description {description.name} that says its pixel size"
+            f" ({type(error).__name__}: {error})"
+        ) from error
+    if says != (section, SEED, float(pixel_nm)):
+        raise ValueError(
+            f"the description {description.name} says held out, seed and pixel size {says}, "
+            f"not {(section, SEED, float(pixel_nm))}"
+        )
+    return file, about
+
+
+def _add_coarse(
+    into: dict, raw: dict, found: np.ndarray, native: float, factor: float, length: str
+) -> None:
+    """Measure what was found on the coarse grid, and add it up in two ways.
+
+    `raw` keeps the sums as measured, in coarse pixels. `into` holds them in nanometres of the
+    section's own pixel, converted to full-sharpness pixels first: the length times the factor, the
+    area times its square, the count as it is.
+    """
+    for name, plane in zip(cracks.CLASSES, found, strict=True):
+        crack = measure(plane, length=length)
+        here = raw.setdefault(name, {"count": 0, "length_px": 0.0, "area_px": 0.0})
+        here["count"] += crack.count
+        here["length_px"] += crack.length
+        here["area_px"] += crack.area
+        sharp = into.setdefault(name, {"count": 0, "length_nm": 0.0, "area_nm2": 0.0})
+        sharp["count"] += crack.count
+        sharp["length_nm"] += crack.length * factor * native
+        sharp["area_nm2"] += crack.area * factor**2 * native**2
+
+
+def read_retrained(
+    section: str, mark: Reader, pixel_nm: float, length: str = DEFAULT_LENGTH
+) -> dict:
+    """One section read by a model retrained at `pixel_nm`, on the coarse grid itself.
+
+    The section's tiles that do not overlap are made coarser by averaging, as `degrade.coarsen`
+    does, and handed to `mark` at their coarse size, with no enlarging back. Count, length and area
+    are measured on that grid and converted to full-sharpness pixels (`_add_coarse`), so that the
+    totals are in the units of `read_section`'s. A smallest-object rule is not applied, here or
+    there: a crack one coarse pixel wide is at the limit of what the measurement can read.
+    """
+    native = cracks.SECTIONS[section].nm_per_px
+    factor = pixel_nm / native
+    tiles = _not_overlapping(section)
+    totals: dict = {}
+    raw: dict = {}
+    for tile in tiles:
+        coarse = coarsen(cracks.tile_image(tile), factor, "average")
+        _add_coarse(totals, raw, _checked(mark, coarse.shape)(coarse), native, factor, length)
+    _zero_totals(totals)
+    for name in cracks.CLASSES:
+        raw.setdefault(name, {"count": 0, "length_px": 0.0, "area_px": 0.0})
+    return {
+        "pixel_nm": float(pixel_nm),
+        "factor": factor,
+        "tiles_used": len(tiles),
+        "on_the_coarse_grid": raw,
+        "totals": totals,
+    }
+
+
+def retrained_models(
+    sections: Sequence[str], results: Path | None = None, pixel_nm=paths.RETRAINED_NM
+) -> dict[str, dict[str, tuple[Path, dict] | None]]:
+    """For each named section and size, its retrained model and description, or None."""
+    named = list(sections)
+    if not named or len(set(named)) != len(named) or not set(named) <= set(cracks.SECTIONS):
+        raise ValueError(f"name each section of {list(cracks.SECTIONS)} once, not {named}")
+    return {
+        section: {f"{float(p):g}": retrained_model(section, p, results) for p in pixel_nm}
+        for section in cracks.SECTIONS
+        if section in named
+    }
+
+
+def run_retrained(
+    sections: Sequence[str],
+    scored: dict,
+    results: Path | None = None,
+    load: Callable[[str, Path], Reader] = load_reader,
+    pixel_nm=paths.RETRAINED_NM,
+    length: str = DEFAULT_LENGTH,
+) -> dict:
+    """The retrained models read the named sections, beside the scored reading and not scoring it.
+
+    For each named section and each size at which a retrained model of that section exists, the
+    model reads the section on the coarse grid (`read_retrained`), and its totals are set against
+    the full-sharpness totals of the same section in `scored`, the result of `run` (the
+    full-sharpness model's reading), by the same ratios and the same band
+    (`against_full_sharpness`). A section and size with no model is reported as no model, never as
+    zero. Over the sections the totals are added over those that have a model at that size, the
+    full-sharpness totals over the same sections. No limit is derived and nothing is scored.
+    """
+    models = retrained_models(sections, results, pixel_nm)
+    out: dict = {}
+    for section, by_size in models.items():
+        out[section] = {}
+        full = scored["sections"][section]["full_sharpness"]
+        for key, found in by_size.items():
+            if found is None:
+                out[section][key] = dict(NO_MODEL)
+                continue
+            file, _ = found
+            got = read_retrained(section, load(section, file), float(key), length)
+            out[section][key] = {
+                "status": "read",
+                "model": {"file": file.name, "sha256": _file_hash(file)},
+                **got,
+                "against_full_sharpness": against_full_sharpness(full, got["totals"]),
+            }
+    over: dict = {}
+    for p in pixel_nm:
+        key = f"{float(p):g}"
+        read = [s for s in out if out[s][key]["status"] == "read"]
+        if not read:
+            over[key] = dict(NO_MODEL)
+            continue
+        sharp = _sum([scored["sections"][s]["full_sharpness"] for s in read])
+        mine = _sum([out[s][key]["totals"] for s in read])
+        over[key] = {
+            "status": "read",
+            "sections": read,
+            "full_sharpness": sharp,
+            "totals": mine,
+            "against_full_sharpness": against_full_sharpness(sharp, mine),
+        }
+    return {
+        "seed": SEED,
+        "pixel_nm": [float(p) for p in pixel_nm],
+        "sections": out,
+        "over_sections": over,
+    }
+
+
+def retrained_table(found: dict) -> str:
+    """Per section and size, and over the sections, the ratios to full sharpness of what the
+    retrained models read, as `conditions_table` shows them: a star marks one outside the band."""
+    lines = [
+        "\nBeside it, not scoring: models retrained at coarser pixels read the coarse image;",
+        "ratios to full sharpness (count, length, area), measured on the coarse grid and converted "
+        f"to full-sharpness pixels, seed {found['seed']}.",
+        "A star marks a ratio outside 0.75 to 1.25 and n/a a zero total at full sharpness; "
+        "no model means none was trained, which is not a zero. No limit is derived here.",
+    ]
+    where = {
+        f"{section} at {size} nm": entry
+        for section, sizes in found["sections"].items()
+        for size, entry in sizes.items()
+    }
+    where |= {
+        f"over the sections with a model, at {s} nm": e for s, e in found["over_sections"].items()
+    }
+    for label, entry in where.items():
+        if entry["status"] != "read":
+            lines.append(f"  {label:<46} no model")
+            continue
+        cells = []
+        for crack in cracks.CLASSES:
+            ratios = entry["against_full_sharpness"][crack]
+            cells.append(f"{crack} " + " ".join(_cell(ratios, m) for m in MEASURES))
+        lines.append(f"  {label:<46} " + " | ".join(cells))
     return "\n".join(lines)
 
 
