@@ -56,6 +56,8 @@ Left: from the first of the 2000 draws, the ratio of the cycled section's crack 
 
 - [`docs/readout.md`](docs/readout.md): a mock decision for an invented buyer on two sections, with how sure it is, what to label next and what waiting costs.
 - [`docs/imaging-request.md`](docs/imaging-request.md): the one-page request for images, written from the limits found here.
+- [`docs/pilot-plan.md`](docs/pilot-plan.md): the one-page pilot plan: who supplies what, how incoming images are accepted or returned, the milestones and decision points, and what the pilot cannot show.
+- [`docs/reasons.md`](docs/reasons.md): each design choice, what else was considered, why it lost, and the page that states it.
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
 - [`docs/drawn-cracks.md`](docs/drawn-cracks.md): how test cracks are drawn, and how far they can be trusted.
