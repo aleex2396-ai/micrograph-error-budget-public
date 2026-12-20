@@ -565,6 +565,8 @@ def test_there_is_one_table_for_each_name_and_the_names_are_those_the_page_uses(
         "limits, initial and cycled",
         "limits, each section's own",
         "limits, disagreements",
+        "limits in pixels across the crack",
+        "typical crack width, each section",
     )
 
 
