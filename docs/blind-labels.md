@@ -137,7 +137,7 @@ cut points. `pick` also accepts the results file `plan.json` itself as the plan.
 ## Correcting the total with the labels
 
 `errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json`
-reads the labels, the key and `results/map-initial.json`, and writes `results/correct-initial.json`.
+reads the labels, the key and `results/map-initial.json`, and writes `correct-initial.json` into the results folder.
 Nothing here says which `k` or which range method the final run uses (the analysis plan, [`analysis-plan.md`](analysis-plan.md), does): both have to be given
 (`--method` is `t`, `log-t` or `rescaled-bootstrap`; `--seed` and `--draws` matter to the last only),
 and both 0 and 1 work for `k`. The command has not been run on the real labels; it is tested on
