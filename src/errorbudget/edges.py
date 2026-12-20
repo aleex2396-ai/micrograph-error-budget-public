@@ -22,7 +22,9 @@ place, whatever the width of the crack there:
 
 Area at a shift is the sum of the shares, so half a pixel is a real half pixel and not a
 rounding. Length and count are measured, with `measure.py` unchanged, on the pixels at least
-half covered, the same rule `implant.Drawn.mask` uses for the ideal label. Only pixels near an
+half covered, the same rule `implant.Drawn.mask` uses for the ideal label. The length is measured
+the way `edge_line(..., length=...)` names (`measure.LENGTHS`, by default the earlier one), for
+the label's own pixels, the re-drawn label and every shifted picture alike. Only pixels near an
 outline are worked on, so a picture with a few hundred small cracks is quick.
 
 Which ratio answers which question. Every shifted picture is the label re-drawn (traced,
@@ -89,7 +91,7 @@ from scipy.spatial import cKDTree
 from skimage.measure import find_contours
 
 from errorbudget.cracks import CLASSES
-from errorbudget.measure import measure
+from errorbudget.measure import DEFAULT_LENGTH, LENGTHS, measure
 
 SAMPLES = 16
 SIGMA = 1.0
@@ -210,10 +212,11 @@ def _ratio(found: float, before: float) -> float | None:
     return None if before == 0 else float(found / before)
 
 
-def _read(share: np.ndarray) -> dict:
-    """Area, length, count and pixels of a picture of shares, as `edge_line` reports them."""
+def _read(share: np.ndarray, length: str = DEFAULT_LENGTH) -> dict:
+    """Area, length, count and pixels of a picture of shares, as `edge_line` reports them. The
+    length is measured the way `length` names (`measure.LENGTHS`)."""
     cut = share >= 0.5
-    now = measure(cut)
+    now = measure(cut, length=length)
     return {
         "area": float(share.sum(dtype=np.float64)),
         "length": float(now.length),
@@ -222,7 +225,12 @@ def _read(share: np.ndarray) -> dict:
     }
 
 
-def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSES) -> dict:
+def edge_line(
+    labels: np.ndarray,
+    shifts=SHIFTS,
+    names: tuple[str, ...] = CLASSES,
+    length: str = DEFAULT_LENGTH,
+) -> dict:
     """Area, length and count of every class at every shift, and each against two references.
 
     `labels` is a stack of boolean class pictures, one per name, in the order of `names` (by
@@ -242,6 +250,12 @@ def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSE
     Area at a shift is the sum of the shares of the pixels covered (`shift_edges`). Length,
     count and `pixels` come from `measure.py` and from the pixels at least half covered.
 
+    `length` names how every length of the line is measured, one of `measure.LENGTHS`; anything
+    else is refused. It is the length of the label's own pixels (`unshifted`), of the label
+    re-drawn at zero shift (`redrawn`) and of every shifted picture alike, so that a ratio of two
+    lengths compares like with like. With the default every figure is what the line gave before
+    it took a name; area, count, `pixels` and `removed` do not depend on it.
+
     Which ratio answers which question. `unshifted` is the label's own pixels. `redrawn` is the
     same label traced, smoothed and cut at half coverage, as every shifted picture is, with a
     shift of exactly 0. A shifted picture is therefore the label re-drawn and moved, and:
@@ -260,20 +274,22 @@ def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSE
     shift of exactly 0 in `shifts` is the unshifted label itself, not the re-drawn one, so its
     ratios to the re-drawn label are the inverse of `redrawing`.
     """
+    if length not in LENGTHS:
+        raise ValueError(f"length must be one of {LENGTHS}, not {length!r}")
     labels = np.asarray(labels)
     if labels.ndim != 3 or labels.shape[0] != len(names):
         raise ValueError(f"expected three label pictures, one per class, got shape {labels.shape}")
     reach = _reach(shifts)
     classes = {}
     for name, mask in zip(names, labels.astype(bool), strict=True):
-        before = measure(mask)
+        before = measure(mask, length=length)
         original, number = ndimage.label(mask, structure=_EIGHT)
         padded, windows = _fields(mask, reach)
-        redrawn = _read(_cut(padded, windows, 0, reach))
+        redrawn = _read(_cut(padded, windows, 0, reach), length)
         rows = []
         for by in shifts:
             share = mask.astype(np.float32) if by == 0 else _cut(padded, windows, by, reach)
-            found = _read(share)
+            found = _read(share, length)
             left = np.bincount(original[share >= 0.5], minlength=number + 1)[1:]
             rows.append(
                 {
