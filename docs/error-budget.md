@@ -152,15 +152,12 @@ results folder.
 
 **Where they come from.** Six recorded runs of `errorbudget budget <section> --width 2048 --top 320
 --bottom 1536 --share 0.9 --seeds 0 1 2`, the layout fixed in [`analysis-plan.md`](analysis-plan.md), section 8,
-three with the default length (`2026-12-18`) and three with `--length 2026-12-20`, all at commit `9850874`, each
+three with the default length (`2026-12-18`) at commit `9850874` and three with `--length 2026-12-20` at commit `c6024e4`, each
 with exit code 0 and a working tree clean at the start and at the end, on 20 December 2026 (laptop time). Each
 budget has 8 blocks of 2,048 columns and 3 seeds. The runs with the default length ran from 14:05:21 to 14:07:53
 (initial), 14:13:58 to 14:16:13 (cycled) and 14:16:45 to 14:18:27 (stored), and wrote `results/budget-initial.json`,
 `results/budget-cycled.json` and `results/budget-stored.json`; run records
-`results/runs/budget-<section>-redrawn-20261220.run.json`. The runs with the length of 2026-12-20 ran from 14:19:55 to
-14:22:37 (initial), 14:23:54 to 14:26:54 (cycled) and 14:37:31 to 14:39:54 (stored) and wrote
-`results/budget-<section>-length-2026-12-20.json`; run records
-`results/runs/budget-<section>-length-20261220.run.json`. All are outside Git, like all results.
+`results/runs/budget-<section>-redrawn-20261220.run.json`. The runs with the length of 2026-12-20 ran from 22:54:16 to 23:00:02 (initial), 23:00:04 to 23:04:14 (cycled) and 23:04:16 to 23:08:39 (stored) and wrote `results/budget-<section>-length-2026-12-20.json`; run records `results/runs/budget-<section>-length-edge-20261220.run.json`. A first run with that length (14:19:55 to 14:39:54, commit `9850874`, run records `results/runs/budget-<section>-length-20261220.run.json`) is kept under time-stamped names. All are outside Git, like all results.
 
 **A first run was set aside.** A first run of the three budgets on 20 December 2026 was read before the
 label-edge line was corrected ([`analysis-plan.md`](analysis-plan.md), section 8, point 5, and section 9). The
