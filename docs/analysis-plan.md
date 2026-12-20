@@ -58,7 +58,7 @@ rarities; the uncorrected one in less than 80%. Range width is always shown besi
    seeds); `coverage --repeats 2000 --seed 1 --method log-t --k 0` on each. At each share the 8,000 repeats
    of both sections and both seeds are pooled. A repeat with no range counts as not holding the truth; an
    unbounded range counts as holding it and is reported apart. A share passes when the corrected share is
-   within 92% to 98%, both ends included, and the uncorrected one is below 80%. The prediction is met when all three shares pass.
+   within 92% to 98%, both ends included (the project's own choice), and the uncorrected one is below 80%. The prediction is met when all three shares pass.
    The pooling of the repeats over sections and seeds and the pass test of each share are to be added before
    the final run; they must do exactly this.
 7. Shown beside, not scoring: each section alone; `--k 1`; the two other methods; 20 and 40 crops; the median
@@ -94,7 +94,7 @@ cracks.
 3. Random choice: the same number of crops from the same crops with equal odds, without replacement.
 4. The same estimate (`--k 0`) and range method (`log-t`) for both; only the way of choosing differs.
 5. 2,000 repeats, seed 1. In each section "narrower" means that the median width of the 95% range is smaller
-   for the guided choice. A repeat that gives no range, or a range with no upper end, counts as the widest; equal medians are not narrower.
+   for the guided choice. A repeat that gives no range, or a range with no upper end, counts as the widest; equal medians are not narrower. (That a range with no upper end counts as the widest, and that equal medians are not narrower, is the project's own choice.)
 6. Met when the guided choice is narrower in at least 2 of the 3 sections.
 7. Shown beside, not scoring: how often each range holds the published total over the same crops (a narrower
    range that holds it less often is said so in the same sentence); the other crack classes; 20 and 40 crops;
@@ -114,7 +114,7 @@ with a hold, none does.
    that discharge's own current; (ii) both discharges follow the same charge at C/3. In both: a hold, when
    there is one, ends at C/20; one hour of rest; limits 2.5 and 4.2 V; 25 degrees C.
 3. Percentages are of the same cell under the same steps with no added resistance.
-4. "Lands": 69% to 79% at C/15 and 0% to 9% at C/3, both ends included, compared unrounded, for the same resistance. A run with no result does not
+4. "Lands": 69% to 79% at C/15 and 0% to 9% at C/3, both ends included, compared unrounded (the project's own choice), for the same resistance. A run with no result does not
    land.
 5. Twenty cells: the coating thickness of both electrodes scaled together so that the cathode's loading runs
    from 2.5 to 5.0 mAh per square centimetre in equal steps, the electrode area set so that each cell is
