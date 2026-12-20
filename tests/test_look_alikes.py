@@ -458,7 +458,7 @@ def by_size_of_the_pixels(found, kind: str) -> list[int]:
 
 
 def test_the_total_of_a_built_picture_is_what_the_function_gave_before_the_bands():
-    # worked out by the function at the head of main (a21a6ec' parent: 9b1d311), on this picture
+    # worked out by the function of `main` at 9b1d311, before the bands, on this picture
     found = sort_them(mixed_picture(), nothing())
     assert counts(found) == only(gap_between_particles=1, enclosed=1, dead_end=5, wide_enclosed=1)
     assert found.area_px == {GAP: 49, ENCLOSED: 24, DEAD_END: 125, WIDE: 132}
@@ -587,7 +587,9 @@ def test_a_split_that_is_not_of_the_pictures_shape_is_refused():
 TILE_PX = 48
 
 
-def two_tile_section(monkeypatch, whole: np.ndarray, labels: np.ndarray | None = None) -> list:
+def two_tile_section(
+    monkeypatch, whole: np.ndarray, labels: np.ndarray | None = None, numbers=(0, 1, 2)
+) -> list:
     """A section of tiles 48 pixels across, every 24 (the real proportions, 1,024 every 512), cut
     from the picture `whole`: tiles 0 and 2 do not overlap and lie side by side, tile 1 overlaps
     both. The labels are those of `labels` (three planes of the section's size) cut to each tile's
@@ -597,7 +599,7 @@ def two_tile_section(monkeypatch, whole: np.ndarray, labels: np.ndarray | None =
     monkeypatch.setattr(
         cracks,
         "tiles",
-        lambda section, labels="assisted": [cracks.Tile(section, n) for n in (0, 1, 2)],
+        lambda section, labels="assisted": [cracks.Tile(section, n) for n in numbers],
     )
     monkeypatch.setattr(cracks, "panorama", lambda section: whole)
     monkeypatch.setattr(cracks, "tile_image", lambda tile, which="assisted": whole[tile.box])
@@ -831,3 +833,31 @@ def test_the_type_change_reading_asks_for_a_tile_that_does_not_overlap_only(monk
     labelled_tiles(monkeypatch, {"initial": image}, {"initial": nothing()})
     with pytest.raises(ValueError, match="does not overlap"):
         look_alikes.tile_kinds(cracks.Tile("initial", 1), image)  # tile 1 overlaps tile 0
+
+
+def hole_across_the_edge_between_two_tiles() -> np.ndarray:
+    """A block of solid (rows 6 to 41, columns 6 to 89) with a hole 24 pixels wide and 18 high
+    (columns 36 to 59), across the edge between tile 0 and tile 2, inside the solid."""
+    image = np.full((TILE_PX, 2 * TILE_PX), DARK, np.uint8)
+    image[6:42, 6:90] = BRIGHT
+    image[15:33, 36:60] = DARK
+    return noisy(image)
+
+
+def test_a_wide_hole_across_the_edge_between_two_tiles_is_one_hole_inside_the_solid(monkeypatch):
+    at_native(monkeypatch, 20.0)
+    two_tile_section(monkeypatch, hole_across_the_edge_between_two_tiles(), numbers=(0, 1, 2))
+    both = look_alikes.read_section("initial")
+    assert both["tiles_used"] == 2
+    assert both["kinds"][WIDE]["count"] == 1  # one hole, entire, not two cut halves
+    assert both["bands"][WIDE]["100_and_more"]["count"] == 1
+
+
+def test_a_wide_hole_that_reaches_a_part_no_tile_covers_is_not_counted_as_enclosed(monkeypatch):
+    # the same picture, but only tile 0 is read: the hole runs on into columns nobody read, so the
+    # part inside reaches the edge of what was read, as a hole cut by the edge of a picture does
+    at_native(monkeypatch, 20.0)
+    two_tile_section(monkeypatch, hole_across_the_edge_between_two_tiles(), numbers=(0, 1))
+    alone = look_alikes.read_section("initial")
+    assert alone["tiles_used"] == 1
+    assert alone["kinds"][WIDE]["count"] == 0

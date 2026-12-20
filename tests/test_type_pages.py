@@ -90,3 +90,33 @@ def test_the_readme_and_the_checks_page_name_the_commands_and_the_tests():
     for name in ("test_across", "test_transitions", "test_look_alikes"):
         assert name in checks
     assert "sorted by a rule, not checked by a person" in checks
+
+
+def test_the_estimate_for_the_type_change_reading_is_the_corrected_one():
+    assert (
+        "an estimate of 9 minutes, not a measurement: two of the three sections that "
+        "`read-conditions` read in 7 minutes, with 25 readings of each tile instead of 19, and "
+        "the look-alikes sorted once on each tile" in TYPES
+    )
+    assert "about as long as `read-conditions` on two sections" not in TYPES
+
+
+def test_the_threshold_is_said_to_be_found_once_on_each_sections_whole_picture():
+    assert "found on each tile, not on the whole section" not in TYPES
+    assert "once, on the section's whole picture" in TYPES
+    assert "sorted by its whole shape" in TYPES
+    assert "**not yet read**" in TYPES
+
+
+def test_the_page_says_the_figure_quoted_is_the_total_with_its_four_bands_beside_it():
+    assert "(under 5; 5 to 19; 20 to 99; 100 and more)" in TYPES
+    assert len(look_alikes.BANDS) == 4
+    assert (
+        "**The figure quoted is the total of each kind, with its four bands beside it.**" in TYPES
+    )
+    assert "no sentence or table quotes a total with a band taken out or names one band" in TYPES
+    assert "*Size bands, not a smallest size.*" in TYPES
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "its total with four size bands beside it" in readme
+    checks = (ROOT / "docs" / "checks.md").read_text(encoding="utf-8")
+    assert "about 3 seconds" not in checks and "no band is the count" in checks
