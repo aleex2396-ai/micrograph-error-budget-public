@@ -7,6 +7,18 @@ METHODS = ("t", "log-t", "rescaled-bootstrap")  # `ranges.METHODS`, spelt out to
 BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
 ALLOCATIONS = ("proportional", "equal", "neyman")  # `plan.ALLOCATIONS`
 LENGTHS = ("2026-12-18", "2026-12-20")  # `measure.LENGTHS`; the first is the default
+TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test holds the two equal
+    "conditions, initial and cycled",
+    "conditions, initial",
+    "conditions, cycled",
+    "conditions, stored",
+    "conditions, corrected length compared",
+    "prediction 2, scored, averaging",
+    "prediction 2, beside, sampling",
+    "labels against themselves, averaging",
+    "labels against themselves, sampling",
+    "retrained, beside the scored reading",
+)
 
 
 def _add_method(command: argparse.ArgumentParser) -> None:
@@ -113,6 +125,19 @@ def main(argv: list[str] | None = None) -> int:
         help="seeds the noise and the stripes; the same seed gives the same result (no default)",
     )
     _add_length(conditions)
+    tables = commands.add_parser(
+        "result-tables",
+        help="write the tables of the results pages as Markdown, from the results files; "
+        "reads them and writes nothing into the results folder",
+    )
+    tables.add_argument(
+        "--only", nargs="+", choices=TABLES, help="only these tables (default: all, in page order)"
+    )
+    tables.add_argument(
+        "--out",
+        help="write to this file, which must lie outside the results folder, instead of printing "
+        "(a file keeps the line endings the page has; a pipe on Windows does not)",
+    )
     compare = commands.add_parser(
         "length-check",
         help="how far the length of the published labels moves when the skeleton is made "
@@ -267,6 +292,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.retrained:
             print(coarse_reading.retrained_table(done["result"]["retrained"]))
     elif args.command == "read-conditions":
+        if args.seed < 0:  # refused here, before anything is recorded
+            print(f"the seed must be 0 or more, not {args.seed}", file=sys.stderr)
+            return 1
         from errorbudget.coarse_reading import conditions_table, run_conditions
         from errorbudget.record import recorded
 
@@ -286,6 +314,28 @@ def main(argv: list[str] | None = None) -> int:
             },
         )
         print(conditions_table(done["result"]))
+    elif args.command == "result-tables":
+        from pathlib import Path
+
+        from errorbudget import paths
+        from errorbudget.coarse_reading import TABLE_NAMES, marked, result_tables
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:
+            made = result_tables()
+        except FileNotFoundError as missing:
+            print(missing, file=sys.stderr)
+            return 1
+        shown = marked({n: made[n] for n in TABLE_NAMES if args.only is None or n in args.only})
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
     elif args.command == "length-check":
         from errorbudget.length_check import compare, table
         from errorbudget.record import recorded

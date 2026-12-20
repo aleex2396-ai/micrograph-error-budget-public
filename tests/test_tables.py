@@ -349,7 +349,12 @@ def retrained_found() -> dict:
     return {
         "pixel_nm": [32.0, 45.0, 64.0, 90.0, 128.0, 180.0],
         "sections": scored,
-        "retrained": {"seed": 0, "sections": sections, "over_sections": over},
+        "retrained": {
+            "seed": 0,
+            "pixel_nm": [45.0, 90.0],
+            "sections": sections,
+            "over_sections": over,
+        },
     }
 
 
@@ -415,7 +420,8 @@ def changed(found: dict) -> dict:
 def test_the_comparison_names_what_differs_the_largest_change_and_the_ratios_that_cross():
     first = conditions_found()
     facts = compare_conditions(first, changed(first))
-    assert facts["differing"] == ["length_nm", "ratio of length_nm"]
+    # a total's length, a ratio of it, and (the one that leaves the band) whether it holds
+    assert facts["differing"] == ["holds of length_nm", "length_nm", "ratio of length_nm"]
     assert facts["only_in_second"] == ["length"]
     assert facts["largest"]["section"] == "cycled"
     assert facts["largest"]["condition"] == "blur-1"
@@ -444,13 +450,27 @@ def test_two_identical_readings_differ_in_nothing():
 
 
 def test_the_comparison_leaves_out_the_total_the_file_holds_over_all_three_sections():
+    def over(ratio: float, holds: bool) -> dict:
+        ratios = {"ratio": ratio, "holds": holds}
+        return {
+            "sections": ["initial", "cycled", "stored"],
+            "conditions": {
+                "blur-1": {"against_full_sharpness": {"in_grain": {"length_nm": ratios}}}
+            },
+        }
+
     first = conditions_found()
-    first["over_sections"] = {"sections": ["initial", "cycled", "stored"], "conditions": {}}
+    first["over_sections"] = over(1.0, True)
     second = changed(first)
-    second["over_sections"] = {"sections": ["initial", "cycled", "stored"], "conditions": {}}
+    second["over_sections"] = over(9.0, False)  # a change of 8 and a ratio leaving the band
     facts = compare_conditions(first, second)
-    for found in [facts["largest"], *facts["crossings"]]:
-        assert "stored" not in found["section"]
+    assert facts["largest"]["change"] < 1  # the change of 8 is not looked at
+    assert len(facts["crossings"]) == 2  # the two of the sections, not a third
+    assert "ratio of length_nm" in facts["differing"]  # though the file's own entry does differ
+
+
+def test_the_names_the_command_spells_out_are_the_ones_the_module_makes():
+    assert cli.TABLES == coarse_reading.TABLE_NAMES
 
 
 def test_the_comparison_table_equals_a_hand_made_one():
@@ -460,10 +480,10 @@ def test_the_comparison_table_equals_a_hand_made_one():
         [
             "| What was compared | Result |",
             "| --- | --- |",
-            "| Entries that differ | `length_nm`; `ratio of length_nm` |",
+            "| Entries that differ | `holds of length_nm`; `length_nm`; `ratio of length_nm` |",
             "| Entries in one file only | `length` |",
-            "| Ratios compared | 162 |",
-            "| Ratios that differ | 4 |",
+            "| Ratios compared | 81 |",
+            "| Ratios that differ | 6 |",
             "| Largest change of a ratio | 0.367, from 1.10 to 0.73: cycled section, `blur-1`,"
             " hairline, length |",
             "| Ratios that move across the band | cycled section, `blur-1`, hairline, length,"
