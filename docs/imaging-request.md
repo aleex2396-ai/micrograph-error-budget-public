@@ -24,7 +24,7 @@ At 32 nm (the finest size read, which already failed), a typical crack (area ove
 - Pixels of 45 nm with blur of 1: 9 of 9 measures outside the band, 3 where each part alone holds.
 - Streaks of 20 with noise of 10: 0 of 9 measures outside the band, 0 where each part alone holds.
 
-**The sections can disagree.** Cells where a section's own limit is stricter than the limit of the two together: initial 19 of 54, cycled 17 of 54.; in the initial section, pixel size (nm), open count: its own limit is 32 against 90 for the two together, and at 90 its ratio is 6.18.
+**The sections can disagree.** Cells where a section's own limit is stricter than the limit of the two together: initial 19 of 54, cycled 17 of 54; in the initial section, pixel size (nm), open count: its own limit is 32 against 90 for the two together, and at 90 its ratio is 6.18.
 
 **What this does not cover.** Beam energy, dose and polishing. The faults are simulated on published images, not a worse microscope. One model and one seed of the random faults were read per section.
 
