@@ -268,6 +268,31 @@ def test_the_limit_asked_for_is_the_stricter_section_alone_with_the_two_together
     assert blur["strengths"] == [0.5, 1.0, 2.0]
 
 
+def test_the_stored_section_never_sets_the_limit_asked_for_nor_the_request():
+    names = limits._single_names()
+    weakest = {
+        (degrade.STRENGTHS[kind][0] and names[(kind, degrade.STRENGTHS[kind][0])])
+        for kind in degrade.STRENGTHS
+    }
+    finest = built.SIZES[0]
+
+    def stored_fails(section, name, crack, measure):
+        return 3.0 if section == "stored" and name in weakest else 1.0
+
+    def stored_fails_pixel(section, size, crack, measure):
+        return 3.0 if section == "stored" and size == finest else 1.0
+
+    failing = built.readings(stored_fails, stored_fails_pixel)
+    quiet = built.readings()
+    # the stored section does fail at the weakest strength of every kind when read alone ...
+    own = limits.limits(failing, ["stored"])
+    for kind in limits.KINDS:
+        assert limits.strictest(own, kind)[0].status == BELOW
+    # ... and the limit asked for, and the request, are what they are when its ratios are all 1
+    assert limits.asked(failing) == limits.asked(quiet)
+    assert limits.request_text(failing) == limits.request_text(quiet)
+
+
 def test_a_kind_of_fault_nothing_fails_is_at_least_the_strongest_read():
     streaks = limits.asked(two_sections_differ())["streaks"]
     assert Limit(**streaks["asked"]) == Limit(AT_LEAST, 2, 40.0)
@@ -447,14 +472,25 @@ def request_found():
 
 def allowed_numbers(found: dict) -> set[str]:
     """Every number the request may hold, worked out here from the built files: the band, the
-    strengths read, each pair's strengths, the counts of cells, the pixels across a typical crack
-    (the area over the length of the initial and cycled sections, over the size) and one ratio."""
+    strengths read, each pair's strengths, the counts of cells that the disagreements and the pairs
+    really hold, the pixels across a typical crack (the area over the length of the initial and
+    cycled sections, over the size), the mean pixel size of the sharp images and one ratio."""
     out = {str(x) for x in coarse_reading.BAND}
     for values in limits.limits(found, TOGETHER)["strengths"].values():
         out |= {f"{v:g}" for v in values}
     for pair in degrade.PAIRS:
         out |= {f"{strength:g}" for _, strength in pair}
-    out |= {str(n) for n in range(0, 55)}  # counts of cells and measures
+    facts = limits.disagreements(
+        limits.limits(found, TOGETHER), {s: limits.limits(found, [s]) for s in TOGETHER}
+    )
+    out |= {str(v) for d in (facts["counts"], facts["compared"]) for v in d.values()}
+    out |= {
+        str(p[k])
+        for p in limits.pairs(found)
+        for k in ("cells", "outside", "outside_each_part_holds")
+    }
+    nm = [found["pixel"]["sections"][s]["nm_per_px"] for s in TOGETHER]
+    out.add(half_up(sum(nm) / len(nm), 1))  # the pixel size of the sharp images
     size = limits.asked(found)[limits.PIXEL]["asked"]["strength"]
     sharp = found["pixel"]["sections"]
     for crack in cracks.CLASSES:
@@ -478,6 +514,9 @@ def test_the_request_begins_with_the_one_line_and_every_number_in_it_comes_from_
     )
     assert len(text.split()) <= 450
     assert text.count("\n| --- ") == 1  # one table
+    assert "| Fault | Limit asked for | The two sections together |" in text
+    assert "| Low contrast (of the way to the mean) | at least 0.75 | at least 0.75 |" in text
+    assert "The sharp images have pixels of 22.3 nm." in text
     # the words of the limit asked for are in the table, in the units of each fault
     assert "| Pixel size (nm) | 64 |" in text
     assert "| Blur (pixels of extra blur) | 0.5 | at least 2 |" in text
@@ -485,17 +524,26 @@ def test_the_request_begins_with_the_one_line_and_every_number_in_it_comes_from_
 
 
 def test_the_request_says_in_words_what_streaks_and_stripes_did_and_what_it_does_not_cover():
-    text = limits.request_text(request_found())
-    assert (
-        "Streaks (at least 40 grey levels); stripes (at least 20 grey levels)"
-        in text.replace("**Not seen to fail.** ", "").capitalize().replace("streaks", "Streaks")
-        or "stripes" in text
+    # blur, noise and low contrast fail at their weakest strength here, so that only streaks and
+    # stripes are left that never fail
+    names = limits._single_names()
+    kinds = ("blur", "noise", "low_contrast")
+    fails = {names[(kind, degrade.STRENGTHS[kind][0])] for kind in kinds}
+    found = request_found()
+    found["conditions"] = built.conditions_result(
+        lambda section, name, crack, measure: 1.5 if name in fails else 1.0
     )
+    text = limits.request_text(found)
+    assert "**Not seen to fail.** Streaks and stripes did not fail at any strength read." in text
     assert "not evidence that they never matter" in text
     assert "Beam energy, dose and polishing" in text
     assert "not a worse microscope" in text
     assert "One model and one seed" in text
-    assert "to be added" in text  # the accept-or-return command is not merged
+    assert "to be added" not in text
+    assert (
+        f"The command that does it is {limits.ARRIVAL_COMMAND}; it does not check streaks." in text
+    )
+    assert limits.ARRIVAL_COMMAND == "`errorbudget accept <image> --nm-per-px <size>`"
     assert text.count("\n- ") == 3  # one sentence for each pair
     assert text.endswith("\n") and not text.endswith("\n\n")
 

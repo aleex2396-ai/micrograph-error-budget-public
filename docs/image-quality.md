@@ -613,7 +613,7 @@ sets none (docs/analysis-plan.md, section 2). Each section's own limits are show
 
 - *The limit a request asks for.* For each kind of fault, the strictest limit over the three crack types and the three measures (count, length and area: what the
   request names), taken from the **stricter of the initial and the cycled section read alone**, with the limit of the two together shown beside it. The reason is that
-  the second table shows that a limit read from the total does not hold for a single section, and a partner images one section at a time. The alternative is to ask for
+  the third table shows that a limit read from the total does not hold for a single section, and a partner images one section at a time. The alternative is to ask for
   the limit of the two together and print the disagreements under it.
 - *Pixel size.* It is read from `coarsen-read.json` (averaging, the scored way) over the initial and cycled sections, as for the other faults, and for all three measures.
   Prediction 2 itself was scored over all three sections and stays as scored; the alternative is to quote Prediction 2's own limits over three sections.
@@ -731,6 +731,90 @@ has a row for each section and kind of fault, from that section's totals alone.
 **What this does not show.** Nothing about a real microscope: every fault but pixel size is simulated, one model for each section and one seed of the noise and the stripes were
 read, once, and the strengths between those read are not known to hold. Where a limit is "at least" the strongest strength read, no failure was seen; that is not evidence that the
 fault never matters. A limit that is "below" the weakest strength read says only that the first strength already failed.
+
+## Accepting or returning an image
+
+`uv run errorbudget accept <image> [--nm-per-px X] [--limits <file>]` accepts or returns one incoming image, with every reason, from properties measured on the image
+alone: no label and no model is read. It prints each measurement beside its limit and the verdict; its exit code is 0 for accepted, 2 for returned and 1 for an error, and it
+writes nothing unless `--record` is given (then `accept-<name>.json`, through the results-file writer). `uv run errorbudget accept-baseline initial cycled` measures the
+non-overlapping tiles of the named sections (images only) and writes `accept-baseline.json` through the writer; it refuses the stored section, which sets no limit
+([`analysis-plan.md`](analysis-plan.md), section 2). **The limits are simulated** (see "Limits for imaging"), and so is everything below that rests on them: the properties were shown
+to recover the dials of `degrade.py` on built images, and **no figure from a real image is given on this page**. Neither `accept-baseline` nor `accept --record` has been run on a real section.
+
+**What is measured** (`src/errorbudget/accept.py`; each estimator has a version, recorded with every measurement).
+
+| Property | What it is | How it is measured |
+| --- | --- | --- |
+| Pixel size (nm) | the size of one pixel | the `--nm-per-px` given, else the file's TIFF `XResolution` and `YResolution` with the `ResolutionUnit` (inch or centimetre), or, for a file written by ImageJ, the same resolution with the `unit` its description holds; none if the file says nothing; unequal sizes along the two axes are refused and both are named |
+| Sharpness (pixels) | the standard deviation of the Gaussian blur at the edges between bright solid and dark pore | solid and pore are split as `checks.solid_and_thin` splits them (Otsu on the image smoothed by 1 pixel); at the strongest edges (the step in grey 6 pixels either side, one point kept for each block of 8 pixels, the 200 strongest used) a profile is read across the boundary along the gradient and an error function is fitted to it; the median width is the sharpness, with the number of edges used |
+| Noise (grey levels) | the standard deviation of independent noise | the residual after a Gaussian smoothing of 1 pixel, divided by what that smoothing leaves of white noise, read as 1.4826 times the median absolute deviation (Hampel, 1974), only in the flattest 40% of the pixels and only where no pixel within 4 pixels is at 0 or 255 |
+| Contrast (grey levels), and contrast to noise | the median grey of solid less the median grey of pore; that over the noise | the same split as sharpness |
+| Grey levels used, share at 0, share at 255 | how much of the range the image uses and how much of it is cut off | the rule of `checks.grey_levels` (a level counts when it holds more than 1 in 100,000 of the pixels), shared with it and not copied |
+| Stripes (grey levels) | the standard deviation across columns of a column pattern that is the same down each whole column | each column is read only inside solid and inside pore (kept clear of the edges, and only where no pixel within 4 pixels is at 0 or 255), each class set against its own mean over all columns, a class being read only if 90% of the columns have rows of it; the profile is smoothed over 4 columns, and the variance of what the smoothing took off is subtracted, so that noise does not read as stripes |
+| Streaks (grey levels) | the strength of a trail along each row after a step | **not measured by the check** (`STREAKS_MEASURED` is False; see "Streaks are left out" below). The estimator is still in `accept.py`, unused by `measure`, the verdict and the baseline |
+
+**Each property recovers its dial** (tolerances fixed before any real image was measured: blur 10%, noise 10%, contrast 0.03 of its share, stripes 15%; the streak tolerance of 25% was not held, see "Streaks are left out"). On built
+images of 512 by 512 pixels (bright discs of grey 180 on a ground of 60, blur 1 pixel, noise 4 grey levels, rounded to 8 bits; four seeds; `tests/test_accept.py` holds one of them), the largest
+error found on the way to each dial was:
+
+| Dial | Strengths | What is read | Largest error found | Tolerance |
+| --- | --- | --- | --- | --- |
+| blur by s | 0.5, 1, 2 pixels | sharpness against the root of (blur squared plus s squared) | 1.3% | 10% |
+| noise by sigma | 5, 10, 20 | noise against the root of (own noise squared plus sigma squared), on an image with no pixel at 0 or 255 | 0.5% | 10% |
+| low contrast by c | 0.25, 0.5, 0.75 | contrast after over contrast before, against 1 - c | 0.007 | 0.03 |
+| stripes by a | 5, 10, 20 | stripes against a | 3.1% | 15% |
+| none | | blur, noise, contrast against their known values; stripes | 2.0%, 0.7%, 0.008 (share) (on blurrier, denser discs up to 0.05 low: an Otsu class holds edge pixels); 0.03 grey levels | 10%, 10%, 0.03; under 1 |
+
+**A harder set, added after the first check** (`tests/test_accept.py`; the same built discs, no tolerance changed). With about 29% of the pixels at exactly 0, as the published images
+have (the pore set below 0 before the noise; 512 pixels, four seeds, and 1,024 pixels, two seeds), stripes are read only where no pixel within 4 pixels is at 0 or 255 and only in a class that
+has rows in 90% of the columns (before, the cut-off pore was read, and stripes read up to 23% low); the largest error is now 0.9% at 512 pixels and 0.3% at 1,024 pixels, and with no dial stripes
+read under 1.
+
+**Streaks are left out.** The check does not measure streaks: `measure` reports "streaks: not measured", `errorbudget accept` prints that with the reason, the verdict lists streaks apart as
+not checked, never gives a streak reason and never counts them as within their limit, and the streak entry of the limits file is never among the limits checked (the entry stays in the
+file: it is what a microscopist is asked for). The reason is that the estimator did not hold its tolerance on built images other than those it was made on. On the built discs of this page
+(grey 180 on 60, blur 1, radius 14 to 40) it read a streak of 10, 20 and 40 within 4.4%, and on the images with many pixels at 0 within 3.0%, and it was revised once (a fit that leaves out the
+pixels it cannot explain) for denser, blurrier discs. A second set of built images then showed what the revision did not hold: discs of radius 6 to 20 at blur 2 read up to 5.9 grey levels with
+no streak added (under 2 was required) and a streak of 10 read up to 58% high (384 pixels; at 512 pixels, 5 of 10 seeds read 2 or more, up to 3.1); at blur 2 on 384 pixels, seeds 10 and
+15 of the revision's own test read 2.6 and 2.4 with no streak added; with the contrast lowered to 40 and to 30 grey levels a streak of 10 read 28% and 50% high; ellipses of grey 190 on 55
+at blur 1.8 read up to 3.3 with no streak added. Every figure is from built images. **An image with strong streaks can therefore pass the check on streaks**; it can be returned for another
+reason instead (a streak of 60 raised the noise reading past its limit on a built tile). The estimator's tests are kept, under names that say on which built images they hold.
+
+Each property moves only with its own dial where the tests can afford to show it (`CROSS` in `tests/test_accept.py`): noise 20 moves sharpness by 3% and stripes by 0.1 grey level; blur 2
+leaves the noise of a noise-free image where it was; stripes 20 leaves noise where it was. **Not met, and not tested as met:**
+stripes 20 moves sharpness by 13% and contrast by 4%, and streaks 40 moves noise by 16% and stripes by 1.2 grey levels; a limit on one of these properties is read with that in mind.
+Blur 2 on an image that has its own noise lowers the noise read by nearly all of it, because the dial blurs the noise too.
+
+**The verdict** (`accept.verdict`). An image is accepted when every property that has a limit is within it; otherwise it is returned, with one reason (a sentence naming the property,
+the measured value, the limit and the kind of fault it comes from) for each broken limit. No pixel size given is a reason to return. A property that has a limit and that the image
+cannot give (no edge found, no flat area, no run long enough) is a reason to return, named as such, never a pass. A property with no limit (the limits file has no entry, or the
+estimator is left out, as streaks are) is listed apart as "not checked" and is never counted as within its limit. A limits file that is there and gives a dial limit, with no
+`accept-baseline.json` beside it to turn that limit into one on what is measured, stops `accept` before any verdict, with exit code 1 and the sentence "limits.json is here but accept-baseline.json
+is not: the limits cannot be turned into limits on what is measured; run accept-baseline first"; a baseline that holds no published value for a property whose limit needs it (for blur, "accept-baseline.json gives no published sharpness (blur of the edges): the limit on blur cannot be applied") ends the same way, with exit code 1; no limits file at all returns the image ("No limit could be checked"). When the stripes read 10 grey
+levels or more and the sharpness or the contrast limit is broken, the reason adds that the stripes also move that reading (by up to 13% at 20 grey levels of stripes).
+
+**Choices of the project** (proposed, the project's own choice; none is a ruling).
+
+- *Limits on what is measured.* A limit in a dial's units becomes a limit on the measured property by measuring the published images themselves (`accept-baseline`, the median of a section's
+  tiles): for blur, the root of (the published sharpness squared plus the blur limit squared); for noise, likewise; for contrast, the published contrast times (1 - the contrast limit);
+  for stripes, the limit itself; for pixel size, the limit itself in nanometres. The alternative is to state limits only as "no worse than the published images plus the dial",
+  which needs the same baseline. Where the limits file says "below" (even the weakest strength read failed), the dial limit is taken as 0 (nothing weaker was read), so the limit is the
+  published value itself. An image exactly as good as the published ones is then on the edge of that limit: about half of the least noisy published section's own tiles, and more of the other's, would be returned on it. For pixel
+  size it is the finest published one; where it says "at least" the limit is the strongest strength read, never a number past it; where it has no entry
+  there is no limit.
+- *Which published section.* The least faulty of the initial and cycled sections (lowest blur and noise, highest contrast, finest pixel): the limit asked for is already the stricter of the
+  two sections, and a limit that a better published image could not meet would accept what no published image supports. The alternative is the mean of the two. The stored section sets
+  nothing here, as nowhere else.
+- *Grey levels and the share at 0.* They are tied to no reading of cracks, so they return an image only when it is worse than every published section on that property: fewer levels used
+  than the fewest, more at 0 than the most, taken from `data-checks.json` for the initial and cycled sections and never typed. The share at 255 is not in `data-checks.json`; its limit
+  is the largest mean share of the two sections in the baseline. The alternative is to report them and never return on them.
+- *Nothing to check against.* An image for which no property had a limit at all is returned ("No limit could be checked"), so that an absent limits file never accepts.
+- *Where the pixel size is read.* The `spacing` an ImageJ description holds is the distance between the slices of a stack, not the size of a pixel, and is not read; the size is the
+  resolution tag with the `unit`.
+
+**What this does not show.** That any limit is right for a real microscope. That an estimator that recovers a dial on built discs does the same on a real micrograph: correlated noise
+(as a microscope's often is) is read low by the noise estimator, an edge that is not a step between two flat levels is read by the same fit, and a change of brightness across the image (a ramp of 60 grey levels from one side to the other reads as about 17 grey levels of stripes, and the same ramp down the rows makes real stripes read low: stripes of 20 read as 14 to 16, because the split into solid and pore then moves with the stripes) is what the stripes estimator cannot tell from the fault. No real image was measured beyond one run of `accept` without `--record` and with the limits file absent,
+from which only the list of properties and whether each could be measured was kept.
 
 ## What the first piece can show
 
