@@ -218,3 +218,11 @@ the budgets of section 8) runs once its code is merged and checked. Predictions 
 ## Notes after the tag
 
 20 December 2026, before any draw on the published labels was made: where two labelled tiles hold the same crop, the first tile in the dataset's order is read, for the crop's label and for the published total a range is compared with alike. The example costs of the cost table are 20 for a wrong accept, 5 for a wrong reject and 1 for more imaging, in units of one more day of imaging. Neither enters a score. For Prediction 1, the counts were made on populations of one coating each, as the development counts were.
+
+19 December 2026, Prediction 2: its one score is `results/coarsen-read.json`, recorded by the step `coarsen-read-all` (run record `results/runs/coarsen-read-all.run.json`).
+
+20 December 2026, Prediction 1: its one score is `results/prediction-1.json`, recorded by the step `p1-score` (run record `results/runs/p1-score.run.json`).
+
+20 December 2026, Prediction 3: its one score is `results/section-verdicts-k0-log-t-initial-cycled-stored.json`, recorded by the step `p3-verdicts-k0` (run record `results/runs/p3-verdicts-k0.run.json`); the file made with `k` 1 beside it, recorded by the step `p3-verdicts-k1`, does not score.
+
+20 December 2026, Prediction 4: its one score is `results/cell-score.json`, recorded by the step `p4-cell-score` (run record `results/runs/p4-cell-score.run.json`).

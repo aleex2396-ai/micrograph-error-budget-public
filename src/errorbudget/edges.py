@@ -43,9 +43,9 @@ and gives each shifted picture two ratios:
   second one contains.
 
 On a straight strip four pixels wide and at least 100 pixels long the re-drawing leaves the
-area and the length as they were within 0.2%. A strip with one-pixel teeth on both sides, which
-the re-drawing smooths, loses about 1% to 5% of its length to it (depending on how the teeth
-sit); the move alone leaves that length within 3%, and the ratio to the unshifted label is below
+area and the length as they were within 0.2%. A strip 4 pixels wide and 120 pixels long with
+one-pixel teeth on both sides, which the re-drawing smooths, loses about 1% to 5% of its length to
+it (depending on how the teeth sit); the move alone leaves that length within 3%, and the ratio to the unshifted label is below
 1 at a shift of +0.5. What the re-drawing does to the labels of a real section is a separate,
 recorded measurement.
 
