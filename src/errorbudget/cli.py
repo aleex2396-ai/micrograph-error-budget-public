@@ -480,6 +480,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     made.add_argument("file", help="a results file of `section-verdicts`")
     made.add_argument("--out", help="write to this file, which must lie outside the results folder")
+    readout = commands.add_parser(
+        "readout-tables",
+        help="write the tables of the mock readout (docs/readout.md) between markers, from the "
+        "results file of `section-verdicts` made with `--k 0`, and the one made with `--k 1` "
+        "beside it; refuses a `--k 1` file as the headline and a file that is not a finished "
+        "run; writes nothing into the results folder",
+    )
+    readout.add_argument("file", help="a results file of `section-verdicts` made with --k 0")
+    readout.add_argument("--beside", help="the results file made with --k 1, shown beside")
+    readout.add_argument(
+        "--out", help="write to this file, which must lie outside the results folder"
+    )
     moved = commands.add_parser(
         "shifted-verdicts",
         help="the verdicts between the initial and the cycled section with every label edge moved "
@@ -1118,6 +1130,33 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{args.file} is not the record of a finished run", file=sys.stderr)
             return 1
         shown = tables.markdown(record["result"])
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "readout-tables":
+        import json
+        from pathlib import Path
+
+        from errorbudget import paths, readout
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        record = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        beside = (
+            None
+            if args.beside is None
+            else json.loads(Path(args.beside).read_text(encoding="utf-8"))
+        )
+        try:
+            shown = readout.markdown(record, beside)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
         if out is None:
             sys.stdout.write(shown)
         else:
