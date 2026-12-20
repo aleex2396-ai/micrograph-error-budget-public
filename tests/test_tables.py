@@ -14,8 +14,9 @@ from pathlib import Path
 
 import built_limits
 import pytest
+from test_transitions import moves_found
 
-from errorbudget import cli, coarse_reading, cracks, paths
+from errorbudget import cli, coarse_reading, cracks, look_alikes, paths
 from errorbudget.coarse_reading import (
     against_full_sharpness,
     compare_conditions,
@@ -570,6 +571,8 @@ def test_there_is_one_table_for_each_name_and_the_names_are_those_the_page_uses(
         "limits, disagreements",
         "limits in pixels across the crack",
         "typical crack width, each section",
+        "look-alikes, each kind and size band",
+        "crack types under each reading",
     )
 
 
@@ -645,6 +648,127 @@ def test_the_command_says_which_file_is_missing_and_fails(monkeypatch, tmp_path,
     monkeypatch.setattr(paths, "RESULTS", tmp_path)
     assert cli.main(["result-tables"]) == 1
     assert "conditions-read.json" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- the look-alike and type tables
+
+LOOK_NAME = "look-alikes, each kind and size band"
+TYPES_NAME = "crack types under each reading"
+LOOK_MISSING = "Not yet read: `results/look-alikes.json` does not exist."
+TYPES_MISSING = "Not yet read: `results/transitions.json` does not exist."
+
+
+def look_found() -> dict:
+    """A look-alike result for two sections, by hand: each kind's count, area and four bands."""
+
+    def part(scale: int) -> dict:
+        def cell(count: int) -> dict:
+            return {"count": count, "area_px": count * 10, "area_nm2": float(count * 4000)}
+
+        kinds = {k: cell(scale * (i + 1)) for i, k in enumerate(look_alikes.KINDS)}
+        bands = {
+            k: {b: cell(scale * (i + 1) * (j + 1)) for j, b in enumerate(look_alikes.BANDS)}
+            for i, k in enumerate(look_alikes.KINDS)
+        }
+        return {"kinds": kinds, "bands": bands, "near_a_label": {"count": scale, "area_px": 7}}
+
+    initial, cycled = part(1), part(2)
+    both = part(3)
+    return {
+        "rule": look_alikes.RULE_WORDS,
+        "sections": {"initial": initial, "cycled": cycled},
+        "over_sections": {"sections": ["initial", "cycled"], **both},
+    }
+
+
+def lay_types(folder: Path, only: tuple[str, ...] = ("look", "types"), **record) -> None:
+    """The two files of the readings, built, in the layout the recorder writes."""
+    body = {"exit_code": 0} | record
+    if "look" in only:
+        text = json.dumps(body | {"result": look_found()})
+        (folder / "look-alikes.json").write_text(text, encoding="utf-8")
+    if "types" in only:
+        text = json.dumps(body | {"result": moves_found()})
+        (folder / "transitions.json").write_text(text, encoding="utf-8")
+
+
+def test_the_two_tables_are_named_as_the_page_names_them_and_come_after_the_widths():
+    names = coarse_reading.TABLE_NAMES
+    assert coarse_reading.LOOK_ALIKES_TABLE == LOOK_NAME
+    assert coarse_reading.TRANSITIONS_TABLE == TYPES_NAME
+    assert names.index("typical crack width, each section") + 1 == names.index(LOOK_NAME)
+    assert names.index(LOOK_NAME) + 1 == names.index(TYPES_NAME) == len(names) - 1
+    assert names == cli.TABLES
+
+
+def test_each_of_the_two_tables_says_not_yet_read_while_its_file_is_missing(tmp_path):
+    lay_results(tmp_path)
+    made_ = result_tables(tmp_path)
+    assert made_[LOOK_NAME] == LOOK_MISSING
+    assert made_[TYPES_NAME] == TYPES_MISSING
+    lay_types(tmp_path, only=("look",))
+    made_ = result_tables(tmp_path)
+    assert made_[LOOK_NAME] == look_alikes.table(look_found())
+    assert made_[TYPES_NAME] == TYPES_MISSING
+    (tmp_path / "look-alikes.json").unlink()
+    lay_types(tmp_path, only=("types",))
+    made_ = result_tables(tmp_path)
+    assert made_[LOOK_NAME] == LOOK_MISSING
+    assert made_[TYPES_NAME] == coarse_reading.transitions_table(moves_found())
+
+
+def test_each_of_the_two_tables_equals_a_hand_made_one_from_the_built_file(tmp_path):
+    lay_results(tmp_path)
+    lay_types(tmp_path, commit="abc", start="x")
+    made_ = result_tables(tmp_path)
+    assert tuple(made_) == NAMES
+    assert made_[LOOK_NAME] == look_alikes.table(look_found())
+    assert made_[TYPES_NAME] == coarse_reading.transitions_table(moves_found())
+    assert (
+        "Look-alikes: dark features" in made_[LOOK_NAME] and "Not yet read" not in made_[LOOK_NAME]
+    )
+    assert "Hairline: the largest move into another type" in made_[TYPES_NAME]
+
+
+def test_a_run_that_did_not_finish_is_not_read_into_either_table(tmp_path):
+    lay_results(tmp_path)
+    for name in ("look-alikes.json", "transitions.json"):
+        failed = {"exit_code": 1, "error": "KeyboardInterrupt: ", "result": None}
+        (tmp_path / name).write_text(json.dumps(failed), encoding="utf-8")
+    made_ = result_tables(tmp_path)
+    assert made_[LOOK_NAME] == (
+        "Not yet read: `results/look-alikes.json` records a run that did not finish."
+    )
+    assert made_[TYPES_NAME] == (
+        "Not yet read: `results/transitions.json` records a run that did not finish."
+    )
+
+
+def test_the_two_tables_can_be_held_by_the_marks_of_a_page_and_read_back_whole(tmp_path):
+    lay_results(tmp_path)
+    lay_types(tmp_path)
+    made_ = result_tables(tmp_path)
+    for name in (LOOK_NAME, TYPES_NAME):
+        assert "<!-- end table -->" not in made_[name] and "<!-- table:" not in made_[name]
+        assert dict(BLOCK.findall(marked({name: made_[name]})))[name] == made_[name]
+
+
+def test_the_command_prints_the_two_tables_from_the_built_files_and_writes_nothing(
+    monkeypatch, tmp_path, capsys
+):
+    lay_results(tmp_path)
+    lay_types(tmp_path)
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert cli.main(["result-tables", "--only", LOOK_NAME, TYPES_NAME]) == 0
+    shown = capsys.readouterr().out
+    assert shown == marked(
+        {
+            LOOK_NAME: look_alikes.table(look_found()),
+            TYPES_NAME: coarse_reading.transitions_table(moves_found()),
+        }
+    )
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
 # ---------------------------------------------------------------- a negative seed
