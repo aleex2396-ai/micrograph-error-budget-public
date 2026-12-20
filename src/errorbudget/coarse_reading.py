@@ -730,6 +730,8 @@ TABLE_NAMES = (
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
+    "limits in pixels across the crack",
+    "typical crack width, each section",
 )
 """The tables the command makes, in the order of the page; each is marked with its name there."""
 
@@ -1074,7 +1076,7 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
     Reads the files and nothing else, and writes nothing. If a file is missing none is made and
     the error names each one that is.
     """
-    from errorbudget import limits  # here, not above: `limits` imports this module
+    from errorbudget import across, limits  # here, not above: both import this module
 
     folder = paths.RESULTS if results is None else Path(results)
     missing = [name for name in result_files() if not (folder / name).is_file()]
@@ -1104,6 +1106,11 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
             _results_file(folder, RETRAINED_FILE)
         ),
         **limits.tables({"conditions": conditions, "pixel": scored_file}),
+        # the labels of the initial and cycled sections only: the stored section's are not read here
+        **across.tables(
+            {"conditions": conditions, "pixel": scored_file},
+            {s: labels[s] for s in across.LABEL_SECTIONS},
+        ),
     }
     return {name: made[name] for name in TABLE_NAMES}
 

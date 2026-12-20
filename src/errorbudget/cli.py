@@ -22,6 +22,8 @@ TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test hold
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
+    "limits in pixels across the crack",
+    "typical crack width, each section",
 )
 
 

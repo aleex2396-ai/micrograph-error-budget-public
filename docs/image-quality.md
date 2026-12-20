@@ -732,6 +732,61 @@ has a row for each section and kind of fault, from that section's totals alone.
 read, once, and the strengths between those read are not known to hold. Where a limit is "at least" the strongest strength read, no failure was seen; that is not evidence that the
 fault never matters. A limit that is "below" the weakest strength read says only that the first strength already failed.
 
+## Limits as pixels across a crack
+
+A limit in nanometres of pixel size is a limit on one microscope's pixels. Over the width of a typical crack it becomes a number of pixels across the crack,
+which another microscope can ask for. This needs no new reading by a model, no image and no graphics card. It is computed by `uv run errorbudget result-tables` from
+recorded files: `results/coarsen-initial.json` and `results/coarsen-cycled.json` (the published labels of the initial and the cycled section, `result.full_sharpness`),
+`results/coarsen-read.json` (the model's reading at full sharpness, `result.sections.<section>.full_sharpness`, and the pixel-size limits through "Limits for imaging")
+and `results/conditions-read.json` (the blur limits through the same). **The stored section's published labels are not read here**
+(docs/analysis-plan.md, section 2): its model's reading is shown beside, and nothing of its labels.
+
+**A typical width** is the area over the length of a crack type at full sharpness, in nanometres. The areas and the lengths of the initial and the cycled section are added
+first and the ratio is made on the sums, never as the mean of the two sections' widths (`across.typical_width_over`). A type with no length has no width, and its cells say n/a.
+
+**Pixels across at the limit** is the typical width over the pixel size of the limit. A limit that is "below" the weakest size read (32 nm) gives "more than" the
+value at 32 nm, because nothing finer was read; a limit that is "at least" the strongest size read (180 nm) gives "at most" the value at 180 nm, because nothing failed
+and nothing coarser was read. For blur, the limit in pixels of extra blur is also given over the typical width in pixels, "blur at the limit, as a share of the
+crack's width", with the same words ("below" and "at least"); a pixel is 22.285 nm, the mean of the two sections' (22.28 and 22.29 nm). Noise, low contrast, streaks and
+stripes are in grey levels and are not converted. Widths and pixels across are given to one decimal and the share to two, half away from zero.
+
+**Choice of the project** (proposed, the project's own choice; not a ruling): the headline width is the width of the published labels, area over length, with the model's
+width beside it. Summed darkness gives a narrower gap for hairline cracks, 1.3 to 1.8 pixels ([`drawn-cracks.md`](drawn-cracks.md)); it is named here and not used, because it
+rests on a fitted blur and is not in a results file. The alternative is to take that gap as the headline, which needs a recorded run of `appearance.traces` on the
+initial and the cycled section. Both widths are of the labelled crack, which is wider than the gap, so "pixels across" here is the labelled crack's width, not the gap's.
+
+<!-- table: limits in pixels across the crack -->
+| Crack type | Measure | Pixel-size limit (nm) | Typical width by labels (nm) | Typical width by model (nm) | Pixels across at the limit, by labels | Pixels across at the limit, by model | Blur limit (pixels of extra blur) | Blur at the limit, share of the width by labels | Blur at the limit, share of the width by model |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | count | 32 | 112.6 | 133.8 | 3.5 | 4.2 | 1 | 0.20 | 0.17 |
+| in-grain | length | 32 | 112.6 | 133.8 | 3.5 | 4.2 | 0.5 | 0.10 | 0.08 |
+| in-grain | area | 45 | 112.6 | 133.8 | 2.5 | 3.0 | 1 | 0.20 | 0.17 |
+| hairline | count | 32 | 104.5 | 121.3 | 3.3 | 3.8 | 0.5 | 0.11 | 0.09 |
+| hairline | length | 32 | 104.5 | 121.3 | 3.3 | 3.8 | 0.5 | 0.11 | 0.09 |
+| hairline | area | 32 | 104.5 | 121.3 | 3.3 | 3.8 | 0.5 | 0.11 | 0.09 |
+| open | count | 90 | 156.5 | 168.5 | 1.7 | 1.9 | 0.5 | 0.07 | 0.07 |
+| open | length | 45 | 156.5 | 168.5 | 3.5 | 3.7 | 1 | 0.14 | 0.13 |
+| open | area | 64 | 156.5 | 168.5 | 2.4 | 2.6 | 1 | 0.14 | 0.13 |
+<!-- end table -->
+
+By the labels, at the pixel-size limit a typical crack is 1.7 to 3.5 pixels across in each of the nine cells, and by the model 1.9 to 4.2; no cell is "more than" or "at most",
+because no pixel-size limit of the initial and cycled sections together is below 32 nm or at least 180 nm. Blur at its limit is 0.07 to 0.20 of the crack's width by the labels
+and 0.07 to 0.17 by the model.
+
+The widths of each section, by the labels and by the model, and the model's for the stored section beside them:
+
+<!-- table: typical crack width, each section -->
+| Crack type | Labels, initial (nm) | Labels, cycled (nm) | Labels, together (nm) | Model, initial (nm) | Model, cycled (nm) | Model, together (nm) | Model, stored (shown beside; its labels are not read) (nm) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | 111.9 | 113.0 | 112.6 | 139.9 | 130.0 | 133.8 | 140.9 |
+| hairline | 100.9 | 111.0 | 104.5 | 124.9 | 113.8 | 121.3 | 117.4 |
+| open | 144.2 | 158.4 | 156.5 | 167.4 | 168.7 | 168.5 | 170.8 |
+<!-- end table -->
+
+**What this does not show.** The width of the labelled crack is not the width of the gap, and the model's width is of what the model marks, which is wider still. The limits
+it is applied to are provisional (see "Limits for imaging"); it carries a limit over to another microscope only as far as that microscope's cracks have the width of these
+sections' labels.
+
 ## What the first piece can show
 
 `uv run errorbudget coarsen initial` (or `cycled`, `stored`) measures the published labels against
