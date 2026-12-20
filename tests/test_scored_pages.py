@@ -554,12 +554,20 @@ def test_the_label_edge_ranges_of_the_page_are_the_budgets_own_figures():
         assert sentence in text, sentence
 
 
-def test_the_label_edge_lines_are_the_same_with_the_other_length_and_the_rest_differs_little():
+def test_the_label_edge_lines_follow_the_named_length_and_the_rest_differs_little():
+    """Since the label-edge line follows the named length (20 Dec 2026), its length rows differ
+    between the two lengths by at most 0.1 percentage points; its count and area rows are equal."""
     for section in SECTIONS:
         marker = budget.table_marker(section, "2026-12-18")
         other = budget.table_marker(section, "2026-12-20")
         mine, theirs = budget_tables()[marker], budget_tables()[other]
-        assert edge_rows(mine) == edge_rows(theirs)
+        a_rows, b_rows = edge_rows(mine), edge_rows(theirs)
+        assert a_rows.keys() == b_rows.keys() and len(a_rows) == 15
+        for key, values in a_rows.items():
+            if key[0] == "length":
+                assert max(abs(p - q) for p, q in zip(values, b_rows[key], strict=True)) <= 0.1001
+            else:
+                assert values == b_rows[key]
         count_and_area = lambda t: t.split("### Length")[0] + t.split("### Area")[1]  # noqa: E731
         assert count_and_area(mine) == count_and_area(theirs)
         a, b = mine.splitlines(), theirs.splitlines()
@@ -575,7 +583,10 @@ def test_the_six_budget_runs_are_the_ones_the_page_names():
     for marker, (name, length) in budget_files().items():
         found = record(name)
         section = marker.split(", ")[1]
-        assert found["exit_code"] == 0 and found["commit"].startswith("9850874")
+        # the default-length budgets of the corrected label-edge line, and the length of 2026-12-20
+        # recorded once more after the line was made to follow the named length (issue 77)
+        made_at = "9850874" if length == "2026-12-18" else "c6024e4"
+        assert found["exit_code"] == 0 and found["commit"].startswith(made_at)
         assert found["result"]["section"] == section and found["result"]["length"] == length
         assert found["result"]["blocks"] == 8 and found["result"]["seeds"] == [0, 1, 2]
         assert found["result"]["layout"]["width"] == 2048
@@ -735,3 +746,23 @@ def test_the_checks_page_and_the_plan_name_the_file_and_the_recorded_step_of_eac
     ):
         assert file in checks and f"results/runs/{step}.run.json" in checks
         assert f"`{step}`" in plan
+
+
+def test_the_reading_of_the_label_edge_length_with_the_other_length_is_the_files():
+    """The rule fixed in issue 77 before the run: within 5% at half a pixel in all three sections
+    would have named the default length measurement as the cause. The page gives the spans."""
+    half, shifts = [], []
+    for section in SECTIONS:
+        rows = edge_rows(budget_tables()[budget.table_marker(section, "2026-12-20")])
+        for (measure, label), values in rows.items():
+            if measure != "length" or "re-drawing" in label:
+                continue
+            shifts += values
+            if "0.5 px" in label:
+                half += values
+    assert max(abs(v) for v in half) > 5.0
+    assert (min(half), max(half)) == (-20.3, -10.7)
+    assert (min(shifts), max(shifts)) == (-32.8, -8.9)
+    text = " ".join(page_text("error-budget.md").split())
+    assert "they lie 10.7% to 20.3% below it, and the four shifts 8.9% to 32.8% below it" in text
+    assert "So the line stays not readable for length, cause not established" in text
