@@ -63,6 +63,7 @@ Left: the ratio of the cycled section's crack total to the initial section's, pe
 - [`docs/labelling-protocol.md`](docs/labelling-protocol.md): the one page for whoever paints the cracks on the crops in ImageJ; the macro is `tools/label-crops.ijm`.
 - [`docs/error-budget.md`](docs/error-budget.md): the lines of one error budget per measurement, what each is and is not, why a bias is not added in, and the budgets of the three sections.
 - [`docs/verdict.md`](docs/verdict.md): how two sections are given one of the three answers, the tolerance, the cost of acting now, and the verdicts between the three sections.
+- [`docs/readout.md`](docs/readout.md): a mock decision for an invented buyer on two sections, with how sure it is, what to label next and what waiting costs.
 - [`docs/failed-cell.md`](docs/failed-cell.md): a cell model with a charge, a rest and one added resistance, its assumed values, and what is not known about the stored cell.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 - [`docs/analysis-plan.md`](docs/analysis-plan.md): every rule by which the final run was scored and reported, fixed on 20 December 2026 before it.
