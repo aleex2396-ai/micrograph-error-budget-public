@@ -7,8 +7,10 @@ Requires [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync
 uv run pytest
+uv run errorbudget demo    # no data, no graphics card: the whole chain on an invented example with a known answer, printed in under 80 columns; writes nothing (see "The demo" below)
 uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never committed
 uv run errorbudget check    # every number in docs/data.md
+uv run errorbudget demo --data    # needs `fetch`, no graphics card, no model: the published labels of the initial and the cycled section at coarser pixels against themselves, printed as the table below, each line marked `same` if it equals the line below made from the recorded files (`DIFFERS` if not, `none` where the recorded files are not there); writes nothing; the stored section is refused (see "The demo" below)
 uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
 uv run errorbudget length-check initial cycled stored    # how far the length of the published labels moves between the two ways of measuring it, 2026-12-18 and 2026-12-20, so it takes no `--length`; labels only, no card
 uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: each section's held-out model reads coarsened images
@@ -35,6 +37,23 @@ uv run errorbudget label-draws initial --crops 10 --k 0 --method log-t --repeats
 ```
 
 Tests that read the images are skipped until they are downloaded.
+
+## The demo
+
+`errorbudget demo` runs on a fresh copy with no data and no results folder. Its first line says the example is invented; it writes nothing anywhere, and it ends with exit code 0.
+
+`errorbudget demo --data` needs the images (`errorbudget fetch`); without them it ends with exit code 1 and a sentence that names `errorbudget fetch`. It reads the published labels of the initial and the cycled section only and refuses the stored section, because the stored section's labels are used for three named things and a demo is not one of them. It makes no model read anything. Its table is the table "labels against themselves, averaging" of [`image-quality.md`](image-quality.md), added over the two sections instead of the three. The same table, made from the recorded files `results/coarsen-initial.json` and `results/coarsen-cycled.json`, is here, so that a line of the demo's table can be compared with it; a test holds this table equal to the one made from those files, and is skipped where they are not there.
+
+<!-- demo table: labels against themselves, averaging, initial and cycled -->
+| Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | length | 0.88 | 0.76 | 0.66 | 0.55 | 0.40 | 0.24 | 45 |
+| in-grain | area | 0.99 | 0.99 | 0.97 | 0.93 | 0.86 | 0.75 | 180 |
+| hairline | length | 0.91 | 0.81 | 0.73 | 0.62 | 0.47 | 0.25 | 45 |
+| hairline | area | 0.99 | 0.99 | 0.97 | 0.94 | 0.88 | 0.73 | 128 |
+| open | length | 0.91 | 0.86 | 0.83 | 0.79 | 0.71 | 0.57 | 90 |
+| open | area | 1.00 | 1.00 | 1.00 | 0.99 | 0.98 | 0.95 | 180 |
+<!-- end demo table -->
 
 Training needs an NVIDIA card with 4 GB of free memory. One run took 86 minutes on a laptop RTX 4060
 that was also doing other work.
