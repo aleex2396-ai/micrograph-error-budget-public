@@ -200,6 +200,22 @@ def main(argv: list[str] | None = None) -> int:
         "--out",
         help="write to this file, which must lie outside the results folder, instead of printing",
     )
+    exposure = commands.add_parser(
+        "surface",
+        help="turn the recorded crack lengths into exposed crack surface, as a table; reads four "
+        "results files and writes nothing into the results folder unless --record is given",
+    )
+    exposure.add_argument(
+        "--out",
+        help="write to this file, which must lie outside the results folder, instead of printing "
+        "(a file keeps the line endings the page has; a pipe on Windows does not)",
+    )
+    exposure.add_argument(
+        "--record",
+        action="store_true",
+        help="also write surface.json through the results recorder (the recorded run is made once, "
+        "from a clean commit)",
+    )
     budget = commands.add_parser(
         "budget",
         help="one error budget per measurement for a section: area imaged, segmentation, label "
@@ -579,6 +595,30 @@ def main(argv: list[str] | None = None) -> int:
         except (FileNotFoundError, ValueError) as refused:
             print(refused, file=sys.stderr)
             return 1
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "surface":
+        from pathlib import Path
+
+        from errorbudget import paths, surface
+        from errorbudget.record import recorded
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:  # refused here, before anything is recorded
+            found = surface.run()
+        except (FileNotFoundError, ValueError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        if args.record:
+            recorded("surface", ["errorbudget", "surface", "--record"], lambda: found)
+        shown = surface.markdown(found)
         if out is None:
             sys.stdout.write(shown)
         else:
