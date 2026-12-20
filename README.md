@@ -9,7 +9,7 @@ that matters, or cannot tell.
 ## The answer
 
 <!-- front: answer -->
-Two sections of one published dataset, the initial and the cycled, with 10 and 11 labelled crops and a tolerance of 20%: open cracks, cannot tell (no range: total A is at or below zero); hairline cracks, cannot tell. Each answer is from the first of the 2000 repeated draws, as the plan fixes it; 95.1% and 97.7% of the draws give the same answer. All 4 predictions were scored once and 0 were met; a prediction not met is a result.
+Two sections of one published dataset, the initial and the cycled, with 10 and 11 labelled crops and a tolerance of 20%: open cracks, cannot tell (no range: total A is at or below zero); hairline cracks, cannot tell. Each answer is from the first of the 2000 repeated draws, as the plan fixes it; 95.1% and 97.7% of the draws give the same answer (corrected towards the dataset's published labels, not towards the truth). All 4 predictions were scored once and 0 were met; a prediction not met is a result.
 <!-- end front -->
 
 ## The cell that looked fine

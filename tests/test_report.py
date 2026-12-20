@@ -116,8 +116,9 @@ def test_2_the_answer_is_the_front_pages_answer_with_the_four_files_named(tmp_pa
         "labelled crops and a tolerance of 20%: open cracks, real difference, section B higher; "
         "hairline cracks, no difference that matters. Each answer is from the first of the 2000 "
         "repeated draws, as the plan fixes it; 10.0% and 20.0% of the draws give the same "
-        "answer. All 4 predictions were scored once and 0 were met; a prediction not met is a "
-        "result. (Files: `results/coarsen-read.json`, `results/prediction-1.json`, "
+        "answer (corrected towards the dataset's published labels, not towards the truth). All 4 "
+        "predictions were scored once and 0 were met; a prediction not met is a result. (Files: "
+        "`results/coarsen-read.json`, `results/prediction-1.json`, "
         "`results/section-verdicts-k0-log-t-initial-cycled-stored.json`, "
         "`results/cell-score.json`.)"
     )
@@ -572,11 +573,13 @@ def test_2_the_moved_edges_give_the_repeats_beside_the_first_draw(tmp_path):
             "- In-grain: the first draw gives a different answer from the zero-shift row, at at "
             "least one tolerance, in 2 of 2 rows with moved edges; over the 2000 repeats, "
             '"cannot tell" is the answer at 20% in 90.0% of the repeats of the zero-shift row, '
-            "and in 80.0% to 95.0% of the repeats across all 4 rows" + f,
+            "and in 80.0% to 95.0% of the repeats across all 4 rows (corrected towards the "
+            "dataset's published labels, not towards the truth)" + f,
             "- Open: the first draw gives a different answer from the zero-shift row, at at "
             "least one tolerance, in 1 of 2 rows with moved edges; over the 2000 repeats, "
             '"cannot tell" is the answer at 20% in 90.0% of the repeats of the zero-shift row, '
-            "and in 80.0% to 95.0% of the repeats across all 4 rows" + f,
+            "and in 80.0% to 95.0% of the repeats across all 4 rows (corrected towards the "
+            "dataset's published labels, not towards the truth)" + f,
         ]
     )
 
