@@ -49,7 +49,7 @@ how each step ended (voltage limit, current cut-off, time limit), and:
 | Start | Empty: at rest at the lower limit's voltage | Assumed |
 | Time limits | Charge and discharge: twice their nominal time; hold: 10 hours | Assumed (the package's own factor of two) |
 | Solver | IDAKLU, relative tolerance 1e-4, absolute 1e-6 | The package's defaults |
-| Cathode thickness and loading | The set's own; fields exist, other values raise `NotImplementedError` | Not built: a thicker coating changes the capacity, so what "nominal" then means has to be decided first |
+| Cathode thickness and loading | The set's own; fields exist, other values raise `NotImplementedError` | Not built: a thicker coating changes the capacity, so what "nominal" then means has to be decided first (the loadings to be used are fixed in [`analysis-plan.md`](analysis-plan.md), section 6) |
 
 ## What is not known about the real cell
 
@@ -75,7 +75,8 @@ Capacity delivered, in Ah, ran on 20 December 2026 (`tests/test_cell.py` runs th
 The model loses about 1% between the rates when both discharges follow the same charge. The last
 row loses 8% because a charge at C/3 stops at the voltage limit sooner than one at C/15, so the C/3 discharge
 starts from a less full cell: that is the effect of the charge, not of the discharge. Whether the charge follows
-the discharge rate is therefore left to the piece that fixes the protocol before any scoring.
+the discharge rate is therefore settled in [`analysis-plan.md`](analysis-plan.md), section 6, where both ways of charging are to be run
+and scored.
 
 With a hold, the charge put in hardly depends on the resistance (0.9% over 0 to 0.1 ohm at C/3, where the hold
 always ends on its current cut-off); without one it falls as the resistance rises, because the charge reaches the

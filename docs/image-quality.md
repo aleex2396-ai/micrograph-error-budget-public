@@ -444,7 +444,8 @@ holds in this table, and the first at which one does not:
 
 Where a measure rises instead of falling it is said as a rise. The count of open cracks rises to 1.31 at 1 pixel of blur and to 1.93 at 2
 pixels, both outside the band; the length and area of open cracks also rise at 1 pixel (1.16 and 1.19, inside the band) and fall at 2 pixels
-(0.55 and 0.65). Under the pair `coarsen-45+blur-1` the count of open cracks is 2.29. No cause is given for any of these.
+(0.55 and 0.65). Inside the band, the count of open cracks also rises under noise (1.11 at 5 and 1.16 at 10 grey levels), and the count of
+hairline cracks at 0.5 pixel of blur (1.09). Under the pair `coarsen-45+blur-1` the count of open cracks is 2.29. No cause is given for any of these.
 
 The pairs against their parts. `streaks-20+noise-10` has both parts in the list: every measure of every type holds in the pair, as in
 `streaks-20` and in `noise-10`, and its cells lie close to those of `noise-10` (in-grain count 0.90 in both; hairline count 0.83 against 0.87; open count 1.13
@@ -547,7 +548,7 @@ others. The largest disagreements are among open cracks under blur and under the
 table). Of the 162 cells of a table (three crack types, three measures, 18 conditions), the initial section's cell holds where the first table's does not,
 or does not hold where it holds, in 29, the cycled section's in 14 and the stored section's in 23. A limit read from the first table therefore does not hold for a single section. For
 example, every measure of every type holds at 10 grey levels of noise in the first table, but at 10 grey levels in-grain area (0.74), hairline count (0.73)
-and open count (2.02) do not hold in the initial section, hairline length (1.27) and area (1.29) do not in the cycled section, and in-grain count, length
+and open count, length and area (2.02, 1.48, 1.51) do not hold in the initial section, hairline length (1.27) and area (1.29) do not in the cycled section, and in-grain count, length
 and area (0.66, 0.67, 0.65) and hairline count (1.45) do not in the stored section. In every section every measure holds at 0.5 pixel of blur and at the
 strongest streaks and stripes, and in every section at least one measure of each crack type does not hold at 1 pixel of blur.
 

@@ -4,9 +4,7 @@ Study 3 corrects a section's crack total with a few crops labelled by hand. The 
 random, more often where a model sees cracks, and labelled without knowing which section they come
 from. This page says how the picking, the hiding and the weighting back work. **The numbers that
 drive it (where the groups are cut, how many crops each section and group gets) are chosen by a
-fixed rule, described under "How the plan is chosen"; that rule has not yet been run on the real
-map files, and no result is reported here.** Only the code is written, and it is tested on built
-examples.
+fixed rule, described under "How the plan is chosen"; that rule was run once on the real map files, on 19 December 2026 (`results/plan.json`), and no result is reported here.** The code is tested on built examples.
 
 ## The frame
 
@@ -122,7 +120,8 @@ no groups, for the any-class and the open stand-in (so "groups against plain ran
 cracks, per section" can be read from this one file); and, for the top coating of the initial and the
 cycled sections only, the figure for the published labels over the crops those labels cover whole,
 with each group keeping its odds, next to the model's figure for the same crops. The published labels
-of the stored section are never read.
+of the stored section are never read. This holds for the sampling plan; the final run reads them for the three
+uses named in [`analysis-plan.md`](analysis-plan.md), section 2.
 
 **Where the issue left a choice open, this is the reading taken.** A crop is covered by the published
 labels if one labelled tile holds it whole. The cut points are numbers: the smallest score above
@@ -139,7 +138,7 @@ cut points. `pick` also accepts the results file `plan.json` itself as the plan.
 
 `errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json`
 reads the labels, the key and `results/map-initial.json`, and writes `results/correct-initial.json`.
-Nothing here says which `k` or which range method the final run uses: both have to be given
+Nothing here says which `k` or which range method the final run uses (the analysis plan, [`analysis-plan.md`](analysis-plan.md), does): both have to be given
 (`--method` is `t`, `log-t` or `rescaled-bootstrap`; `--seed` and `--draws` matter to the last only),
 and both 0 and 1 work for `k`. The command has not been run on the real labels; it is tested on
 built populations and built label folders only (`tests/test_correct.py`).
@@ -173,7 +172,7 @@ together is not supported, and such a key is normally refused by this test.
 
 **The range.** It is made by one of three methods, named with `--method`, which has no default. This
 page describes them and recommends none: which one the analysis uses is fixed in the analysis plan
-before Prediction 1 (see [`checks.md`](checks.md)) is scored, and the count under "How often a range
+before Prediction 1 (see [`analysis-plan.md`](analysis-plan.md), section 3, and [`checks.md`](checks.md)) is scored, and the count under "How often a range
 holds the truth" is what it is scored with. The estimate, the variance and the groups are the same
 under all three; only the range around the estimate differs.
 
@@ -271,8 +270,10 @@ be zero.)
   count give the word "unbounded" in its place, and when it falls on, or between, numbers they give a
   number. No figure is ever NaN.
 
-The command has not been run on any `draw-map` file of a real section. It is tested on built
-populations (`tests/test_coverage.py`).
+The command was run on 20 December 2026 on six development populations (`draw-map --seed 0`, the initial and
+cycled sections, three shares each); what they were used for is said in [`analysis-plan.md`](analysis-plan.md), sections 3
+and 9, and their figures are not reported on this page. Whether a method holds the truth as often as it claims is
+scored by the final run. The command is tested on built populations (`tests/test_coverage.py`).
 
 ## Commands
 
@@ -308,16 +309,18 @@ crops in and taken from each group in `results/pick.json`, but not the key. The 
 ## What is tested, and what is not
 
 The plan's formula (against the exact variance from listing every possible sample), counts, rule, tie
-rule and written plan are tested on built populations (`tests/test_plan.py`); `plan` has not been run
-on the real map files. The picking, the odds and weights, the estimate, the scoring of crops from windows, the export, the
+rule and written plan are tested on built populations (`tests/test_plan.py`); `plan` was run once on the real map
+files, on 19 December 2026 (`results/plan.json`; what its table holds is said in
+[`analysis-plan.md`](analysis-plan.md), section 9). The picking, the odds and weights, the estimate, the scoring of crops from windows, the export, the
 reading of labels and the weighted totals are tested on built images and built populations with answers
 worked by hand (`tests/test_crops.py`). With the images present, the frame of a real section has the
 predicted number of crops and an exported real crop equals the same cut of the section. The `map`
-command, which needs the model and the graphics card, has not been run. The correction (`tests/test_correct.py`) is tested on
+command, which needs the model and the graphics card, was run on the three sections on 19 December 2026
+(`results/map-*.json`). The correction (`tests/test_correct.py`) is tested on
 built populations and built label folders, and has not been run on any real label. The three
 range methods and the count (`tests/test_ranges.py`, `tests/test_coverage.py`) are tested on built
 populations only: that each gives the same estimate, the hand-worked ranges, the bootstrap's variance
 against the formula, the counter against ranges with a known share that hold the truth, and, for a
 population of normal values, that `t` holds the truth in 93% to 97% of 4,000 repeats. That any method
-holds the truth as often as it claims on a real section is not known; `coverage` has not been run on
-one.
+holds the truth as often as it claims on a real section is not known; `coverage` was run only on the six development populations of 20 December 2026 (see its section above),
+whose figures are not reported here; the final run scores it.
