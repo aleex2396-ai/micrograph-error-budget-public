@@ -59,8 +59,8 @@ rarities; the uncorrected one in less than 80%. Range width is always shown besi
    of both sections and both seeds are pooled. A repeat with no range counts as not holding the truth; an
    unbounded range counts as holding it and is reported apart. A share passes when the corrected share is
    within 92% to 98%, both ends included (the project's own choice), and the uncorrected one is below 80%. The prediction is met when all three shares pass.
-   The pooling of the repeats over sections and seeds and the pass test of each share are to be added before
-   the final run; they must do exactly this.
+   The pooling of the repeats over sections and seeds and the pass test of each share are done by
+   `errorbudget prediction-1`, which reads the twelve recorded counts and writes `prediction-1.json`.
 7. Shown beside, not scoring: each section alone; `--k 1`; the two other methods; 20 and 40 crops; the median
    width over the truth.
 8. The count measures sampling error with exact labels (the truth of a drawn crop is its drawn area); the
