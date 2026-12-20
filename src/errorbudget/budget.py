@@ -39,7 +39,16 @@ The lines made here, for each measurement and class:
 - image quality, one step coarser (`bias`): from a coarsening result of the shape
   `coarse_reading.run` returns, the ratio at the first coarser pixel size minus one. That ratio is
   taken over the three sections together, not over this section.
-- four sources stated as `not measured`, each with its reason (`STATED`).
+- labelling, the dataset's own repeat (`random` for the spread, `bias` for the ratio of totals): two
+  labellings of one area, from the places where neighbouring tiles of the cycled section's first
+  hand labels overlap and the same pixels were drawn twice (`repeat_figures`, `repeat_lines`). The
+  spread is **combined** into the total like every other random line, as the analysis plan says
+  (section 8, point 3), and the total of the random lines **without** it is shown beside the total
+  (`Combined.without_repeat`), because it is measured on places of about 11 by 23 micrometres where
+  the other random lines are per block, and the dataset does not say whether a second person drew
+  the second label. The ratio of totals is a bias and is never added in. Whatever section the budget
+  is of, the line is measured on those labels only.
+- three sources stated as `not measured`, each with its reason (`STATED`).
 
 `combine` adds the random lines in quadrature, one measurement and class at a time; it never mixes
 them. This module computes nothing from a real section by itself: `run` is the command's body and
@@ -49,7 +58,7 @@ readers come from `coarse_reading.load_reader`, which imports it inside itself.
 
 import json
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -57,7 +66,7 @@ import numpy as np
 
 from errorbudget import blocks, coarse_reading, cracks, edges, paths
 from errorbudget.crops import _file_hash
-from errorbudget.measure import DEFAULT_LENGTH
+from errorbudget.measure import DEFAULT_LENGTH, LENGTHS
 
 MEASURES = ("count", "length", "area")
 KEYS = {"count": "count", "length": "length_nm", "area": "area_nm2"}
@@ -71,25 +80,46 @@ NAME_EDGES = "label edges"
 NAME_REDRAWING = "label edges, re-drawing at zero shift"
 NAME_QUALITY = "image quality, one step coarser"
 STATED = (
-    ("labelling, person against person", "no second reader of the labels"),
     (
         "labelling, a new reader against the published labels",
-        "waits for the blind labels, which a second reader makes",
+        "no new labels were made; the labelling kit in this repository was not used for any result",
     ),
     ("settings (cut-off and smallest object)", "a later piece of work"),
     ("section to section and cell to cell", "one section per condition, so no spread between them"),
 )
+NAME_REPEAT = "labelling, the dataset's own repeat"
+REPEAT_WORDS = "measured on the cycled section's first hand labels"
+SETTING_SPREAD = f"spread of two labellings of one area, {REPEAT_WORDS}"
+SETTING_RATIO = f"first labelling's total over the second's, {REPEAT_WORDS}"
+REPEAT_FROM = "checks.repeat_pairs, the overlaps of the cycled section's first hand labels"
+NO_REPEAT = "the dataset's own repeat was not given to this budget"
+NO_OVERLAP = "no place was labelled twice"
 NO_LABEL = "no labelled crack of this class"
+NO_THIS_LABEL = "the labels of the places drawn twice have none of this measurement"
+NO_SECOND = "the second labellings have none of this measurement, so no ratio of the totals"
 NO_REDRAWN = "the re-drawn label has none of this measurement"
 NO_OWN = "the label's own pixels have none of this measurement"
 NO_TOTAL = "the coarsening result has no total for this class and measurement"
 NO_RANDOM = "no random line measured"
+NAME_WITHOUT = f"combined random lines, without {NAME_REPEAT.replace('labelling, ', '')}"
 COARSE_FILE = "coarsen-read"
 EDGES_NOTE = (
     "Label edges: each shifted line is the measurement of the label moved by that many pixels over "
     "the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The "
     "re-drawing line is that re-drawn label over the label's own pixels, minus one: what the "
     "re-drawing alone does, a bias that is shown and never added in."
+)
+REPEAT_NOTE = (
+    "Labelling, the dataset's own repeat: {words}, on {n} overlaps, the places where neighbouring "
+    "tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 "
+    "pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is "
+    "the root of half the mean squared difference between the two drawings of an overlap, over "
+    "their mean. It is combined into the combined row like every other random line, as the "
+    "analysis plan says, and the total without it is also shown in the row below, because it is "
+    "measured on overlaps of about 11 by 23 micrometres while the other random lines are per "
+    "block, and because the dataset does not say whether a second person drew the second "
+    "drawing. The other row is the total of the first drawings (the left or upper tile) over that "
+    "of the second drawings, minus one: a bias, never added in.{empty}"
 )
 
 
@@ -139,6 +169,8 @@ class Combined:
     `value` is None, and `words` says "no random line measured", when there is no random line.
     `random` are the labels of the lines that went in, `bias` the labels and signed values of the
     bias lines (not added in), `not_measured` the labels of the lines with no figure.
+    `without_repeat` is the same root over the random lines other than the dataset's own repeat
+    (None when there is none); with that line not measured it equals `value`.
     """
 
     value: float | None
@@ -146,16 +178,23 @@ class Combined:
     random: tuple[str, ...]
     bias: tuple[tuple[str, float], ...]
     not_measured: tuple[str, ...]
+    without_repeat: float | None = None
 
 
 @dataclass(frozen=True)
 class Budget:
-    """Every line, the crack classes (the columns), the number of blocks and the seeds read."""
+    """Every line, the crack classes (the columns), the number of blocks and the seeds read.
+
+    `repeat` is what `repeat_figures` returned for the line "labelling, the dataset's own repeat"
+    (the number of places drawn twice and, for each class, how many hold no crack), or None when
+    the budget was not given it.
+    """
 
     lines: tuple[Line, ...]
     classes: tuple[str, ...]
     blocks: int
     seeds: tuple[int, ...]
+    repeat: dict | None = None
 
 
 # ------------------------------------------------------------------ the lines
@@ -305,6 +344,122 @@ def stated_lines(measure: str, crack: str) -> list[Line]:
     ]
 
 
+def _overlap_totals(planes: np.ndarray, nm_per_px: float, length: str) -> dict:
+    """The class totals of one drawing of one overlap, measured as the budget measures a block
+    (`blocks.measure_blocks`): the whole overlap is one block."""
+    height, width = planes.shape[1:]
+    block = blocks.Block(0, height, 0, width)
+    return blocks.measure_blocks(planes, [block], nm_per_px, length)["blocks"][0]["classes"]
+
+
+def repeat_figures(pairs: Iterable[tuple[np.ndarray, np.ndarray]], nm_per_px: float, length: str):
+    """The figures of the line "labelling, the dataset's own repeat".
+
+    `pairs` are the two drawings of each place that was labelled twice, each a boolean array
+    (3, rows, columns) in the order of `cracks.CLASSES` (`checks.repeat_pairs`). Each drawing is
+    measured as the budget measures a block: the same counting, the length `length` names, the
+    area, in nanometres at `nm_per_px`. For each class and measurement:
+
+    - `spread`: the root of half the mean squared difference between the two totals of a place,
+      over the mean of all the totals, the first and the second alike. It is the `scatter` that
+      `checks.double_labels` gives for area, for count and length as well;
+    - `ratio`: the total over the places of the first drawings over that of the second drawings;
+    - `no_crack` (for the class): the places with no crack of it in either drawing.
+
+    A figure that cannot be given is None and its `why` says so, never 0. Returns plain numbers.
+    """
+    if length not in LENGTHS:
+        raise ValueError(f"length must be one of {LENGTHS}, not {length!r}")
+    first: dict[str, dict[str, list[float]]] = {
+        c: {k: [] for k in KEYS.values()} for c in cracks.CLASSES
+    }
+    second: dict[str, dict[str, list[float]]] = {
+        c: {k: [] for k in KEYS.values()} for c in cracks.CLASSES
+    }
+    places = 0
+    for a, b in pairs:
+        for found, planes in ((first, a), (second, b)):
+            planes = np.asarray(planes)
+            if planes.ndim != 3 or planes.shape[0] != len(cracks.CLASSES) or planes.dtype != bool:
+                raise ValueError(
+                    f"a place drawn twice must be a boolean array (3, rows, columns), not "
+                    f"{planes.dtype} of shape {planes.shape}"
+                )
+            for crack, got in _overlap_totals(planes, nm_per_px, length).items():
+                for key in KEYS.values():
+                    found[crack][key].append(got[key])
+        places += 1
+    out: dict = {}
+    for crack in cracks.CLASSES:
+        area = KEYS["area"]
+        empty = sum(
+            1 for x, y in zip(first[crack][area], second[crack][area], strict=True) if x == y == 0
+        )
+        measures = {}
+        for measure in MEASURES:
+            x = np.asarray(first[crack][KEYS[measure]], dtype=float)
+            y = np.asarray(second[crack][KEYS[measure]], dtype=float)
+            figure: dict = {
+                "first": float(x.sum()),
+                "second": float(y.sum()),
+                "spread": None,
+                "ratio": None,
+                "why_spread": None,
+                "why_ratio": None,
+            }
+            mean = float((x.sum() + y.sum()) / (2 * places)) if places else 0.0
+            if not places:
+                figure["why_spread"] = figure["why_ratio"] = NO_OVERLAP
+            elif mean == 0:
+                none = NO_LABEL if empty == places else NO_THIS_LABEL
+                figure["why_spread"] = figure["why_ratio"] = none
+            else:
+                figure["spread"] = float(np.sqrt(np.mean((x - y) ** 2) / 2)) / mean
+                if y.sum() == 0:
+                    figure["why_ratio"] = NO_SECOND
+                else:
+                    figure["ratio"] = float(x.sum() / y.sum())
+            measures[measure] = figure
+        out[crack] = {"no_crack": empty, "measures": measures}
+    return {"overlaps": places, "length": length, "nm_per_px": nm_per_px, "classes": out}
+
+
+def repeat_lines(found: dict | None, measure: str, crack: str) -> list[Line]:
+    """The lines of "labelling, the dataset's own repeat" for one measurement and class, from
+    `repeat_figures`: the spread (`random`, combined like the others) and the ratio of the totals
+    as a bias (`ratio` minus one, with its sign). With `found` None, one line not measured."""
+    if found is None:
+        return [
+            Line(measure, crack, NAME_REPEAT, NOT_MEASURED, None, None, "stated", None, NO_REPEAT)
+        ]
+    n = found["overlaps"]
+    about = found["classes"][crack]
+    figure = about["measures"][measure]
+    source = (
+        f"{REPEAT_FROM}: {n} overlaps drawn twice, {about['no_crack']} with no crack of this class "
+        "in either drawing"
+    )
+    if figure["spread"] is None:
+        spread = Line(
+            measure, crack, NAME_REPEAT, NOT_MEASURED, None, n, source, SETTING_SPREAD,
+            figure["why_spread"],
+        )  # fmt: skip
+    else:
+        spread = Line(
+            measure, crack, NAME_REPEAT, RANDOM, figure["spread"], n, source, SETTING_SPREAD
+        )
+    if figure["ratio"] is None:
+        ratio = Line(
+            measure, crack, NAME_REPEAT, NOT_MEASURED, None, n, source, SETTING_RATIO,
+            figure["why_ratio"],
+        )  # fmt: skip
+    else:
+        ratio = Line(
+            measure, crack, NAME_REPEAT, BIAS, figure["ratio"] - 1, n, source, SETTING_RATIO
+        )
+    return [spread, ratio]
+
+
 # ------------------------------------------------------------------ combining
 
 
@@ -312,7 +467,9 @@ def combine(lines: Sequence[Line]) -> Combined:
     """The root of the sum of squares of the `random` lines, and what is beside it.
 
     The lines are of one measurement and one class. A `bias` line is listed with its sign and never
-    added in; a line not measured is listed by name; no random line gives words, not 0.
+    added in; a line not measured is listed by name; no random line gives words, not 0. The
+    dataset's own repeat is combined like any other random line, and `without_repeat` is the total
+    of the others, which the table shows beside it.
     """
     lines = list(lines)
     if len({line.measure for line in lines}) > 1:
@@ -320,13 +477,14 @@ def combine(lines: Sequence[Line]) -> Combined:
     if len({line.crack for line in lines}) > 1:
         raise ValueError("combine takes the lines of one crack class, not of several")
     random = [line for line in lines if line.kind == RANDOM]
-    value = math.sqrt(sum(line.value**2 for line in random)) if random else None
+    others = [line for line in random if line.name != NAME_REPEAT]
     return Combined(
-        value,
+        math.sqrt(sum(line.value**2 for line in random)) if random else None,
         None if random else NO_RANDOM,
         tuple(line.label for line in random),
         tuple((line.label, line.value) for line in lines if line.kind == BIAS),
         tuple(line.label for line in lines if line.kind == NOT_MEASURED),
+        math.sqrt(sum(line.value**2 for line in others)) if others else None,
     )
 
 
@@ -346,13 +504,15 @@ def build(
     edge: dict,
     coarse: dict | None,
     how: str = coarse_reading.SCORING_WAY,
+    repeat: dict | None = None,
 ) -> Budget:
     """Every line for every measurement and class.
 
     `label_blocks` is `blocks.measure_blocks` of the label picture, `seed_blocks` the same of what
     each seed's reader marked, by seed, over the same blocks (the first seed is the one the model
     line is for), `edge` an `edges.edge_line` result of the label picture and `coarse` a coarsening
-    result or None.
+    result or None. `repeat` is a `repeat_figures` result, from the cycled section's first hand
+    labels whatever the section of this budget is, or None (the line is then not measured).
     """
     if not seed_blocks:
         raise ValueError("at least one seed is needed")
@@ -361,6 +521,11 @@ def build(
             raise ValueError(f"seed {seed} was measured over other blocks or another length")
         if found["nm_per_px"] != label_blocks["nm_per_px"]:
             raise ValueError(f"seed {seed} was measured at another pixel size")
+    if repeat is not None and repeat["length"] != label_blocks["length"]:
+        raise ValueError(
+            f"the repeat was measured with the length {repeat['length']!r}, the blocks with "
+            f"{label_blocks['length']!r}"
+        )
     seeds = tuple(seed_blocks)
     n = len(label_blocks["blocks"])
     lines: list[Line] = []
@@ -378,9 +543,10 @@ def build(
                 *edge_lines(edge, measure, crack),
                 redrawing_line(edge, measure, crack),
                 image_quality(coarse, how, measure, crack),
+                *repeat_lines(repeat, measure, crack),
                 *stated_lines(measure, crack),
             ]
-    return Budget(tuple(lines), tuple(cracks.CLASSES), n, seeds)
+    return Budget(tuple(lines), tuple(cracks.CLASSES), n, seeds, repeat)
 
 
 # ------------------------------------------------------------------ the table
@@ -400,6 +566,18 @@ def _plural(n: int, word: str) -> str:
 
 def _names(names: Sequence[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def repeat_note(repeat: dict, classes: Sequence[str]) -> str:
+    """The words under a table about the line "labelling, the dataset's own repeat": where it is
+    measured, that it is combined and also shown without, why, and how many places hold no crack
+    of each class."""
+    held = ", ".join(f"{c} {repeat['classes'][c]['no_crack']}" for c in classes)
+    return REPEAT_NOTE.format(
+        words=REPEAT_WORDS,
+        n=repeat["overlaps"],
+        empty=f" Overlaps with no crack of the class in either drawing: {held}.",
+    )
 
 
 def table(budget: Budget) -> str:
@@ -451,14 +629,24 @@ def table(budget: Budget) -> str:
             for c in classes
         ]
         went = " ".join(f"{c}: {'; '.join(combined[c].random) or 'none'}." for c in classes)
+        out.append(f"| combined random lines | {' | '.join(cells)} |")
+        if budget.repeat is not None:  # a budget that holds the line shows the total without it
+            plain = [
+                NO_RANDOM
+                if combined[c].without_repeat is None
+                else _share(combined[c].without_repeat, False)
+                for c in classes
+            ]
+            out.append(f"| {NAME_WITHOUT} | {' | '.join(plain)} |")
         out += [
-            f"| combined random lines | {' | '.join(cells)} |",
             "",
             "Combined: the root of the sum of squares of the random lines only. "
             f"{went} A bias is shown with its sign and is never added in.",
         ]
         if any(line.name in (NAME_EDGES, NAME_REDRAWING) for line in mine):
             out += ["", EDGES_NOTE]
+        if budget.repeat is not None and any(line.name == NAME_REPEAT for line in mine):
+            out += ["", repeat_note(budget.repeat, classes)]
         if reasons:
             out += ["", "Not measured:"]
             out += [f"- {label}, {_names(c)}: {why}" for (label, why), c in reasons.items()]
@@ -478,6 +666,11 @@ def result(budget: Budget) -> dict:
                     "value": found.value,
                     "words": found.words,
                     "random": list(found.random),
+                    **(
+                        {"without_repeat": found.without_repeat}
+                        if budget.repeat is not None
+                        else {}
+                    ),
                     "bias": [[name, value] for name, value in found.bias],
                     "not_measured": list(found.not_measured),
                 }
@@ -487,6 +680,7 @@ def result(budget: Budget) -> dict:
         "model_seed": budget.seeds[0],
         "lines": [asdict(line) for line in budget.lines],
         "combined": combined,
+        "repeat": budget.repeat,
         "table": table(budget),
     }
 
@@ -514,6 +708,7 @@ def run(
     mask_of: Callable | None = None,
     image_of: Callable | None = None,
     shape: tuple[int, int] | None = None,
+    repeat: Callable[[], Iterable[tuple[np.ndarray, np.ndarray]]] | None = None,
 ) -> dict:
     """The budget of one section, for the results file.
 
@@ -524,6 +719,10 @@ def run(
     length but the default) if it is there, and is none if it is not. The results folder is
     looked up now, not when this module is imported. `tiles`, `mask_of`, `image_of` and `shape`
     stand in for the section's real labelled tiles, labels, images and panorama size.
+
+    The line "labelling, the dataset's own repeat" is measured on the cycled section's first hand
+    labels, whatever the section is, from the places `checks.repeat_pairs` gives (or `repeat`, a
+    function giving such pairs, stands in for them); no label of this section is read for it.
     """
     seeds = list(seeds)
     if not seeds:
@@ -551,13 +750,17 @@ def run(
     coarse_file = folder / f"{file_name(COARSE_FILE, length)}.json"
     coarse = json.loads(coarse_file.read_text(encoding="utf-8")) if coarse_file.exists() else None
     edge = edges.edge_line(label.classes, length=length)
+    from errorbudget import checks  # looked up here: it loads the data-checking libraries
+
+    pairs = (repeat or checks.repeat_pairs)()
+    repeated = repeat_figures(pairs, cracks.SECTIONS[checks.REPEAT_SECTION].nm_per_px, length)
     read_blocks = {}
     for seed, file in files.items():
         reader = (load or coarse_reading.load_reader)(section, file)
         marks = blocks.marks_picture(tiles, reader, image_of, shape)
         read_blocks[seed] = blocks.measure_blocks(marks, laid.blocks, nm, length)
         del marks
-    found = build(label_blocks, read_blocks, edge, coarse, how)
+    found = build(label_blocks, read_blocks, edge, coarse, how, repeated)
     return {
         "section": section,
         "length": length,
@@ -575,6 +778,7 @@ def run(
         },
         "models": models,
         "coarsen_file": coarse_file.name if coarse is not None else None,
+        "repeat_over": (f"{REPEAT_FROM}, not the labels of this section; length as of {length}"),
         "edge_line_over": (
             "edges.edge_line of the whole label picture, not only the kept blocks; "
             f"length as of {length}"
