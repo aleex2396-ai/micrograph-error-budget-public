@@ -248,6 +248,54 @@ def main(argv: list[str] | None = None) -> int:
         "--coating", choices=["top", "bottom"], help="for a file that holds both coatings"
     )
     _add_method(count)
+    draws_of_labels = commands.add_parser(
+        "label-draws",
+        help="repeated draws of crops from a section's published labels, guided and at random, "
+        "for each crack class (see docs/blind-labels.md); --layout-only prints counts only",
+    )
+    draws_of_labels.add_argument("section", choices=["initial", "cycled", "stored"])
+    draws_of_labels.add_argument(
+        "--crops",
+        type=int,
+        help="crops labelled in each repeat (default: the section's own number, then 20, 40, 80)",
+    )
+    draws_of_labels.add_argument(
+        "--k", type=float, help="0 = the labels alone; 1 = model + difference (no default)"
+    )
+    draws_of_labels.add_argument(
+        "--method", choices=METHODS, help="how the range is made (no default)"
+    )
+    draws_of_labels.add_argument("--repeats", type=int, help="repeats of the draw (no default)")
+    draws_of_labels.add_argument(
+        "--seed", type=int, help="seeds every repeat; the two ways use streams of their own"
+    )
+    draws_of_labels.add_argument("--draws", type=int, default=BOOTSTRAP_DRAWS)
+    draws_of_labels.add_argument(
+        "--layout-only",
+        action="store_true",
+        help="print only the number of crops in the set, in each group and taken from each, and "
+        "whether every value is a finite number at or above zero; no area, total, share or range",
+    )
+    between = commands.add_parser(
+        "section-verdicts",
+        help="verdicts between sections, and Prediction 3 when its three results are given, from "
+        "the results files of `label-draws` (see docs/blind-labels.md)",
+    )
+    between.add_argument("files", nargs="+", help="results files of `label-draws`, one per section")
+    for name in ("wrong-accept", "wrong-reject", "more-imaging"):
+        between.add_argument(
+            f"--cost-{name}",
+            type=float,
+            required=True,
+            help="an example cost for the cost table, in any one unit; an assumption (no default)",
+        )
+    made = commands.add_parser(
+        "label-tables",
+        help="write the tables of a `section-verdicts` results file as Markdown; writes nothing "
+        "into the results folder",
+    )
+    made.add_argument("file", help="a results file of `section-verdicts`")
+    made.add_argument("--out", help="write to this file, which must lie outside the results folder")
     pool = commands.add_parser(
         "prediction-1",
         help="pool the recorded counts of Prediction 1, apply its pass test and write "
@@ -545,6 +593,70 @@ def main(argv: list[str] | None = None) -> int:
                 )["result"]
             )
         )
+    elif args.command == "label-draws":
+        from errorbudget import choose as drawing
+
+        if args.layout_only:
+            try:
+                counts = None if args.crops is None else (args.crops,)
+                lines = drawing.layout_lines(drawing.layout(args.section, counts))
+            except (ValueError, FileNotFoundError) as refusal:
+                print(refusal, file=sys.stderr)
+                return 1
+            print("\n".join(lines))
+            return 0
+        lacking = [n for n in ("k", "method", "repeats", "seed") if getattr(args, n) is None]
+        if lacking:
+            parser.error("label-draws needs " + ", ".join(f"--{n}" for n in lacking))
+        try:
+            done = drawing.run(
+                args.section,
+                args.k,
+                args.method,
+                args.repeats,
+                args.seed,
+                args.crops,
+                args.draws,
+            )
+        except (ValueError, FileNotFoundError) as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        print(drawing.summary(done["result"]))
+    elif args.command == "section-verdicts":
+        from errorbudget import choose as drawing
+
+        costs = {
+            "wrong_accept": args.cost_wrong_accept,
+            "wrong_reject": args.cost_wrong_reject,
+            "more_imaging": args.cost_more_imaging,
+        }
+        try:
+            done = drawing.verdicts_run(args.files, costs)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        print(drawing.verdicts_summary(done["result"]))
+    elif args.command == "label-tables":
+        import json
+        from pathlib import Path
+
+        from errorbudget import paths, tables
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        record = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        if record.get("exit_code") != 0 or record.get("result") is None:
+            print(f"{args.file} is not the record of a finished run", file=sys.stderr)
+            return 1
+        shown = tables.markdown(record["result"])
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
     elif args.command == "prediction-1":
         from errorbudget import prediction1
 
