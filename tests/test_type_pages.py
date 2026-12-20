@@ -91,7 +91,7 @@ def test_the_three_choices_of_the_project_are_named_as_its_own_with_their_altern
     assert "*Rows from the model's own marks.*" in TYPES
     assert "*The rule for look-alikes.*" in TYPES
     assert "*Widths from the labels.*" in TYPES
-    assert len(re.findall(r"The alternative is", TYPES)) == 3
+    assert len(re.findall(r"The alternative is", TYPES)) == 4
     assert "Only the first is built" in TYPES  # the second reading of the rows is not made
 
 
@@ -131,7 +131,7 @@ def test_the_estimate_for_the_type_change_reading_is_the_corrected_one():
     assert (
         "an estimate of 9 minutes, not a measurement: two of the three sections that "
         "`read-conditions` read in 7 minutes, with 25 readings of each tile instead of 19, and "
-        "the look-alikes sorted once on each tile" in TYPES
+        "the look-alikes sorted once on each section" in TYPES
     )
     assert "about as long as `read-conditions` on two sections" not in TYPES
 
