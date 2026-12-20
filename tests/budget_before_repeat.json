@@ -1,0 +1,1684 @@
+{
+ "blocks": 2,
+ "seeds": [
+  0,
+  1
+ ],
+ "model_seed": 0,
+ "lines": [
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 0.47140452079103173,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "image quality, one step coarser",
+   "kind": "not measured",
+   "value": null,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": "the total at full sharpness is zero"
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "count",
+   "crack": "in_grain",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 1.4142135623730951,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -1.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "image quality, one step coarser",
+   "kind": "not measured",
+   "value": null,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": "the total at full sharpness is zero"
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "count",
+   "crack": "hairline",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 1.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "image quality, one step coarser",
+   "kind": "bias",
+   "value": -0.19999999999999996,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": null
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "count",
+   "crack": "open",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 0.5416373489711193,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.012636363636363557,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.008909090909090756,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.03418181818181831,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.008909090909090756,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "image quality, one step coarser",
+   "kind": "not measured",
+   "value": null,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": "the total at full sharpness is zero"
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "length",
+   "crack": "in_grain",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 0.2083333333333333,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 1.414213562373095,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -1.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.0625,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.06970815752461312,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.0072081575246132346,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "image quality, one step coarser",
+   "kind": "not measured",
+   "value": null,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": "the total at full sharpness is zero"
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "length",
+   "crack": "hairline",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 1.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.022204472843450507,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.01565495207667733,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.060063897763578344,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.01565495207667733,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "image quality, one step coarser",
+   "kind": "bias",
+   "value": -0.19999999999999996,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": null
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "length",
+   "crack": "open",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 0.5364258340035878,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.5164525227201504,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.2619868379818239,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.2695079912253213,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.5465371356941398,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": -0.0028124999999999956,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "image quality, one step coarser",
+   "kind": "not measured",
+   "value": null,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": "the total at full sharpness is zero"
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "area",
+   "crack": "in_grain",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 0.2,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 1.4142135623730951,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.9968274111675127,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.5076142131979695,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.5348984771573604,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 1.092005076142132,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": -0.015000000000000013,
+   "samples": 2,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "image quality, one step coarser",
+   "kind": "not measured",
+   "value": null,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": "the total at full sharpness is zero"
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "area",
+   "crack": "hairline",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "area imaged",
+   "kind": "random",
+   "value": 1.0,
+   "samples": 2,
+   "source": "blocks.spread of the blocks of the label picture",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "segmentation, model against labels",
+   "kind": "bias",
+   "value": 0.0,
+   "samples": 2,
+   "source": "measure_blocks of the label picture and of the marks of seed 0",
+   "setting": "seed 0",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "segmentation, between seeds",
+   "kind": "random",
+   "value": 0.0,
+   "samples": 2,
+   "source": "the totals of marks_picture over the blocks, for each seed",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.5274725274725275,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-1 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": -0.27001569858712715,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "-0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.2825745682888541,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+0.5 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "label edges",
+   "kind": "bias",
+   "value": 0.5777080062794349,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the ratio to the label re-drawn at zero shift, minus one",
+   "setting": "+1 px",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "label edges, re-drawing at zero shift",
+   "kind": "bias",
+   "value": -0.004687499999999956,
+   "samples": 1,
+   "source": "edges.edge_line of the label picture: the re-drawn label over the unshifted label, minus one",
+   "setting": null,
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "image quality, one step coarser",
+   "kind": "bias",
+   "value": -0.19999999999999996,
+   "samples": 12,
+   "source": "the totals of the coarsening result (coarse_reading.run)",
+   "setting": "to 45 nm pixels (average), three sections together",
+   "reason": null
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "labelling, person against person",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "no second reader of the labels"
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "labelling, a new reader against the published labels",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "waits for the blind labels, which a second reader makes"
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "settings (cut-off and smallest object)",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "a later piece of work"
+  },
+  {
+   "measure": "area",
+   "crack": "open",
+   "name": "section to section and cell to cell",
+   "kind": "not measured",
+   "value": null,
+   "samples": null,
+   "source": "stated",
+   "setting": null,
+   "reason": "one section per condition, so no spread between them"
+  }
+ ],
+ "combined": {
+  "count": {
+   "in_grain": {
+    "value": 0.47140452079103173,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      0.0
+     ],
+     [
+      "label edges, -0.5 px",
+      0.0
+     ],
+     [
+      "label edges, +0.5 px",
+      0.0
+     ],
+     [
+      "label edges, +1 px",
+      0.0
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      0.0
+     ]
+    ],
+    "not_measured": [
+     "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   },
+   "hairline": {
+    "value": 1.4142135623730951,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      -1.0
+     ],
+     [
+      "label edges, -0.5 px",
+      0.0
+     ],
+     [
+      "label edges, +0.5 px",
+      0.0
+     ],
+     [
+      "label edges, +1 px",
+      0.0
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      0.0
+     ]
+    ],
+    "not_measured": [
+     "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   },
+   "open": {
+    "value": 1.0,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      0.0
+     ],
+     [
+      "label edges, -0.5 px",
+      0.0
+     ],
+     [
+      "label edges, +0.5 px",
+      0.0
+     ],
+     [
+      "label edges, +1 px",
+      0.0
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      0.0
+     ],
+     [
+      "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+      -0.19999999999999996
+     ]
+    ],
+    "not_measured": [
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   }
+  },
+  "length": {
+   "in_grain": {
+    "value": 0.5416373489711193,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      0.012636363636363557
+     ],
+     [
+      "label edges, -0.5 px",
+      0.008909090909090756
+     ],
+     [
+      "label edges, +0.5 px",
+      -0.03418181818181831
+     ],
+     [
+      "label edges, +1 px",
+      0.008909090909090756
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      0.0
+     ]
+    ],
+    "not_measured": [
+     "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   },
+   "hairline": {
+    "value": 1.42947639986737,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      -1.0
+     ],
+     [
+      "label edges, -0.5 px",
+      -0.0625
+     ],
+     [
+      "label edges, +0.5 px",
+      -0.06970815752461312
+     ],
+     [
+      "label edges, +1 px",
+      -0.0072081575246132346
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      0.0
+     ]
+    ],
+    "not_measured": [
+     "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   },
+   "open": {
+    "value": 1.0,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      0.022204472843450507
+     ],
+     [
+      "label edges, -0.5 px",
+      0.01565495207667733
+     ],
+     [
+      "label edges, +0.5 px",
+      -0.060063897763578344
+     ],
+     [
+      "label edges, +1 px",
+      0.01565495207667733
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      0.0
+     ],
+     [
+      "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+      -0.19999999999999996
+     ]
+    ],
+    "not_measured": [
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   }
+  },
+  "area": {
+   "in_grain": {
+    "value": 0.5364258340035878,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      -0.5164525227201504
+     ],
+     [
+      "label edges, -0.5 px",
+      -0.2619868379818239
+     ],
+     [
+      "label edges, +0.5 px",
+      0.2695079912253213
+     ],
+     [
+      "label edges, +1 px",
+      0.5465371356941398
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      -0.0028124999999999956
+     ]
+    ],
+    "not_measured": [
+     "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   },
+   "hairline": {
+    "value": 1.4282856857085702,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      -0.9968274111675127
+     ],
+     [
+      "label edges, -0.5 px",
+      -0.5076142131979695
+     ],
+     [
+      "label edges, +0.5 px",
+      0.5348984771573604
+     ],
+     [
+      "label edges, +1 px",
+      1.092005076142132
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      -0.015000000000000013
+     ]
+    ],
+    "not_measured": [
+     "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   },
+   "open": {
+    "value": 1.0,
+    "words": null,
+    "random": [
+     "area imaged",
+     "segmentation, between seeds"
+    ],
+    "bias": [
+     [
+      "segmentation, model against labels, seed 0",
+      0.0
+     ],
+     [
+      "label edges, -1 px",
+      -0.5274725274725275
+     ],
+     [
+      "label edges, -0.5 px",
+      -0.27001569858712715
+     ],
+     [
+      "label edges, +0.5 px",
+      0.2825745682888541
+     ],
+     [
+      "label edges, +1 px",
+      0.5777080062794349
+     ],
+     [
+      "label edges, re-drawing at zero shift",
+      -0.004687499999999956
+     ],
+     [
+      "image quality, one step coarser, to 45 nm pixels (average), three sections together",
+      -0.19999999999999996
+     ]
+    ],
+    "not_measured": [
+     "labelling, person against person",
+     "labelling, a new reader against the published labels",
+     "settings (cut-off and smallest object)",
+     "section to section and cell to cell"
+    ]
+   }
+  }
+ },
+ "table": "### Count\n\n2 blocks, 2 seeds (0, 1). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.\n\n| Line | in_grain | hairline | open |\n| --- | --- | --- | --- |\n| area imaged (random) | 0.0% | 0.0% | 100.0% |\n| segmentation, model against labels, seed 0 (bias) | 0.0% | 0.0% | 0.0% |\n| segmentation, between seeds (random) | 47.1% | 141.4% | 0.0% |\n| label edges, -1 px (bias) | 0.0% | -100.0% | 0.0% |\n| label edges, -0.5 px (bias) | 0.0% | 0.0% | 0.0% |\n| label edges, +0.5 px (bias) | 0.0% | 0.0% | 0.0% |\n| label edges, +1 px (bias) | 0.0% | 0.0% | 0.0% |\n| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |\n| image quality, one step coarser, to 45 nm pixels (average), three sections together (bias) | not measured | not measured | -20.0% |\n| labelling, person against person (not measured) | not measured | not measured | not measured |\n| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |\n| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |\n| section to section and cell to cell (not measured) | not measured | not measured | not measured |\n| combined random lines | 47.1% | 141.4% | 100.0% |\n\nCombined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.\n\nLabel edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.\n\nNot measured:\n- image quality, one step coarser, to 45 nm pixels (average), three sections together, in_grain and hairline: the total at full sharpness is zero\n- labelling, person against person, in_grain, hairline and open: no second reader of the labels\n- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes\n- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work\n- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them\n\n### Length\n\n2 blocks, 2 seeds (0, 1). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.\n\n| Line | in_grain | hairline | open |\n| --- | --- | --- | --- |\n| area imaged (random) | 0.0% | 20.8% | 100.0% |\n| segmentation, model against labels, seed 0 (bias) | 0.0% | 0.0% | 0.0% |\n| segmentation, between seeds (random) | 54.2% | 141.4% | 0.0% |\n| label edges, -1 px (bias) | +1.3% | -100.0% | +2.2% |\n| label edges, -0.5 px (bias) | +0.9% | -6.2% | +1.6% |\n| label edges, +0.5 px (bias) | -3.4% | -7.0% | -6.0% |\n| label edges, +1 px (bias) | +0.9% | -0.7% | +1.6% |\n| label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |\n| image quality, one step coarser, to 45 nm pixels (average), three sections together (bias) | not measured | not measured | -20.0% |\n| labelling, person against person (not measured) | not measured | not measured | not measured |\n| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |\n| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |\n| section to section and cell to cell (not measured) | not measured | not measured | not measured |\n| combined random lines | 54.2% | 142.9% | 100.0% |\n\nCombined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.\n\nLabel edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.\n\nNot measured:\n- image quality, one step coarser, to 45 nm pixels (average), three sections together, in_grain and hairline: the total at full sharpness is zero\n- labelling, person against person, in_grain, hairline and open: no second reader of the labels\n- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes\n- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work\n- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them\n\n### Area\n\n2 blocks, 2 seeds (0, 1). Every figure is a share of the measurement itself; the model-against-labels line is for seed 0.\n\n| Line | in_grain | hairline | open |\n| --- | --- | --- | --- |\n| area imaged (random) | 0.0% | 20.0% | 100.0% |\n| segmentation, model against labels, seed 0 (bias) | 0.0% | 0.0% | 0.0% |\n| segmentation, between seeds (random) | 53.6% | 141.4% | 0.0% |\n| label edges, -1 px (bias) | -51.6% | -99.7% | -52.7% |\n| label edges, -0.5 px (bias) | -26.2% | -50.8% | -27.0% |\n| label edges, +0.5 px (bias) | +27.0% | +53.5% | +28.3% |\n| label edges, +1 px (bias) | +54.7% | +109.2% | +57.8% |\n| label edges, re-drawing at zero shift (bias) | -0.3% | -1.5% | -0.5% |\n| image quality, one step coarser, to 45 nm pixels (average), three sections together (bias) | not measured | not measured | -20.0% |\n| labelling, person against person (not measured) | not measured | not measured | not measured |\n| labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |\n| settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |\n| section to section and cell to cell (not measured) | not measured | not measured | not measured |\n| combined random lines | 53.6% | 142.8% | 100.0% |\n\nCombined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.\n\nLabel edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.\n\nNot measured:\n- image quality, one step coarser, to 45 nm pixels (average), three sections together, in_grain and hairline: the total at full sharpness is zero\n- labelling, person against person, in_grain, hairline and open: no second reader of the labels\n- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes\n- settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work\n- section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them\n"
+}

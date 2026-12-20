@@ -214,6 +214,17 @@ def double_labels(tolerance: int = 3) -> dict:
     return result
 
 
+REPEAT_SECTION = "cycled"
+REPEAT_LABELS = "manual"
+
+
+def repeat_pairs() -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """The places labelled twice that the error budget's line "labelling, the dataset's own
+    repeat" is measured on: the cycled section's first hand labels, 123 overlaps. No other
+    section and no other labels are read for that line."""
+    return _twice_labelled(REPEAT_SECTION, REPEAT_LABELS)
+
+
 def _twice_labelled(section: str, labels: str) -> Iterator[tuple[np.ndarray, np.ndarray]]:
     tiles = {t.number: t for t in cracks.tiles(section, labels)}
     # One row of masks at a time is enough: partners are to the right or one row below.

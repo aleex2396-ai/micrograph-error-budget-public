@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from errorbudget import budget, cli, coarse_reading, cracks, edges, paths
+from errorbudget import budget, checks, cli, coarse_reading, cracks, edges, paths
 from errorbudget.blocks import Block, label_picture, layout, marks_picture, measure_blocks
 from errorbudget.budget import (
     BIAS,
@@ -505,12 +505,12 @@ def test_a_built_budget_carries_the_stated_lines_for_every_measurement_and_class
     label = planes(64, 128, in_grain=[(10, 14, 5, 55)], open=[(30, 34, 70, 120)])
     found = make(label, [label, label], width=64)
     stated = {line.name: line for line in stated_lines("area", "open")}
-    assert len(stated) == 4
+    assert len(stated) == 3
     assert all(line.kind == NOT_MEASURED and line.reason for line in stated.values())
     text = table(found)
     for line in stated.values():
         assert f"- {line.name}, in_grain, hairline and open: {line.reason}" in text
-    assert "no second reader" in text
+    assert "no new labels were made" in text
     assert "one section per condition" in text
     assert text.count("### ") == 3
     for crack in CLASSES:
@@ -521,6 +521,15 @@ def test_a_built_budget_carries_the_stated_lines_for_every_measurement_and_class
 
 
 # ------------------------------------------------------------------ test 8: the command
+
+
+def built_repeat_pairs(truth):
+    """Two built places drawn twice, cut from the built labels, standing for the cycled section's
+    first hand labels that the budget's line "labelling, the dataset's own repeat" reads."""
+    return [
+        (truth[:, :256, :512], truth[:, 256:512, 512:1024]),
+        (truth[:, 512:768, :512], truth[:, 768:, 1024:1536]),
+    ]
 
 
 def stand_in_section(monkeypatch, tmp_path):
@@ -549,6 +558,9 @@ def stand_in_section(monkeypatch, tmp_path):
     monkeypatch.setattr(cracks, "tile_mask", lambda tile: truth[(slice(None), *tile.box)])
     monkeypatch.setattr(cracks, "tile_image", lambda tile: truth[(slice(None), *tile.box)])
     monkeypatch.setattr(cracks, "panorama", lambda name: np.zeros((height, width), np.uint8))
+    monkeypatch.setattr(
+        checks, "_twice_labelled", lambda section, labels: iter(built_repeat_pairs(truth))
+    )
     asked = []
 
     def load(section, file):
@@ -578,7 +590,16 @@ def direct(truth, section, readers, width, top, bottom, share, length, coarse):
         seed: read(marks_picture(tiles, reader, of, shape), kept, nm, length)
         for seed, reader in readers.items()
     }
-    return build(read(label, kept, nm, length), marks, edges.edge_line(label.classes), coarse)
+    repeat = budget.repeat_figures(
+        built_repeat_pairs(truth), cracks.SECTIONS["cycled"].nm_per_px, length
+    )
+    return build(
+        read(label, kept, nm, length),
+        marks,
+        edges.edge_line(label.classes),
+        coarse,
+        repeat=repeat,
+    )
 
 
 @pytest.mark.parametrize("section", ["initial", "stored"])
@@ -613,7 +634,7 @@ def test_the_command_writes_a_recorded_file_whose_lines_equal_those_computed_dir
     found = written["result"]
     expected = direct(truth, section, readers, 1024, 0, 1024, 0.5, "2026-12-18", coarse)
     assert found["lines"] == [asdict(line) for line in expected.lines]
-    assert len(found["lines"]) == 3 * 3 * (1 + 1 + 1 + 4 + 1 + 1 + 4)
+    assert len(found["lines"]) == 3 * 3 * (1 + 1 + 1 + 4 + 1 + 1 + 2 + 3)
     assert found["blocks"] == expected.blocks == 3
     assert found["seeds"] == [0, 1, 2] and found["model_seed"] == 0
     assert found["length"] == "2026-12-18" and found["section"] == section
