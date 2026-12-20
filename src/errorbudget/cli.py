@@ -573,6 +573,22 @@ def main(argv: list[str] | None = None) -> int:
             help="write to this file, which must lie outside the results folder"
             + ("" if name == "front-page-figure" else ", not print"),
         )
+    report_text = commands.add_parser(
+        "report-text",
+        help="write the sentences of the report (docs/report.md) between markers, each from "
+        "recorded results files and naming its file; a file that is not there gives 'not yet "
+        "read', one of a run that did not finish is refused (exit 1); runs no model, no "
+        "simulation and no scoring step; writes nothing into the results folder",
+    )
+    report_text.add_argument(
+        "--only", nargs="+", help="only these blocks (default: all, in the order of the page)"
+    )
+    report_text.add_argument(
+        "--results", help="the folder holding the results files (default: the results folder)"
+    )
+    report_text.add_argument(
+        "--out", help="write to this file, which must lie outside the results folder, not print"
+    )
     budget_tables = commands.add_parser(
         "budget-tables",
         help="write the table of a recorded error budget between markers; the file is named, and "
@@ -1333,6 +1349,31 @@ def main(argv: list[str] | None = None) -> int:
                 out.write_text(shown, encoding="utf-8", newline="\n")
         else:
             out.write_bytes(shown)
+    elif args.command == "report-text":
+        from pathlib import Path
+
+        from errorbudget import paths, report
+
+        folder = Path(paths.RESULTS if args.results is None else args.results)
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        unknown = [n for n in args.only or () if n not in report.BLOCK_NAMES]
+        if unknown:
+            print(f"no such block: {', '.join(unknown)}", file=sys.stderr)
+            return 1
+        made, bad = report.blocks(folder, args.only)
+        shown = report.marked(made)
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+        for name in bad:
+            print(f"{name}: {made[name]}", file=sys.stderr)
+        return 1 if bad else 0
     elif args.command == "cell-timing":
         from errorbudget.cell import timing
         from errorbudget.record import recorded
