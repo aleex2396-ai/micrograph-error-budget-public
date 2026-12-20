@@ -438,6 +438,31 @@ def test_the_command_writes_conditions_read_json_with_the_seed_and_prints_the_ta
     assert "THE TABLE" in capsys.readouterr().out
 
 
+def test_the_command_records_the_length_it_used_and_names_the_file_for_any_but_the_default(
+    monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    named = []
+
+    def fake(sections, seed, length="2026-12-18"):
+        named.append(length)
+        return {"seed": seed, "sections": {}}
+
+    monkeypatch.setattr(coarse_reading, "run_conditions", fake)
+    monkeypatch.setattr(coarse_reading, "conditions_table", lambda found: "THE TABLE")
+    assert cli.main(["read-conditions", "initial", "--seed", "7"]) == 0
+    written = json.loads((tmp_path / "conditions-read.json").read_text(encoding="utf-8"))
+    assert written["result"]["length"] == "2026-12-18"
+    assert cli.main(["read-conditions", "initial", "--seed", "7", "--length", "2026-12-20"]) == 0
+    assert named == ["2026-12-18", "2026-12-20"]
+    later = json.loads(
+        (tmp_path / "conditions-read-length-2026-12-20.json").read_text(encoding="utf-8")
+    )
+    assert later["command"] == ("errorbudget read-conditions initial --seed 7 --length 2026-12-20")
+    assert later["result"]["length"] == "2026-12-20"
+    capsys.readouterr()
+
+
 def test_the_command_has_no_default_seed(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "RESULTS", tmp_path)
     with pytest.raises(SystemExit) as stopped:

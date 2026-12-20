@@ -24,7 +24,7 @@ import numpy as np
 from scipy import ndimage, signal
 
 from errorbudget import cracks
-from errorbudget.measure import measure
+from errorbudget.measure import DEFAULT_LENGTH, measure
 
 PIXEL_NM = (32, 45, 64, 90, 128, 180)
 WAYS = ("average", "sample")
@@ -75,7 +75,9 @@ def _ratio(found: float, full: float) -> float | None:
     return float(found / full) if full > 0 else None
 
 
-def labels_against_themselves(section: str, pixel_nm=PIXEL_NM) -> dict:
+def labels_against_themselves(
+    section: str, pixel_nm=PIXEL_NM, length: str = DEFAULT_LENGTH
+) -> dict:
     """Measure the section's published labels at coarser pixels against the same labels sharp.
 
     Only the labelled tiles that do not overlap are used (the rule `train.score` uses). Each class
@@ -84,6 +86,7 @@ def labels_against_themselves(section: str, pixel_nm=PIXEL_NM) -> dict:
     area are summed over tiles and reported with their ratio to the sum at full sharpness, and the
     spread of the per-tile ratios over tiles that have any of that quantity at full sharpness.
     `width_px` is the typical crack width, in pixels of that size, taken from the sharp labels.
+    `length` names how the length is measured (`measure.LENGTHS`).
     """
     native = cracks.SECTIONS[section].nm_per_px
     names = (*cracks.CLASSES, "any")
@@ -99,12 +102,12 @@ def labels_against_themselves(section: str, pixel_nm=PIXEL_NM) -> dict:
         masks = cracks.tile_mask(tile)
         planes = np.concatenate([masks, masks.any(axis=0)[None]])
         for name, plane in zip(names, planes, strict=True):
-            add((name, None, None), measure(plane), native)
+            add((name, None, None), measure(plane, length=length), native)
         for size in sizes:
             factor = size / native
             for how in WAYS:
                 for name, plane in zip(names, coarsen_mask(planes, factor, how), strict=True):
-                    add((name, how, size), measure(plane), size)
+                    add((name, how, size), measure(plane, length=length), size)
 
     def total(rows: list[tuple[float, float, float]]) -> list[float | int]:
         return [int(sum(r[0] for r in rows))] + [float(sum(r[i] for r in rows)) for i in (1, 2)]

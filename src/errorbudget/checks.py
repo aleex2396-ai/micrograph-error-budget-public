@@ -5,16 +5,17 @@ Run with `errorbudget check`. Nothing here needs a model.
 
 import json
 from collections.abc import Iterator
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy import ndimage
 from skimage.filters import threshold_otsu
 
-from errorbudget import cracks
+from errorbudget import cracks, paths
+from errorbudget.cli import file_name
 from errorbudget.cracks import CLASSES, COLUMNS, SECTIONS, STRIDE, TILE, Tile
-from errorbudget.measure import distance_width
-from errorbudget.paths import RESULTS
+from errorbudget.measure import DEFAULT_LENGTH, distance_width
 
 PAPER_TILES = {"initial": 162, "cycled": 160, "stored": 81}
 PAPER_SIZES = {"initial": (7015, 17137), "cycled": (6595, 17088), "stored": (6848, 17017)}
@@ -112,11 +113,13 @@ def seeds() -> dict:
     }
 
 
-def channels() -> dict:
+def channels(length: str = DEFAULT_LENGTH) -> dict:
     """Do the three mask pages hold the classes in the stated order?
 
     The published score table names its classes and gives labelled pixels per tile, so the
     pages are matched to it. Widths are a second sign: open cracks should be the widest.
+    The widths are read at the skeleton that `length` names (`measure.LENGTHS`), recorded as
+    `skeleton`.
     """
     table = scores()
     table = table[table["first_version"] == 0]
@@ -128,11 +131,12 @@ def channels() -> dict:
             totals[f"{tile.stem}.png"] = mask.sum((1, 2))
             if tile in _separate(cracks.tiles(section)):
                 for name, page in zip(CLASSES, mask, strict=True):
-                    widths[name].append(distance_width(page))
+                    widths[name].append(distance_width(page, length))
     pages = np.array([totals[name] for name in table["image"]])
     published = table[[f"{c}_labelled" for c in _CSV_CLASSES]].to_numpy()
     match = [[int((pages[:, i] == published[:, j]).sum()) for j in range(3)] for i in range(3)]
     return {
+        "skeleton": length,
         "tiles_whose_page_total_equals_the_published_class_total": match,
         "median_label_width_px": {
             name: float(np.median(np.concatenate(w))) for name, w in widths.items()
@@ -325,7 +329,20 @@ def solid_and_thin(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return closed, closed & ~solid
 
 
-def run() -> dict:
+def write_report(report: dict, length: str = DEFAULT_LENGTH, folder: Path | None = None) -> Path:
+    """Write the report of `run` as `data-checks.json` for the length of 2026-12-18, which the
+    earlier report carries, and as `data-checks-length-<length>.json` for any other, as every
+    command that measures length does (`cli.file_name`). Returns the path written."""
+    folder = paths.RESULTS if folder is None else Path(folder)
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{file_name('data-checks', length)}.json"
+    path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    return path
+
+
+def run(length: str = DEFAULT_LENGTH, folder: Path | None = None) -> dict:
+    """Every check, printed and written (to `folder`, else to the package's results folder, looked
+    up when the report is written); the widths are read at the skeleton `length` names."""
     report = {}
     for check in (
         counts,
@@ -340,9 +357,8 @@ def run() -> dict:
         evenness,
         grey_levels,
     ):
-        report[check.__name__] = check()
+        report[check.__name__] = check(length) if check is channels else check()
         print(f"== {check.__name__}: {check.__doc__.splitlines()[0] if check.__doc__ else ''}")
         print(json.dumps(report[check.__name__], indent=1))
-    RESULTS.mkdir(exist_ok=True)
-    (RESULTS / "data-checks.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    write_report(report, length, folder)
     return report

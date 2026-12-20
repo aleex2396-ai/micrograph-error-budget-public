@@ -6,6 +6,7 @@ import sys
 METHODS = ("t", "log-t", "rescaled-bootstrap")  # `ranges.METHODS`, spelt out to start fast
 BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
 ALLOCATIONS = ("proportional", "equal", "neyman")  # `plan.ALLOCATIONS`
+LENGTHS = ("2026-12-18", "2026-12-20")  # `measure.LENGTHS`; the first is the default
 
 
 def _add_method(command: argparse.ArgumentParser) -> None:
@@ -24,12 +25,45 @@ def _add_method(command: argparse.ArgumentParser) -> None:
     command.add_argument("--draws", type=int, default=BOOTSTRAP_DRAWS, help="bootstrap replicates")
 
 
+def _add_length(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--length",
+        choices=LENGTHS,
+        default=LENGTHS[0],
+        help="how the length is measured, named by the day it was made (see `measure.LENGTHS`); "
+        "the result file records it, and carries it in its name unless it is 2026-12-18, the "
+        "default, which every length measured before 20 Dec 2026 used, in the file names those "
+        "runs have (2026-12-20 writes coarsen-read-length-2026-12-20.json, "
+        "data-checks-length-2026-12-20.json); the limits of 2026-12-20 are in the text of "
+        "`measure`",
+    )
+
+
+def _length_kwargs(args: argparse.Namespace) -> dict:
+    """The length to hand to a function that measures it, empty for the default so that the call
+    is the one made before the length had a name."""
+    return {} if args.length == LENGTHS[0] else {"length": args.length}
+
+
+def _length_words(args: argparse.Namespace) -> list[str]:
+    """The same as words of the command line, for the record of the command."""
+    return [] if args.length == LENGTHS[0] else ["--length", args.length]
+
+
+def file_name(base: str, length: str) -> str:
+    """The results file of a command that measures length: its own name for the length of
+    2026-12-18, which the earlier results files carry, and the name with the length for any
+    other, so that a file never comes to mean a different measurement."""
+    return base if length == LENGTHS[0] else f"{base}-length-{length}"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="errorbudget", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="download and unpack the two public datasets")
     commands.add_parser("verify", help="check the downloaded files against the published MD5s")
-    commands.add_parser("check", help="run every check of the crack data")
+    every = commands.add_parser("check", help="run every check of the crack data")
+    _add_length(every)
     looks = commands.add_parser("realism", help="can drawn cracks be told from real ones?")
     looks.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     learn = commands.add_parser("train", help="train with one section held out, and time it")
@@ -43,11 +77,13 @@ def main(argv: list[str] | None = None) -> int:
         "coarsen", help="measure the published labels at coarser pixels against full sharpness"
     )
     coarse.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    _add_length(coarse)
     read = commands.add_parser(
         "coarsen-read",
         help="score Prediction 2: each section's held-out model reads the coarsened images",
     )
     read.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    _add_length(read)
     conditions = commands.add_parser(
         "read-conditions",
         help="each section's held-out model reads it under every fixed image condition",
@@ -59,6 +95,13 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="seeds the noise and the stripes; the same seed gives the same result (no default)",
     )
+    _add_length(conditions)
+    compare = commands.add_parser(
+        "length-check",
+        help="how far the length of the published labels moves when the skeleton is made "
+        "the other way",
+    )
+    compare.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     where = commands.add_parser(
         "map", help="read a whole section with a trained model: the marked share of every crop"
     )
@@ -143,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "check":
         from errorbudget.checks import run
 
-        run()
+        run(**_length_kwargs(args))
     elif args.command == "realism":
         from errorbudget.realism import run
 
@@ -162,9 +205,12 @@ def main(argv: list[str] | None = None) -> int:
 
         for section in args.sections:
             done = recorded(
-                f"coarsen-{section}",
-                ["errorbudget", "coarsen", section],
-                lambda section=section: labels_against_themselves(section),
+                file_name(f"coarsen-{section}", args.length),
+                ["errorbudget", "coarsen", section, *_length_words(args)],
+                lambda section=section: {
+                    **labels_against_themselves(section, **_length_kwargs(args)),
+                    "length": args.length,
+                },
             )
             print(table(done["result"]))
     elif args.command == "coarsen-read":
@@ -172,9 +218,9 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.record import recorded
 
         done = recorded(
-            "coarsen-read",
-            ["errorbudget", "coarsen-read", *args.sections],
-            lambda: run(args.sections),
+            file_name("coarsen-read", args.length),
+            ["errorbudget", "coarsen-read", *args.sections, *_length_words(args)],
+            lambda: {**run(args.sections, **_length_kwargs(args)), "length": args.length},
         )
         print(table(done["result"]))
     elif args.command == "read-conditions":
@@ -182,11 +228,32 @@ def main(argv: list[str] | None = None) -> int:
         from errorbudget.record import recorded
 
         done = recorded(
-            "conditions-read",
-            ["errorbudget", "read-conditions", *args.sections, "--seed", str(args.seed)],
-            lambda: run_conditions(args.sections, args.seed),
+            file_name("conditions-read", args.length),
+            [
+                "errorbudget",
+                "read-conditions",
+                *args.sections,
+                "--seed",
+                str(args.seed),
+                *_length_words(args),
+            ],
+            lambda: {
+                **run_conditions(args.sections, args.seed, **_length_kwargs(args)),
+                "length": args.length,
+            },
         )
         print(conditions_table(done["result"]))
+    elif args.command == "length-check":
+        from errorbudget.length_check import compare, table
+        from errorbudget.record import recorded
+
+        done = recorded(
+            "length-check",
+            ["errorbudget", "length-check", *args.sections],
+            lambda: {section: compare(section) for section in args.sections},
+        )
+        for section in args.sections:
+            print(table(done["result"][section]))
     elif args.command == "map":
         from errorbudget.crops import map_section
         from errorbudget.record import recorded

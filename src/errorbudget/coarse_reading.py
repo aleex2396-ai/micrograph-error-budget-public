@@ -26,7 +26,7 @@ import numpy as np
 from errorbudget import cracks, degrade, paths
 from errorbudget.crops import _file_hash
 from errorbudget.degrade import PIXEL_NM, WAYS, coarsen
-from errorbudget.measure import measure
+from errorbudget.measure import DEFAULT_LENGTH, measure
 
 SEED = 0
 BAND = (0.75, 1.25)  # a ratio on either edge holds
@@ -150,9 +150,9 @@ def at_pixel_size(image: np.ndarray, factor: float, how: str) -> np.ndarray:
     return enlarge(coarsen(image, factor, how), image.shape, factor)
 
 
-def _add(into: dict, found: np.ndarray, nm: float) -> None:
+def _add(into: dict, found: np.ndarray, nm: float, length: str) -> None:
     for name, plane in zip(cracks.CLASSES, found, strict=True):
-        crack = measure(plane)
+        crack = measure(plane, length=length)
         here = into.setdefault(name, {"count": 0, "length_nm": 0.0, "area_nm2": 0.0})
         here["count"] += crack.count
         here["length_nm"] += crack.length * nm
@@ -183,8 +183,13 @@ def _zero_totals(*totals: dict) -> None:
             into.setdefault(name, {"count": 0, "length_nm": 0.0, "area_nm2": 0.0})
 
 
-def read_section(section: str, mark: Reader, pixel_nm=PIXEL_NM) -> dict:
-    """One section read by `mark`: totals over its tiles that do not overlap, in nanometres."""
+def read_section(
+    section: str, mark: Reader, pixel_nm=PIXEL_NM, length: str = DEFAULT_LENGTH
+) -> dict:
+    """One section read by `mark`: totals over its tiles that do not overlap, in nanometres.
+
+    `length` names how the length is measured (`measure.LENGTHS`).
+    """
     native = cracks.SECTIONS[section].nm_per_px
     tiles = _not_overlapping(section)
     sizes = [float(p) for p in pixel_nm]
@@ -193,11 +198,11 @@ def read_section(section: str, mark: Reader, pixel_nm=PIXEL_NM) -> dict:
     for tile in tiles:
         image = cracks.tile_image(tile)
         read = _checked(mark, image.shape)
-        _add(full, read(at_pixel_size(image, 1, "average")), native)
+        _add(full, read(at_pixel_size(image, 1, "average")), native, length)
         for size in sizes:
             for how in WAYS:
                 handed = at_pixel_size(image, size / native, how)
-                _add(coarse[how][f"{size:g}"], read(handed), native)
+                _add(coarse[how][f"{size:g}"], read(handed), native, length)
     _zero_totals(full, *(per for ways in coarse.values() for per in ways.values()))
     return {
         "nm_per_px": native,
@@ -250,8 +255,12 @@ def run(
     results: Path | None = None,
     load: Callable[[str, Path], Reader] = load_reader,
     pixel_nm=PIXEL_NM,
+    length: str = DEFAULT_LENGTH,
 ) -> dict:
-    """Read every section with its own model, total over the sections and score Prediction 2."""
+    """Read every section with its own model, total over the sections and score Prediction 2.
+
+    `length` names how the length is measured (`measure.LENGTHS`).
+    """
     if sorted(sections) != sorted(cracks.SECTIONS):
         raise ValueError(
             f"Prediction 2 is scored over all of {list(cracks.SECTIONS)}, not {sections}"
@@ -260,7 +269,7 @@ def run(
     for section in cracks.SECTIONS:
         file = model_file(section, results)
         about = {"model": {"file": file.name, "sha256": _file_hash(file)}}
-        read[section] = about | read_section(section, load(section, file), pixel_nm)
+        read[section] = about | read_section(section, load(section, file), pixel_nm, length)
     totals = combine(read)
     by_way = {how: grid_table(totals["full_sharpness"], totals["coarsened"][how]) for how in WAYS}
     return {
@@ -325,7 +334,11 @@ def _under(
 
 
 def read_conditions(
-    section: str, mark: Reader, conditions: Sequence[degrade.Condition], seed: int
+    section: str,
+    mark: Reader,
+    conditions: Sequence[degrade.Condition],
+    seed: int,
+    length: str = DEFAULT_LENGTH,
 ) -> dict:
     """One section read by `mark` under each condition: totals over its tiles that do not overlap.
 
@@ -335,6 +348,7 @@ def read_conditions(
     the totals, each class's and measure's ratio to full sharpness and whether it holds
     (`against_full_sharpness`), and the share of pixels cut off at black or white at each step: the
     mean over the tiles, which are all of one size, of `degrade`'s own count. No limit is derived.
+    `length` names how the length is measured (`measure.LENGTHS`).
     """
     names = [c.name for c in conditions]
     if len(set(names)) != len(names):
@@ -353,10 +367,10 @@ def read_conditions(
             raise ValueError(f"the tiles of {section} are not all of one size")
         shape = image.shape
         read = _checked(mark, image.shape)
-        _add(full, read(image), native)
+        _add(full, read(image), native, length)
         for condition in conditions:
             handed, shares = _under(image, condition, tile_seed(seed, tile), native)
-            _add(under[condition.name], read(handed), native)
+            _add(under[condition.name], read(handed), native, length)
             cut[condition.name] = [a + b for a, b in zip(cut[condition.name], shares, strict=True)]
     _zero_totals(full, *under.values())
     return {
@@ -382,11 +396,13 @@ def run_conditions(
     results: Path | None = None,
     load: Callable[[str, Path], Reader] = load_reader,
     conditions: Sequence[degrade.Condition] | None = None,
+    length: str = DEFAULT_LENGTH,
 ) -> dict:
     """Read the named sections, each with its own model, under every condition of the fixed list.
 
     The sections are read in the order of SECTIONS; their totals are also added over the sections
     named, and the ratios made on those sums, as Prediction 2 does. No limit is derived.
+    `length` names how the length is measured (`measure.LENGTHS`).
     """
     named = list(sections)
     if not named or len(set(named)) != len(named) or not set(named) <= set(cracks.SECTIONS):
@@ -400,7 +416,7 @@ def run_conditions(
             continue
         file = model_file(section, results)
         about = {"model": {"file": file.name, "sha256": _file_hash(file)}}
-        read[section] = about | read_conditions(section, load(section, file), listed, seed)
+        read[section] = about | read_conditions(section, load(section, file), listed, seed, length)
     ordered = list(read.values())
     full = _sum([r["full_sharpness"] for r in ordered])
     over = {
