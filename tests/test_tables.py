@@ -562,6 +562,8 @@ def test_there_is_one_table_for_each_name_and_the_names_are_those_the_page_uses(
         "conditions, cycled",
         "conditions, stored",
         "conditions, corrected length compared",
+        "detection, share found under each condition",
+        "detection, limits for being found",
         "limits, initial and cycled",
         "limits, each section's own",
         "limits, disagreements",
