@@ -4,7 +4,7 @@ Study 3 corrects a section's crack total with a few crops labelled by hand. The 
 random, more often where a model sees cracks, and labelled without knowing which section they come
 from. This page says how the picking, the hiding and the weighting back work. **The numbers that
 drive it (where the groups are cut, how many crops each section and group gets) are chosen by a
-fixed rule, described under "How the plan is chosen"; that rule was run once on the real map files, on 19 December 2026 (`results/plan.json`), and no result is reported here.** The code is tested on built examples.
+fixed rule, described under "How the plan is chosen"; that rule was run once on the real map files, on 19 December 2026 (`results/plan.json`).** The code is tested on built examples. The results of the final run on these pages are under "Result of Prediction 1" and "Result of Prediction 3 and the corrected totals" below, each table printed from its recorded file by a command.
 
 ## The frame
 
@@ -272,8 +272,9 @@ be zero.)
 
 The command was run on 20 December 2026 on six development populations (`draw-map --seed 0`, the initial and
 cycled sections, three shares each); what they were used for is said in [`analysis-plan.md`](analysis-plan.md), sections 3
-and 9, and their figures are not reported on this page. Whether a method holds the truth as often as it claims is
-scored by the final run. The command is tested on built populations (`tests/test_coverage.py`).
+and 9, and their figures are not reported on this page. Whether a method holds the truth as often as it claims was
+scored by the final run on twelve other populations; the result is under "Result of Prediction 1" below. The
+command is tested on built populations (`tests/test_coverage.py`).
 
 ## How the counts of Prediction 1 are pooled and what passes
 
@@ -307,15 +308,136 @@ writes `prediction-1.json` through the recorder and prints one line for each sha
 - **Tables.** `errorbudget prediction-1-tables` writes the tables of the result as Markdown from
   `prediction-1.json` and nothing else, as `result-tables` does for the image-quality pages; no figure is typed.
 
-The command is tested on built count files (`tests/test_prediction1.py`); it has not been run on the
-recorded counts, and this page gives no result.
+The command is tested on built count files (`tests/test_prediction1.py`). It was run once on the twelve
+recorded counts on 20 December 2026; the result is in the next section.
+
+## Result of Prediction 1
+
+**Prediction 1 is not met: 2 of the 3 shares pass.** The corrected range held the true total in 92% to 98%
+of repeats at all three shares. The uncorrected range held it in less than 80% at two of them, 0.0025 and
+0.01, and in 88.8% at the share 0.0005: the share 0.0005 fails, on the uncorrected half.
+
+**Where it comes from.** One run, `errorbudget prediction-1`, at commit `46f8be9`, exit code 0, working tree
+clean at the start and at the end, started on 20 December 2026 at 14:40:07 and ended at 14:40:19 (laptop time).
+Its output is `results/prediction-1.json`; its run record is `results/runs/p1-score.run.json`. It pools the
+twelve recorded counts by the rule of [`analysis-plan.md`](analysis-plan.md), section 3, point 6: the pass marks
+are 92% to 98% for the corrected range (both ends included) and below 80% for the uncorrected one, and the
+prediction is met only if all three shares pass. Both files are outside Git, like all results. The scoring was
+made once and has not been repeated.
+
+### Scored: pooled at each share
+
+Source: `result.scored.shares[].pooled` in `results/prediction-1.json`; each row pools four files (two sections
+and two population seeds, 2,000 repeats each). **Scoring.**
+
+<!-- table: prediction 1, scored, pooled at each share -->
+| Share | Repeats | Corrected holds | Corrected share | Corrected no range | Corrected unbounded | Uncorrected holds | Uncorrected share | Uncorrected no range | Uncorrected unbounded | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.0005 | 8000 | 7604 | 95.1% | 179 | 0 | 7101 | 88.8% | 381 | 1 | no (uncorrected) |
+| 0.0025 | 8000 | 7710 | 96.4% | 0 | 0 | 5512 | 68.9% | 1 | 0 | yes |
+| 0.01 | 8000 | 7703 | 96.3% | 0 | 0 | 1845 | 23.1% | 0 | 0 | yes |
+| Prediction 1 |  |  |  |  |  |  |  |  |  | not met |
+<!-- end table -->
+
+At the share 0.0005 the corrected range held the true total in 7604 of 8000 repeats (95.1%) and the uncorrected
+range in 7101 (88.8%); at 0.0025 in 7710 (96.4%) and 5512 (68.9%); at 0.01 in 7703 (96.3%) and 1845 (23.1%).
+The corrected share is inside 92% to 98% at all three shares. The uncorrected share is below 80% at 0.0025 and
+at 0.01 and is not below 80% at 0.0005.
+
+**Repeats with no range.** A repeat with no range counts as not holding the truth. The corrected range gave none
+in 179 of the 8000 repeats at the share 0.0005 and in none at the other two shares. The uncorrected range gave
+none in 381 repeats at 0.0005, in 1 at 0.0025 and in none at 0.01. No corrected range had no upper end; one
+uncorrected range at 0.0005 had none.
+
+### Scored: each file and the width of its range
+
+Source: `result.scored.shares[].files` in the same file. **Scoring, with the width beside every share.** A file
+holds only its own median width of the range over the true total, so the widths cannot be pooled and each is
+shown; a width of 7.43 means a range 7.43 times as wide as the true total.
+
+<!-- table: prediction 1, scored, each file -->
+| Share | Section | Population seed | Corrected holds | Corrected share | Corrected median width over the truth | Uncorrected holds | Uncorrected share | Uncorrected median width over the truth |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.0005 | initial | 1 | 1924 of 2000 | 96.2% | 7.43 | 1816 of 2000 | 90.8% | 19.69 |
+| 0.0005 | initial | 2 | 1928 of 2000 | 96.4% | 8.59 | 1804 of 2000 | 90.2% | 25.66 |
+| 0.0005 | cycled | 1 | 1877 of 2000 | 93.9% | 16.45 | 1760 of 2000 | 88.0% | 37.97 |
+| 0.0005 | cycled | 2 | 1875 of 2000 | 93.8% | 15.00 | 1721 of 2000 | 86.1% | 34.01 |
+| 0.0025 | initial | 1 | 1941 of 2000 | 97.1% | 1.67 | 1183 of 2000 | 59.2% | 3.76 |
+| 0.0025 | initial | 2 | 1925 of 2000 | 96.3% | 1.66 | 1183 of 2000 | 59.2% | 3.96 |
+| 0.0025 | cycled | 1 | 1926 of 2000 | 96.3% | 2.95 | 1580 of 2000 | 79.0% | 5.77 |
+| 0.0025 | cycled | 2 | 1918 of 2000 | 95.9% | 2.93 | 1566 of 2000 | 78.3% | 6.03 |
+| 0.01 | initial | 1 | 1928 of 2000 | 96.4% | 0.79 | 245 of 2000 | 12.3% | 1.86 |
+| 0.01 | initial | 2 | 1918 of 2000 | 95.9% | 0.82 | 350 of 2000 | 17.5% | 1.88 |
+| 0.01 | cycled | 1 | 1938 of 2000 | 96.9% | 0.76 | 644 of 2000 | 32.2% | 1.65 |
+| 0.01 | cycled | 2 | 1919 of 2000 | 96.0% | 0.78 | 606 of 2000 | 30.3% | 1.59 |
+<!-- end table -->
+
+At the share 0.0005 the median width of the corrected range over the true total is 7.43 to 16.45 in the four
+files and that of the uncorrected range 19.69 to 37.97; at 0.0025 they are 1.66 to 2.95 and 3.76 to 6.03; at
+0.01 they are 0.76 to 0.82 and 1.59 to 1.88. In every file the uncorrected range is wider than the corrected
+one.
+
+### Beside the score, not scoring
+
+Source: `result.beside` in the same file. These two tables judge nothing and cannot change the verdict: each
+section alone, and the other settings the plan shows beside the score (`--k 1`, the methods `t` and
+`rescaled-bootstrap`, 20 crops and 40 crops).
+
+<!-- table: prediction 1, beside, each section alone -->
+| Share | Section | Files | Repeats | Corrected holds | Corrected share | Uncorrected holds | Uncorrected share | Corrected median width of each file |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.0005 | initial | 2 | 4000 | 3852 | 96.3% | 3620 | 90.5% | 7.43, 8.59 |
+| 0.0005 | cycled | 2 | 4000 | 3752 | 93.8% | 3481 | 87.0% | 16.45, 15.00 |
+| 0.0025 | initial | 2 | 4000 | 3866 | 96.7% | 2366 | 59.2% | 1.67, 1.66 |
+| 0.0025 | cycled | 2 | 4000 | 3844 | 96.1% | 3146 | 78.7% | 2.95, 2.93 |
+| 0.01 | initial | 2 | 4000 | 3846 | 96.2% | 595 | 14.9% | 0.79, 0.82 |
+| 0.01 | cycled | 2 | 4000 | 3857 | 96.4% | 1250 | 31.3% | 0.76, 0.78 |
+<!-- end table -->
+
+<!-- table: prediction 1, beside, other settings -->
+| Settings | Share | Files | Repeats | Corrected holds | Corrected share | Corrected no range | Corrected unbounded | Uncorrected holds | Uncorrected share | Corrected median width of each file |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| k 1 | 0.0005 | 4 of 4 | 8000 | 5823 | 72.8% | 1008 | 7 | 7101 | 88.8% | 11.55, 14.80, 12.48, 18.81 |
+| k 1 | 0.0025 | 4 of 4 | 8000 | 7569 | 94.6% | 40 | 1 | 5512 | 68.9% | 2.65, 2.92, 3.12, 3.41 |
+| k 1 | 0.01 | 4 of 4 | 8000 | 7765 | 97.1% | 0 | 0 | 1845 | 23.1% | 1.27, 1.26, 1.02, 0.98 |
+| method t | 0.0005 | 4 of 4 | 8000 | 6911 | 86.4% | 179 | 0 | 7285 | 91.1% | 3.81, 3.97, 4.76, 5.58 |
+| method t | 0.0025 | 4 of 4 | 8000 | 7579 | 94.7% | 0 | 0 | 6918 | 86.5% | 1.51, 1.48, 2.30, 2.26 |
+| method t | 0.01 | 4 of 4 | 8000 | 7700 | 96.3% | 0 | 0 | 3219 | 40.2% | 0.77, 0.80, 0.75, 0.76 |
+| method rescaled-bootstrap | 0.0005 | 4 of 4 | 8000 | 5688 | 71.1% | 179 | 0 | 6221 | 77.8% | 1.53, 1.71, 1.70, 1.96 |
+| method rescaled-bootstrap | 0.0025 | 4 of 4 | 8000 | 6748 | 84.4% | 0 | 0 | 4625 | 57.8% | 0.93, 0.91, 1.12, 1.13 |
+| method rescaled-bootstrap | 0.01 | 4 of 4 | 8000 | 7069 | 88.4% | 0 | 0 | 1148 | 14.4% | 0.50, 0.50, 0.52, 0.52 |
+| 20 crops | 0.0005 | 4 of 4 | 8000 | 7458 | 93.2% | 4 | 0 | 6187 | 77.3% | 1.89, 1.94, 3.48, 3.24 |
+| 20 crops | 0.0025 | 4 of 4 | 8000 | 7554 | 94.4% | 0 | 0 | 3127 | 39.1% | 0.85, 0.88, 1.20, 1.17 |
+| 20 crops | 0.01 | 4 of 4 | 8000 | 7631 | 95.4% | 0 | 0 | 725 | 9.1% | 0.39, 0.40, 0.42, 0.43 |
+| 40 crops | 0.0005 | 4 of 4 | 8000 | 7501 | 93.8% | 0 | 0 | 4690 | 58.6% | 1.13, 1.22, 2.01, 1.62 |
+| 40 crops | 0.0025 | 4 of 4 | 8000 | 7619 | 95.2% | 0 | 0 | 646 | 8.1% | 0.54, 0.53, 0.78, 0.70 |
+| 40 crops | 0.01 | 4 of 4 | 8000 | 7647 | 95.6% | 0 | 0 | 81 | 1.0% | 0.25, 0.26, 0.29, 0.28 |
+<!-- end table -->
+
+### What had been seen, and a population made twice
+
+**What had been seen when the rule was fixed.** The rule was written before any population of drawn cracks
+existed; the development figures, read afterwards, had forecast "not met" under either form of the estimate,
+and the form `--k 0` was chosen after those figures were known
+([`analysis-plan.md`](analysis-plan.md#9-what-had-been-seen-when-these-rules-were-fixed), section 9).
+
+**One population and its counts were made twice (20 December 2026).** The first run that drew the population
+`draw-map-cycled-0.0005-seed2.json` (`p1-draw-cycled-0.0005-seed2`) could not have its record written: its run
+record stays at "started", with no end and no exit code. The first run of the eighteen counts of that
+population (`p1-cover-cycled-0.0005-seed2`) stopped at once with exit code 1 because the draw's record had not
+finished. The population and its eighteen counts were then made again (`p1-draw-cycled-0.0005-seed2-again` and
+`p1-cover-cycled-0.0005-seed2-again`, both exit code 0). The two populations have the same recorded content hash,
+the `output_sha256` field of both files, `a18e9ec2eca6c4a4b0f5b76b6a21e8f0eaff350efeb9fb482f6fa49665ffbd06`; the
+first is kept under its time-stamped name, `draw-map-cycled-0.0005-seed2.20261220T125935+0800.json`.
+
 ## Choosing guided against at random, on the published labels
 
 `errorbudget label-draws <section> --crops N --k K --method M --repeats R --seed S` repeats the draw of
 crops many times on one section's published labels, once by the guided choice and once at random, and works out the corrected
 total and its 95% range every time. It is written (`src/errorbudget/published.py`, `choose.py`) and tested on built
-sections only; it has been run on no real label except the counts-only listing described below. The analysis plan ([`analysis-plan.md`](analysis-plan.md), sections 5 and 7)
-fixes how it is scored; the scoring belongs to the final run.
+sections; it was run on the published labels of the three sections on 20 December 2026, with `--k 0` and with `--k 1`
+(six files), and the results are under "Result of Prediction 3 and the corrected totals" below. The analysis plan ([`analysis-plan.md`](analysis-plan.md), sections 5 and 7)
+fixes how it is scored.
 
 **What is drawn from what.** The population of a section is the set of its crops that `crops.frame(section, 256)` gives in the top
 coating, that lie wholly within rows 320 to 1,536, and that a labelled tile holds whole (the first tile in the order of the tile
@@ -350,8 +472,8 @@ often is not an unqualified gain, and the score says so in the same sentence.
 the open class, at 10 crops in the initial section, 11 in the cycled and 10 in the stored, with `--k 0`, the `log-t` range, 2,000 repeats and
 seed 1, one run for each section, made with the cut quantiles and the allocation above. It is met when the guided way is narrower in at least 2 of the 3
 sections, and it says which sections, both medians in each, and how often each range held the published total. Other classes, other numbers of crops, `--k 1`
-and the other methods are computed and shown beside; they never enter the score. Any other run is refused with the reason. Nothing is scored by writing this code:
-the score is made once, by the final run, from a clean commit.
+and the other methods are computed and shown beside; they never enter the score. Any other run is refused with the reason. Prediction 3 was scored once,
+on 20 December 2026, from the three `--k 0` files; the result is under "Result of Prediction 3 and the corrected totals" below.
 
 **Corrected totals and verdicts between sections.** From the first repeat (repeat 0 of seed 1) a run gives the corrected total and its range as
 a user with that many labelled crops would have got it, and over all repeats how often the range holds the published total and the median width over that total.
@@ -366,6 +488,195 @@ the result as Markdown, from the results file, so that no figure is typed onto a
 **The listing.** `errorbudget label-draws <section> --layout-only` reads the real crops, tiles and map and prints counts only: the number of crops in the set, the number in each
 group, the crops each group would take at the section's own number of crops and at 20, 40 and 80, and whether every label and model value is a finite number
 at or above zero. It computes and writes no area, total, share or range.
+
+## Result of Prediction 3 and the corrected totals
+
+**Prediction 3 is not met: the guided choice gave the narrower range for open cracks in 1 of the 3 sections
+(cycled); 2 were needed** (corrected towards the dataset's published labels, not towards the truth).
+
+**Where it comes from.** One run, `errorbudget section-verdicts` on the three `label-draws` files of the three
+sections (`--k 0`, the `log-t` range, 2,000 repeats, seed 1; the files are named in the `files` field), at commit
+`4dbf3b2`, exit code 0, working tree clean at the start and at the end, started on 20 December 2026 at 12:57:52
+and ended at 12:58:01 (laptop time). Its output is `results/section-verdicts-k0-log-t-initial-cycled-stored.json`;
+its run record is `results/runs/p3-verdicts-k0.run.json`. The example costs given to it, 20 for a wrong accept,
+5 for a wrong reject and 1 for more imaging, are assumptions, and they enter no score. The same command on the
+three `--k 1` files (run records `results/runs/p3-verdicts-k1.run.json`, 12:58:22 to 12:58:32, the same commit)
+wrote `results/section-verdicts-k1-log-t-initial-cycled-stored.json`, shown beside and not scoring: its
+Prediction 3 table says "Not scored". Both files are outside Git, like all results.
+
+### Scored: guided against random choice, open cracks
+
+Source: `result.prediction_3` in the `--k 0` file. The widths are the median widths of the 95% range in pixels,
+as the file gives them. **Scoring.**
+
+<!-- table: prediction 3, open cracks -->
+| Section | Crops | Guided median width (pixels) | Random median width (pixels) | Guided narrower | Guided range holds the published total | Random range holds the published total |
+| --- | --- | --- | --- | --- | --- | --- |
+| initial | 10 | 640,672,127 | 259,679 | no | 75.3% | 54.6% |
+| cycled | 11 | 366,497 | 406,392 | yes | 93.7% | 83.0% |
+| stored | 10 | 812,228 | 598,151 | no | 83.2% | 47.3% |
+
+Prediction 3 is not met: the guided choice has the narrower range for open cracks in 1 of 3 sections (cycled); 2 are needed (corrected towards the dataset's published labels, not towards the truth).
+<!-- end table -->
+
+In the initial section (10 crops) the guided range had a median width of 640,672,127 pixels and the random
+range 259,679: the guided range is not narrower. It held the published total in 75.3% of the 2,000 repeats and
+the random range in 54.6%. In the cycled section (11 crops) the widths were 366,497 and 406,392 pixels: the guided
+range is narrower, and it held the published total in 93.7% of repeats and the random range in 83.0%. In the
+stored section (10 crops) the widths were 812,228 and 598,151 pixels: the guided range is not narrower, and it
+held the published total in 83.2% of repeats and the random range in 47.3%.
+
+**How often the guided choice gave no range.** In the field `share_no_range` of the guided run for open cracks at
+each section's own number of crops: 0.232 of the repeats in the initial section, 0 in the cycled section and
+0.1635 in the stored section. In the first draw of the initial section the open class gave an estimate of 0
+and no range (corrected towards the dataset's published labels, not towards the truth).
+
+**What had been seen when the rule was fixed.** The sampling plan's table of 19 December (`results/plan.json`)
+held the predicted spread under guided and under random choice, with the model's own marks standing in for
+labels, and the design was chosen by it, so on those marks the guided choice wins by construction; what the score
+reads (open cracks, the published labels, guided against random) had not been computed
+([`analysis-plan.md`](analysis-plan.md#9-what-had-been-seen-when-these-rules-were-fixed), section 9).
+
+### The corrected totals
+
+Source: `result.corrected_totals` in the `--k 0` file. A row is one section, one crack class and one number of
+crops (the section's own, then 20, 40 and 80). The corrected total and its range are from the first draw (repeat
+0 of seed 1), as a user with that many labelled crops would have got them; the last two columns are over the 2,000
+repeats. **Every corrected number below is corrected towards the dataset's published labels, not towards the
+truth.**
+
+<!-- table: corrected totals, as one draw and over the repeats -->
+| Section | Crack class | Crops | Published total (pixels) | Corrected total, first draw (pixels) | 95% range, first draw | Range holds the published total | Median width over the published total |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| initial | in-grain | 10 | 29,976 | 14,763 | 4,087 to 53,333 | 97.2% | 5.01 |
+| initial | hairline | 10 | 109,564 | 78,477 | 63,368 to 97,188 | 97.5% | 1.77 |
+| initial | open | 10 | 19,800 | 0 | no range | 75.3% | 32357.18 |
+| initial | all classes | 10 | 158,812 | 92,799 | 76,571 to 112,466 | 97.0% | 1.37 |
+| initial | in-grain | 20 | 29,976 | 18,948 | 8,844 to 40,596 | 94.5% | 1.75 |
+| initial | hairline | 20 | 109,564 | 102,495 | 79,046 to 132,900 | 94.6% | 0.75 |
+| initial | open | 20 | 19,800 | 29,070 | 8,771 to 96,352 | 88.9% | 3.97 |
+| initial | all classes | 20 | 158,812 | 150,513 | 109,589 to 206,720 | 94.4% | 0.65 |
+| initial | in-grain | 40 | 29,976 | 26,459 | 15,849 to 44,171 | 93.5% | 1.06 |
+| initial | hairline | 40 | 109,564 | 113,533 | 92,634 to 139,146 | 94.3% | 0.45 |
+| initial | open | 40 | 19,800 | 26,710 | 12,699 to 56,182 | 94.2% | 1.96 |
+| initial | all classes | 40 | 158,812 | 166,517 | 138,097 to 200,786 | 94.6% | 0.39 |
+| initial | in-grain | 80 | 29,976 | 26,793 | 19,621 to 36,587 | 92.8% | 0.65 |
+| initial | hairline | 80 | 109,564 | 103,560 | 92,570 to 115,856 | 93.2% | 0.25 |
+| initial | open | 80 | 19,800 | 17,213 | 13,695 to 21,635 | 85.4% | 0.62 |
+| initial | all classes | 80 | 158,812 | 146,510 | 133,280 to 161,053 | 92.8% | 0.22 |
+| cycled | in-grain | 11 | 60,352 | 70,611 | 36,906 to 135,096 | 97.0% | 3.31 |
+| cycled | hairline | 11 | 94,534 | 76,874 | 46,245 to 127,788 | 96.3% | 2.13 |
+| cycled | open | 11 | 88,889 | 57,859 | 19,822 to 168,886 | 93.7% | 4.12 |
+| cycled | all classes | 11 | 243,263 | 204,545 | 146,703 to 285,191 | 91.9% | 1.63 |
+| cycled | in-grain | 20 | 60,352 | 52,866 | 33,851 to 82,561 | 94.8% | 1.44 |
+| cycled | hairline | 20 | 94,534 | 79,282 | 45,221 to 138,998 | 95.2% | 1.12 |
+| cycled | open | 20 | 88,889 | 117,292 | 65,568 to 209,820 | 85.3% | 2.34 |
+| cycled | all classes | 20 | 243,263 | 249,167 | 184,794 to 335,963 | 93.0% | 0.97 |
+| cycled | in-grain | 40 | 60,352 | 42,965 | 30,864 to 59,811 | 92.0% | 0.91 |
+| cycled | hairline | 40 | 94,534 | 75,957 | 55,377 to 104,186 | 94.7% | 0.68 |
+| cycled | open | 40 | 88,889 | 109,108 | 47,681 to 249,672 | 86.7% | 1.33 |
+| cycled | all classes | 40 | 243,263 | 227,567 | 158,468 to 326,797 | 92.7% | 0.57 |
+| cycled | in-grain | 80 | 60,352 | 58,336 | 43,438 to 78,345 | 92.1% | 0.54 |
+| cycled | hairline | 80 | 94,534 | 82,827 | 62,374 to 109,985 | 92.1% | 0.34 |
+| cycled | open | 80 | 88,889 | 88,641 | 65,318 to 120,291 | 93.2% | 0.60 |
+| cycled | all classes | 80 | 243,263 | 229,141 | 192,336 to 272,989 | 93.8% | 0.28 |
+| stored | in-grain | 10 | 52,076 | 51,655 | 5,562 to 479,730 | 96.4% | 3.66 |
+| stored | hairline | 10 | 77,224 | 89,009 | 21,032 to 376,690 | 97.5% | 2.49 |
+| stored | open | 10 | 23,864 | 23,488 | 420 to 1,314,554 | 83.2% | 34.04 |
+| stored | all classes | 10 | 152,904 | 164,088 | 94,925 to 283,644 | 96.4% | 1.38 |
+| stored | in-grain | 20 | 52,076 | 62,398 | 31,330 to 124,272 | 95.3% | 1.60 |
+| stored | hairline | 20 | 77,224 | 60,527 | 32,190 to 113,809 | 95.2% | 1.15 |
+| stored | open | 20 | 23,864 | 14,283 | 6,137 to 33,241 | 92.3% | 1.79 |
+| stored | all classes | 20 | 152,904 | 137,165 | 101,496 to 185,368 | 94.6% | 0.71 |
+| stored | in-grain | 40 | 52,076 | 43,016 | 28,543 to 64,829 | 96.0% | 0.86 |
+| stored | hairline | 40 | 77,224 | 87,504 | 64,202 to 119,264 | 94.4% | 0.65 |
+| stored | open | 40 | 23,864 | 54,571 | 17,668 to 168,549 | 74.4% | 1.31 |
+| stored | all classes | 40 | 152,904 | 184,926 | 127,811 to 267,564 | 94.0% | 0.43 |
+| stored | in-grain | 80 | 52,076 | 62,723 | 51,240 to 76,779 | 95.3% | 0.44 |
+| stored | hairline | 80 | 77,224 | 85,030 | 70,962 to 101,887 | 94.8% | 0.33 |
+| stored | open | 80 | 23,864 | 16,838 | 13,628 to 20,803 | 81.0% | 0.87 |
+| stored | all classes | 80 | 152,904 | 164,173 | 149,413 to 180,392 | 94.2% | 0.22 |
+
+Every corrected number is corrected towards the dataset's published labels, not towards the truth. k = 0, range log-t.
+<!-- end table -->
+
+At each section's own number of crops, the range for all classes together held the published total in 97.0% of
+the 2,000 repeats in the initial section, 91.9% in the cycled section and 96.4% in the stored section (corrected
+towards the dataset's published labels, not towards the truth).
+
+**A rule that decides many labels (20 December 2026, as in the note after the tag of the analysis plan).** Where
+two labelled tiles hold the same crop, the first tile in the dataset's order is read. A check on counts, not
+recorded in a results file, found crops held by two tiles for which the second tile reads the same pixels
+differently, so this rule decides labels; no figure of that check is given here because none is recorded. It is
+the same kind of disagreement as the 123 places where the dataset's own tiles were drawn twice
+([`data.md`](data.md)), which the analysis plan (section 8, point 4) names "the dataset's own repeat".
+
+### Beside the score: the same with `--k 1`
+
+Source: the `--k 1` file, by the same command, `errorbudget label-tables`. These tables do not score. The marker of
+each ends with ", k 1".
+
+<!-- table: prediction 3, open cracks, k 1 -->
+Not scored: no run of the initial section with k 0 and the log-t range; no run of the cycled section with k 0 and the log-t range; no run of the stored section with k 0 and the log-t range.
+<!-- end table -->
+
+<!-- table: corrected totals, as one draw and over the repeats, k 1 -->
+| Section | Crack class | Crops | Published total (pixels) | Corrected total, first draw (pixels) | 95% range, first draw | Range holds the published total | Median width over the published total |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| initial | in-grain | 10 | 29,976 | 21,100 | 14,317 to 31,095 | 95.0% | 2.68 |
+| initial | hairline | 10 | 109,564 | 98,366 | 84,394 to 114,651 | 97.8% | 1.49 |
+| initial | open | 10 | 19,800 | 14,127 | no range | 78.5% | 28.56 |
+| initial | all classes | 10 | 158,812 | 132,891 | 110,322 to 160,078 | 97.3% | 1.16 |
+| initial | in-grain | 20 | 29,976 | 27,220 | 14,978 to 49,468 | 92.3% | 1.24 |
+| initial | hairline | 20 | 109,564 | 110,941 | 91,857 to 133,989 | 94.8% | 0.68 |
+| initial | open | 20 | 19,800 | 31,958 | 13,591 to 75,148 | 89.3% | 3.00 |
+| initial | all classes | 20 | 158,812 | 169,926 | 139,652 to 206,763 | 94.0% | 0.60 |
+| initial | in-grain | 40 | 29,976 | 32,888 | 22,213 to 48,694 | 90.6% | 0.87 |
+| initial | hairline | 40 | 109,564 | 115,474 | 93,637 to 142,403 | 94.2% | 0.41 |
+| initial | open | 40 | 19,800 | 26,365 | 14,989 to 46,375 | 91.2% | 1.34 |
+| initial | all classes | 40 | 158,812 | 174,379 | 148,138 to 205,269 | 94.7% | 0.35 |
+| initial | in-grain | 80 | 29,976 | 29,938 | 23,997 to 37,350 | 90.8% | 0.59 |
+| initial | hairline | 80 | 109,564 | 102,985 | 91,758 to 115,587 | 93.1% | 0.23 |
+| initial | open | 80 | 19,800 | 17,341 | 14,175 to 21,214 | 87.8% | 0.57 |
+| initial | all classes | 80 | 158,812 | 149,120 | 135,758 to 163,796 | 92.0% | 0.19 |
+| cycled | in-grain | 11 | 60,352 | 67,618 | 51,461 to 88,849 | 93.5% | 2.34 |
+| cycled | hairline | 11 | 94,534 | 85,432 | 55,873 to 130,629 | 96.0% | 1.71 |
+| cycled | open | 11 | 88,889 | 62,568 | 39,101 to 100,119 | 90.2% | 3.30 |
+| cycled | all classes | 11 | 243,263 | 215,384 | 172,186 to 269,419 | 92.1% | 1.44 |
+| cycled | in-grain | 20 | 60,352 | 55,362 | 40,435 to 75,801 | 94.4% | 1.05 |
+| cycled | hairline | 20 | 94,534 | 91,430 | 62,466 to 133,826 | 94.2% | 0.97 |
+| cycled | open | 20 | 88,889 | 105,260 | 60,110 to 184,322 | 87.8% | 1.95 |
+| cycled | all classes | 20 | 243,263 | 251,511 | 189,282 to 334,198 | 92.5% | 0.84 |
+| cycled | in-grain | 40 | 60,352 | 49,070 | 39,289 to 61,288 | 92.5% | 0.83 |
+| cycled | hairline | 40 | 94,534 | 77,330 | 56,966 to 104,974 | 94.1% | 0.60 |
+| cycled | open | 40 | 88,889 | 113,431 | 53,375 to 241,056 | 85.9% | 1.27 |
+| cycled | all classes | 40 | 243,263 | 239,351 | 170,292 to 336,414 | 91.7% | 0.54 |
+| cycled | in-grain | 80 | 60,352 | 59,940 | 45,889 to 78,294 | 90.8% | 0.49 |
+| cycled | hairline | 80 | 94,534 | 86,568 | 64,925 to 115,426 | 90.8% | 0.30 |
+| cycled | open | 80 | 88,889 | 87,865 | 65,452 to 117,955 | 93.0% | 0.57 |
+| cycled | all classes | 80 | 243,263 | 233,749 | 198,276 to 275,569 | 92.8% | 0.27 |
+| stored | in-grain | 10 | 52,076 | 31,475 | 9,807 to 101,017 | 98.0% | 1.95 |
+| stored | hairline | 10 | 77,224 | 91,974 | 26,955 to 313,828 | 98.0% | 1.50 |
+| stored | open | 10 | 23,864 | 6,316 | 8 to 4,919,172 | 85.4% | 5.61 |
+| stored | all classes | 10 | 152,904 | 129,935 | 59,480 to 283,847 | 97.2% | 1.05 |
+| stored | in-grain | 20 | 52,076 | 39,948 | 26,274 to 60,739 | 97.2% | 1.04 |
+| stored | hairline | 20 | 77,224 | 77,367 | 47,079 to 127,139 | 95.7% | 0.84 |
+| stored | open | 20 | 23,864 | 21,204 | 13,921 to 32,298 | 88.5% | 0.85 |
+| stored | all classes | 20 | 152,904 | 137,790 | 104,442 to 181,786 | 94.9% | 0.60 |
+| stored | in-grain | 40 | 52,076 | 47,236 | 37,777 to 59,065 | 95.3% | 0.60 |
+| stored | hairline | 40 | 77,224 | 84,566 | 69,540 to 102,840 | 95.2% | 0.49 |
+| stored | open | 40 | 23,864 | 54,500 | 17,742 to 167,409 | 56.0% | 0.62 |
+| stored | all classes | 40 | 152,904 | 186,174 | 130,298 to 266,013 | 93.9% | 0.36 |
+| stored | in-grain | 80 | 52,076 | 56,176 | 47,701 to 66,157 | 95.3% | 0.31 |
+| stored | hairline | 80 | 77,224 | 84,752 | 73,869 to 97,238 | 94.7% | 0.26 |
+| stored | open | 80 | 23,864 | 16,972 | 16,415 to 17,549 | 80.7% | 0.72 |
+| stored | all classes | 80 | 152,904 | 157,399 | 145,374 to 170,420 | 93.8% | 0.19 |
+
+Every corrected number is corrected towards the dataset's published labels, not towards the truth. k = 1, range log-t.
+<!-- end table -->
+
+The verdicts between sections, how many crops would settle each and the cost table, from the same two files, are on
+[`verdict.md`](verdict.md#result-the-verdicts-between-the-sections).
 
 ## Commands
 
@@ -420,6 +731,6 @@ range methods and the count (`tests/test_ranges.py`, `tests/test_coverage.py`) a
 populations only: that each gives the same estimate, the hand-worked ranges, the bootstrap's variance
 against the formula, the counter against ranges with a known share that hold the truth, and, for a
 population of normal values, that `t` holds the truth in 93% to 97% of 4,000 repeats. That any method
-holds the truth as often as it claims on a real section is not known; `coverage` was run only on the six development populations of 20 December 2026 (see its section above),
-whose figures are not reported here; the final run scores it.
-The crops of the published labels, the two ways of choosing, the score of Prediction 3, the verdicts between sections and their tables (`tests/test_published.py`, `tests/test_choose.py`) are tested on built sections, built maps and built results only; none has been run on a real label except the listing of `--layout-only`, which prints counts.
+holds the truth as often as it claims on a real section is not known; `coverage` was run on the six development populations of 20 December 2026 (see its section above),
+whose figures are not reported here, and on the twelve populations of the score of Prediction 1, whose result is under "Result of Prediction 1".
+The crops of the published labels, the two ways of choosing, the score of Prediction 3, the verdicts between sections and their tables (`tests/test_published.py`, `tests/test_choose.py`) are tested on built sections, built maps and built results only; they were run on the published labels on 20 December 2026, and the results are under "Result of Prediction 3 and the corrected totals".
