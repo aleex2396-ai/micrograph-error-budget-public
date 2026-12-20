@@ -75,6 +75,7 @@ uv run errorbudget detect stored     # does that model find drawn and real crack
 uv run errorbudget map initial       # how much of every crop of a section a trained model marks
 uv run errorbudget draw-map initial --share 0.01 --seed 0    # draw cracks to a share of the area; truth and reading per crop
 uv run errorbudget cell-timing       # time a cell model at two discharge rates
+uv run errorbudget cell-score        # every simulation of Prediction 4's rule, and its score (--loadings, --resistances: a trial)
 ```
 
 ## Licence

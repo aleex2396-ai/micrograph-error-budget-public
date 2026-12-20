@@ -137,8 +137,9 @@ with a hold, none does.
    nothing at C/3 "lands"; and a resistance between 0.5 and 1 ohm is 8 to 17 times the 60 milliohm the maker
    gives as an upper limit of the impedance at 1 kHz, a different measure from a steady resistance.
 
-The scoring of this section, and the loadings of the cell model (the model's coating thickness and loading
-cannot yet be varied), are to be added before the final run; they must do exactly this.
+The scoring of this section and the loadings of the cell model are built: `cell.loadings`, `cell.resistances`,
+`cell.lands`, `cell.holds_for_cell` and `cell.score` do exactly this, and `errorbudget cell-score` runs every
+combination and writes the table and its score (see [`failed-cell.md`](failed-cell.md)). Nothing is scored yet.
 
 ## 7. Corrected totals and verdicts on the real sections
 
