@@ -215,8 +215,12 @@ def test_every_assumed_value_is_in_the_result_with_where_it_comes_from():
         "atol",
         "resistance_ohm",
         "pybamm_version",
-        "cathode_thickness_m",
-        "cathode_areal_loading",
+        "loading_mAh_per_cm2",
+        "loading_origin",
+        "thickness_factor",
+        "positive_electrode_thickness_m",
+        "negative_electrode_thickness_m",
+        "electrode_width_m",
     ]:
         assert name in used, name
         assert sources.get(name), f"no source given for {name}"
@@ -257,26 +261,29 @@ def test_a_discharge_ended_at_once_is_reported_as_such_and_not_as_a_failure():
     assert result["capacity_delivered_Ah"] == 0.0
 
 
-def test_arguments_are_checked_and_unbuilt_cell_fields_are_refused():
+def test_arguments_are_checked_and_a_loading_that_is_not_a_number_above_zero_is_refused():
     with pytest.raises(ValueError, match="resistance"):
         cellmodel.delivered(FAST, -0.01, False)
     with pytest.raises(ValueError, match="rate"):
         cellmodel.delivered(0.0, 0.01, False)
     with pytest.raises(ValueError, match="limit"):
         cellmodel.delivered(FAST, 0.0, False, lower_limit=4.3, upper_limit=4.2)
-    thick = cellmodel.Cell(cathode_thickness_m=1e-4)
-    with pytest.raises(NotImplementedError, match="thickness"):
-        cellmodel.delivered(FAST, 0.0, False, cell=thick)
-    heavy = cellmodel.Cell(cathode_areal_loading=20.0)
-    with pytest.raises(NotImplementedError, match="loading"):
-        cellmodel.delivered(FAST, 0.0, False, cell=heavy)
+    for bad in (0.0, -1.0, float("nan"), float("inf"), True, "4"):
+        with pytest.raises(ValueError, match="loading"):
+            cellmodel.delivered(FAST, 0.0, False, cell=cellmodel.Cell(loading_mAh_per_cm2=bad))
+        with pytest.raises(ValueError, match="loading"):
+            cellmodel.discharge_voltage(
+                FAST, 0.0, 3.9, cell=cellmodel.Cell(loading_mAh_per_cm2=bad)
+            )
 
 
 def test_the_cell_is_a_frozen_description_with_the_defaults_of_the_timing_run():
     default = cellmodel.DEFAULT_CELL
     assert default == cellmodel.Cell()
     assert (default.parameter_set, default.nominal_capacity_Ah) == ("Chen2020", 3.4)
-    assert default.cathode_thickness_m is None and default.cathode_areal_loading is None
+    assert default.loading_mAh_per_cm2 is None
+    assert not hasattr(default, "cathode_thickness_m")  # the two coatings are not set apart
+    assert not hasattr(default, "cathode_areal_loading")
     with pytest.raises(dataclasses.FrozenInstanceError):
         default.nominal_capacity_Ah = 5.0  # type: ignore[misc]
 
@@ -312,3 +319,142 @@ def test_cell_timing_writes_through_the_recorder_to_the_results_folder(
     ]
     assert all(r["capacity_Ah"] > 4 for r in runs)  # the 5 Ah set, from full to 3.0 V
     assert "DFN" in capsys.readouterr().out
+
+
+# ---- Loadings: a cell's loading is its nominal capacity over its electrode area ---------------
+
+THICKNESSES = ("Positive electrode thickness [m]", "Negative electrode thickness [m]")
+
+
+def stand_in_run(monkeypatch, calls=None):
+    """Replace the solver with a finished run that holds nothing but a capacity: what is checked
+    is then what `delivered` writes down about the cell, not what the solver makes of it."""
+
+    def run(plan, resistance, reuse):
+        if calls is not None:
+            calls.append((plan, resistance))
+        return {
+            "status": "complete",
+            "converged": True,
+            "complete": True,
+            "capacity_charged_Ah": 3.3,
+            "capacity_delivered_Ah": 3.0 - resistance,
+            "steps": [],
+        }
+
+    monkeypatch.setattr(cellmodel, "_run_plan", run)
+
+
+@needs_pybamm
+def test_L1_a_cell_of_the_sets_own_loading_is_todays_default_cell():
+    own = cellmodel.own_loading()
+    assert own == pytest.approx(4.87, abs=0.01)  # 5 Ah over 1.58 m by 0.065 m, computed
+    same = cellmodel.Cell(loading_mAh_per_cm2=own)
+    default_values = cellmodel._parameter_values(cellmodel.DEFAULT_CELL)
+    same_values = cellmodel._parameter_values(same)
+    for name in (*THICKNESSES, "Electrode width [m]", "Nominal cell capacity [A.h]"):
+        assert same_values[name] == pytest.approx(default_values[name], rel=1e-12), name
+    # and the model gives the same capacity (the one comparison of two real runs: a few seconds)
+    first = cellmodel.delivered(FAST, 0.0, False)
+    second = cellmodel.delivered(FAST, 0.0, False, cell=same)
+    assert second["complete"]
+    assert second["capacity_delivered_Ah"] == pytest.approx(
+        first["capacity_delivered_Ah"], rel=2 * cellmodel.RTOL
+    )
+    assert second["used"]["thickness_factor"] == 1.0
+
+
+@needs_pybamm
+def test_L2_half_the_loading_halves_both_coatings_and_doubles_the_width(monkeypatch):
+    stand_in_run(monkeypatch)
+    own = cellmodel.own_loading()
+    plain = cellmodel.delivered(FAST, 0.0, False)["used"]
+    half = cellmodel.delivered(FAST, 0.0, False, cell=cellmodel.Cell(loading_mAh_per_cm2=own / 2))
+    used, sources = half["used"], half["sources"]
+    assert used["loading_mAh_per_cm2"] == pytest.approx(own / 2)
+    assert used["thickness_factor"] == pytest.approx(0.5)
+    assert used["positive_electrode_thickness_m"] == pytest.approx(
+        0.5 * plain["positive_electrode_thickness_m"]
+    )
+    assert used["negative_electrode_thickness_m"] == pytest.approx(
+        0.5 * plain["negative_electrode_thickness_m"]
+    )
+    assert used["electrode_width_m"] == pytest.approx(2 * plain["electrode_width_m"])
+    # nominal capacity 3.4 Ah by the definition: loading (mAh/cm2) x area (cm2) / 1000
+    area_cm2 = used["electrode_width_m"] * used["electrode_height_m"] * 1e4
+    assert used["loading_mAh_per_cm2"] * area_cm2 / 1000 == pytest.approx(3.4)
+    assert used["nominal_capacity_Ah"] == 3.4
+    assert "project's assumption" in used["loading_origin"]
+    assert "paper gives none" in used["loading_origin"]
+    for name in (
+        "loading_mAh_per_cm2",
+        "thickness_factor",
+        "positive_electrode_thickness_m",
+        "negative_electrode_thickness_m",
+        "electrode_width_m",
+        "electrode_height_m",
+    ):
+        assert sources.get(name), name
+    assert "assumption" in sources["loading_mAh_per_cm2"]
+    # nothing else of the set changed
+    assert used["lower_limit_V"] == plain["lower_limit_V"] == 2.5
+    assert used["upper_limit_V"] == plain["upper_limit_V"] == 4.2
+    # the default cell says it is the set's own loading
+    assert plain["thickness_factor"] == 1.0
+    assert plain["loading_mAh_per_cm2"] == pytest.approx(own)
+    assert "parameter set's own" in plain["loading_origin"]
+
+
+@needs_pybamm
+def test_L2_both_coatings_reach_the_model(monkeypatch):
+    own = cellmodel.own_loading()
+    values = cellmodel._parameter_values(cellmodel.Cell(loading_mAh_per_cm2=own * 0.6))
+    plain = cellmodel._parameter_values(cellmodel.DEFAULT_CELL)
+    for name in THICKNESSES:
+        assert values[name] == pytest.approx(0.6 * plain[name])
+
+
+@needs_pybamm
+def test_L8_a_cell_of_another_loading_runs_and_gives_100_at_no_added_resistance():
+    """The one real simulation of a non-default loading (a few seconds)."""
+    result = cellmodel.delivered(
+        FAST, 0.0, False, cell=cellmodel.Cell(loading_mAh_per_cm2=cellmodel.loadings()[0])
+    )
+    assert result["converged"] and result["complete"], result["status"]
+    assert result["delivered_percent_of_no_resistance"] == 100.0
+    assert result["capacity_delivered_Ah"] > 2.5  # a 3.4 Ah cell, so a real discharge
+
+
+@needs_pybamm
+def test_L_a_percentage_can_be_taken_of_a_run_already_made(monkeypatch):
+    """With the zero-resistance run given, it is not run again; the number is the same."""
+    calls: list = []
+    stand_in_run(monkeypatch, calls)
+    bare = cellmodel.delivered(FAST, 0.0, True)
+    assert len(calls) == 1
+    again = cellmodel.delivered(FAST, 0.5, True, bare=bare)
+    assert len(calls) == 2  # one more run, not two
+    assert again["delivered_percent_of_no_resistance"] == pytest.approx(100 * 2.5 / 3.0)
+    assert again["capacity_delivered_no_resistance_Ah"] == 3.0
+    other = cellmodel.delivered(SLOW, 0.0, True)
+    with pytest.raises(ValueError, match="same"):
+        cellmodel.delivered(FAST, 0.5, True, bare=other)  # not the same rate
+    with pytest.raises(ValueError, match="zero"):
+        cellmodel.delivered(FAST, 0.5, True, bare=again)  # not run with no added resistance
+
+
+# ---- Two refusals carried from the check of the cell model ------------------------------------
+
+
+@needs_pybamm
+def test_R9_an_upper_limit_above_the_sets_own_is_refused():
+    with pytest.raises(ValueError, match=r"upper limit.*4\.5.*4\.2"):
+        cellmodel.delivered(FAST, 0.0, False, upper_limit=4.5)
+
+
+@pytest.mark.parametrize("bad", [True, False])
+def test_R9_a_boolean_is_not_a_rate(bad):
+    with pytest.raises(ValueError, match="rate"):
+        cellmodel.delivered(bad, 0.0, False)
+    with pytest.raises(ValueError, match="charge_rate"):
+        cellmodel.delivered(FAST, 0.0, False, charge_rate=bad)
