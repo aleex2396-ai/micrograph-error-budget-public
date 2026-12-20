@@ -323,6 +323,75 @@ def test_2_a_git_that_cannot_be_read_is_a_failure_not_a_pass(results, tmp_path):
     assert len(part.failures) == 1 and "history" in part.failures[0]
 
 
+def superseded_folder(results: Path, old: str) -> tuple[Path, str]:
+    """`out.json` replaced by a later run: the earlier run's bytes kept as a set-aside file."""
+    recorded(results, "out", {"x": 2.5})
+    kept = "out.20261220T100000+0800.json"
+    (results / kept).write_bytes(old.encode())
+    wrote = {"path": "out.json", "sha256": hashlib.sha256(old.encode()).hexdigest()}
+    run_record(results, "first", "a" * 40, raw=[wrote], end="2026-12-20T10:00:00+08:00")
+    run_record(results, "second", "a" * 40, ["out.json"], end="2026-12-21T10:00:00+08:00")
+    return results / kept, kept
+
+
+def test_2_an_output_replaced_by_a_later_run_passes_when_its_set_aside_file_holds_the_bytes(
+    results, repo
+):
+    folder, old, _ = repo
+    _, kept = superseded_folder(results, "the earlier bytes")
+    for stem in ("first", "second"):
+        path = results / "runs" / f"{stem}.run.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["commit"] = old
+        path.write_text(json.dumps(data), encoding="utf-8")
+    part = closing.check_run_records(results, folder)
+    assert part.failures == []
+    assert part.superseded == [f"superseded: first wrote out.json, kept as {kept}"]
+    assert part.outputs == {"out.json": "second"}
+
+
+def test_2_the_same_with_the_set_aside_file_changed_by_one_byte_fails(results, repo):
+    folder, old, _ = repo
+    path, _ = superseded_folder(results, "the earlier bytes")
+    path.write_bytes(b"the earlier bytez")
+    for stem in ("first", "second"):
+        file = results / "runs" / f"{stem}.run.json"
+        data = json.loads(file.read_text(encoding="utf-8"))
+        data["commit"] = old
+        file.write_text(json.dumps(data), encoding="utf-8")
+    part = closing.check_run_records(results, folder)
+    assert len(part.failures) == 1 and "first" in part.failures[0] and part.superseded == []
+
+
+def test_2_the_same_with_no_later_record_of_that_output_fails(results, repo):
+    folder, old, _ = repo
+    superseded_folder(results, "the earlier bytes")
+    for stem in ("first", "second"):
+        file = results / "runs" / f"{stem}.run.json"
+        data = json.loads(file.read_text(encoding="utf-8"))
+        data["commit"] = old
+        if stem == "second":
+            data["end"] = "2026-12-19T10:00:00+08:00"  # not later than the first
+        file.write_text(json.dumps(data), encoding="utf-8")
+    part = closing.check_run_records(results, folder)
+    assert part.superseded == []
+    assert len(part.failures) == 1 and "first" in part.failures[0]
+    (results / "runs" / "second.run.json").unlink()  # no other record names it at all
+    assert len(closing.check_run_records(results, folder).failures) == 1
+
+
+def test_2_a_set_aside_file_of_another_output_does_not_excuse_a_mismatch(results, repo):
+    folder, old, _ = repo
+    superseded_folder(results, "the earlier bytes")
+    (results / "out.20261220T100000+0800.json").rename(results / "other.20261220T100000+0800.json")
+    for stem in ("first", "second"):
+        file = results / "runs" / f"{stem}.run.json"
+        data = json.loads(file.read_text(encoding="utf-8"))
+        data["commit"] = old
+        file.write_text(json.dumps(data), encoding="utf-8")
+    assert len(closing.check_run_records(results, folder).failures) == 1
+
+
 # ---------------------------------------------------------------- 3. tables rebuilt
 
 

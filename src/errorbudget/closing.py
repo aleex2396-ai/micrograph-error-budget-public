@@ -30,6 +30,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from functools import cache
 from pathlib import Path, PurePosixPath
 
@@ -78,6 +79,7 @@ class Part:
     first_version: list[str] = field(default_factory=list)
     not_opened: list[str] = field(default_factory=list)
     whole: int = 0
+    superseded: list[str] = field(default_factory=list)
 
 
 class Context:
@@ -204,7 +206,44 @@ class History:
         return self._known[commit]
 
 
-def _output_failures(results: Path, stem: str, record: dict, part: Part) -> list[str]:
+def _when(record: dict):
+    try:
+        return datetime.fromisoformat(record["end"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _kept_as(path: Path, wanted: str) -> str | None:
+    """The name of a file the recorder set aside from `path` (`<stem>.<end time><ext>`, with `-<n>`
+    if that name was taken: `record._set_aside`) whose SHA-256 is `wanted`."""
+    pattern = re.compile(
+        rf"{re.escape(path.stem)}\.\d{{8}}T\d{{6}}[+-]\d{{4}}(-\d+)?{re.escape(path.suffix)}"
+    )
+    for other in sorted(path.parent.glob(f"{path.stem}.*{path.suffix}")):
+        if pattern.fullmatch(other.name) and _sha256(other) == wanted:
+            return other.name
+    return None
+
+
+def _written_later(stem: str, relative: PurePosixPath, loaded: dict[str, dict]) -> bool:
+    """Whether a later finished record (by its end time) names the same output."""
+    mine = _when(loaded[stem])
+    for other, record in loaded.items():
+        later = _when(record)
+        if other == stem or mine is None or later is None or later <= mine:
+            continue
+        if record.get("status") != "finished" or record.get("exit_code") != 0:
+            continue
+        for entry in record.get("outputs", []):
+            named = entry.get("path") if isinstance(entry, dict) else None
+            if isinstance(named, str) and PurePosixPath(named.replace("\\", "/")) == relative:
+                return not entry.get("missing")
+    return False
+
+
+def _output_failures(
+    results: Path, stem: str, record: dict, part: Part, loaded: dict[str, dict]
+) -> list[str]:
     """What is wrong with the outputs of one record, and the outputs not opened or checked."""
     found: list[str] = []
     listed = record.get("outputs", [])
@@ -235,6 +274,10 @@ def _output_failures(results: Path, stem: str, record: dict, part: Part) -> list
         if not path.is_file():
             found.append(f"results/runs/{stem}.run.json: its output {where} is not there")
         elif _sha256(path) != entry["sha256"]:
+            kept = _kept_as(path, entry["sha256"])
+            if kept is not None and _written_later(stem, relative, loaded):
+                part.superseded.append(f"superseded: {stem} wrote {where}, kept as {kept}")
+                continue
             found.append(
                 f"results/runs/{stem}.run.json: its output {where} has another SHA-256 than "
                 "the one recorded, so the file was replaced or changed after the run"
@@ -299,12 +342,17 @@ def check_run_records(results: Path, repository: Path, page_texts=()) -> Part:
             found.append(
                 f"{where}: its commit {commit[:7]} is not in the history of the checked-out commit"
             )
-        found += _output_failures(Path(results), stem, record, part)
+        found += _output_failures(Path(results), stem, record, part, loaded)
         part.failures += found
         if not found:
             for entry in record.get("outputs", []):
                 if isinstance(entry, dict) and "path" in entry:
-                    part.outputs[entry["path"].replace("\\", "/")] = stem
+                    named = entry["path"].replace("\\", "/")
+                    if not any(
+                        s.startswith(f"superseded: {stem} wrote {entry['path']},")
+                        for s in part.superseded
+                    ):
+                        part.outputs[named] = stem
     return part
 
 
@@ -678,7 +726,8 @@ def _sections(report: Report) -> tuple[list[str], list[str], list[str], str]:
         f"equal to its output_sha256; {len(a.no_record)} without a record; "
         f"{len(a.set_aside)} set aside; {len(a.failures)} failed",
         f"run records: {b.count} read; {len(b.outputs)} outputs with the hash recorded; "
-        f"{len(b.pairs)} run again under a new name; {len(b.failures)} failed",
+        f"{len(b.pairs)} run again under a new name; {len(b.superseded)} outputs superseded by a "
+        f"later run; {len(b.failures)} failed",
         f"tables: {c.count - c.whole} marked blocks and {c.whole} whole pages rebuilt from the "
         f"recorded files; {len(c.failures)} failed",
         f"cited files: {d.count} names under results/ cited by the pages; {len(d.failures)} failed",
@@ -691,6 +740,7 @@ def _sections(report: Report) -> tuple[list[str], list[str], list[str], str]:
         ("outputs under a held-back folder, not opened", b.not_opened),
     ]
     notes = [f"{what} ({len(names)}): {', '.join(names)}" for what, names in listed if names]
+    notes += b.superseded
     summary = (
         f"files checked {report.files}, records checked {report.records}, "
         f"tables rebuilt {report.tables}, failures {len(report.failures)}"
