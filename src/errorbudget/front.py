@@ -97,6 +97,7 @@ def cell_table() -> str:
 def cell_caption() -> str:
     return (
         f"Capacity in amp-hours, from the dataset's paper: {PAPER}; {SUPPLEMENT}. "
+        "Fresh and stored are the paper's initial and calendar-aged cells. "
         "One cell each: a caution, not a law."
     )
 
@@ -311,6 +312,7 @@ def answer_text(files: dict) -> str:
     images could and could not tell, and the count of predictions met."""
     entries = case_entries(files["verdicts"])
     parts = []
+    same = []
     for entry in entries:
         said = case_answer(entry)
         first = entry["first_repeat"]
@@ -319,6 +321,7 @@ def answer_text(files: dict) -> str:
         if first["no_range"] is not None:
             why = " (no range: " + str(first["no_range"]).split(":")[0] + ")"
         parts.append(f"{_name(entry['class'])}, {word}{why}")
+        same.append(_percent(entry["over_repeats"]["shares"][KEY][said.answer]))
     crops = entries[0]["crops"]
     rows = predictions(files)
     met = met_count(rows)
@@ -326,6 +329,8 @@ def answer_text(files: dict) -> str:
         f"Two sections of one published dataset, the {PAIR[0]} and the {PAIR[1]}, with {crops[0]} "
         f"and {crops[1]} labelled crops and a tolerance of {_tolerance_percent()}: "
         f"{parts[0]}; {parts[1]}. "
+        f"Each answer is from the first of the {entries[0]['over_repeats']['repeats']} repeated "
+        f"draws, as the plan fixes it; {same[0]} and {same[1]} of the draws give the same answer. "
         f"All {len(rows)} predictions were scored once and {met} were met; a prediction not met "
         "is a result."
     )
@@ -345,7 +350,8 @@ def figure_caption(files: dict) -> str:
         )
     bands = ", ".join(_rounded((t - 1) * 100, 0) + "%" for t in files["verdicts"]["tolerances"])
     return (
-        f"Left: the ratio of the {PAIR[1]} section's crack total to the {PAIR[0]} section's, "
+        f"Left: from the first of the {entries[0]['over_repeats']['repeats']} draws, the ratio "
+        f"of the {PAIR[1]} section's crack total to the {PAIR[0]} section's, "
         f"per unit of area, with its 95% range, against the bands of the tolerances ({bands}); "
         "a case with no range from the first draw is named and not drawn. Right: how many of the "
         f"{entries[0]['over_repeats']['repeats']} repeated draws give each answer at "

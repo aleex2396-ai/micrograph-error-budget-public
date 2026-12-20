@@ -71,3 +71,8 @@ def test_the_pages_that_report_a_length_carry_the_note_with_these_figures():
     for page in ("docs/label-record.md",):
         text = " ".join((PAGES / page).read_text(encoding="utf-8").split())
         assert "a corrected length is 1.001 times as large in total" in text, page
+    # the front page reports no length result; its limits still name the loss and where it is shown
+    front = (PAGES / "README.md").read_text(encoding="utf-8")
+    limits = front.split("## Limits", 1)[1].split("\n## ", 1)[0]
+    assert "The length measurement loses some diagonal cracks" in limits
+    assert "(docs/checks.md)" in limits

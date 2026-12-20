@@ -9,13 +9,13 @@ that matters, or cannot tell.
 ## The answer
 
 <!-- front: answer -->
-Two sections of one published dataset, the initial and the cycled, with 10 and 11 labelled crops and a tolerance of 20%: open cracks, cannot tell (no range: total A is at or below zero); hairline cracks, cannot tell. All 4 predictions were scored once and 0 were met; a prediction not met is a result.
+Two sections of one published dataset, the initial and the cycled, with 10 and 11 labelled crops and a tolerance of 20%: open cracks, cannot tell (no range: total A is at or below zero); hairline cracks, cannot tell. Each answer is from the first of the 2000 repeated draws, as the plan fixes it; 95.1% and 97.7% of the draws give the same answer. All 4 predictions were scored once and 0 were met; a prediction not met is a result.
 <!-- end front -->
 
 ## The cell that looked fine
 
-A stored cell delivered almost nothing at a moderate rate; the paper reports no robust crack difference from
-the fresh cathodes.
+A stored cell delivered almost nothing at a moderate rate; the paper reports no robust difference in late
+grain-boundary cracking from the initial cathodes.
 
 <!-- front: cell table -->
 | Cell | C/15, Ah (share of fresh) | C/3, Ah (share of fresh) |
@@ -24,13 +24,13 @@ the fresh cathodes.
 | Cycled | 3.12 (86%) | 3.04 (86%) |
 | Stored | 2.68 (74%) | 0.15 (4%) |
 
-Capacity in amp-hours, from the dataset's paper: Tegetmeyer-Kleine and others, arXiv 2608.27162 version 2; supplement, section 'Cell, ageing, and post-mortem sample preparation'. One cell each: a caution, not a law.
+Capacity in amp-hours, from the dataset's paper: Tegetmeyer-Kleine and others, arXiv 2608.27162 version 2; supplement, section 'Cell, ageing, and post-mortem sample preparation'. Fresh and stored are the paper's initial and calendar-aged cells. One cell each: a caution, not a law.
 <!-- end front -->
 
 ![Left: ratio of crack totals with its range against the tolerance bands. Right: share of repeated draws giving each answer.](docs/figures/front-page.svg)
 
 <!-- front: figure caption -->
-Left: the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not drawn. Right: how many of the 2000 repeated draws give each answer at 20%: open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every number is corrected towards the dataset's published labels, not towards the truth.
+Left: from the first of the 2000 draws, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not drawn. Right: how many of the 2000 repeated draws give each answer at 20%: open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end front -->
 
 ## The four predictions
