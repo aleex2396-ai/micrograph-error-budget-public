@@ -4,8 +4,7 @@ Study 3 corrects a section's crack total with a few crops labelled by hand. The 
 random, more often where a model sees cracks, and labelled without knowing which section they come
 from. This page says how the picking, the hiding and the weighting back work. **The numbers that
 drive it (where the groups are cut, how many crops each section and group gets) are chosen by a
-fixed rule, described under "How the plan is chosen"; that rule has not yet been run on the real
-map files, and no result is reported here.** Only the code is written, and it is tested on built
+fixed rule, described under "How the plan is chosen"; that rule was run once on the real map files, on 19 December 2026 (`results/plan.json`), and no result is reported here.** Only the code is written, and it is tested on built
 examples.
 
 ## The frame

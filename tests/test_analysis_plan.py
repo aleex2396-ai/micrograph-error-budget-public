@@ -35,6 +35,10 @@ PINNED = [
     "at least 2 of the 3 sections",
     "92% to 98%",
     "below 80%",
+    "wholly within rows 320 to 1,536",
+    "(`plan.cuts_of` on those crops)",
+    "the nominal capacity is 3.4 Ah",
+    "at or after the tag",
 ]
 
 # Written in pieces so that this file does not hold the words it keeps off the page.
