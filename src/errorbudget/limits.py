@@ -713,7 +713,7 @@ def request_text(found: dict) -> str:
     lines += [
         "",
         "**The sections can disagree.** Cells where a section's own limit is stricter than "
-        f"the limit of the two together: {shown}." + ("" if example is None else f"; {example}."),
+        f"the limit of the two together: {shown}" + ("." if example is None else f"; {example}."),
         "",
         "**What this does not cover.** Beam energy, dose and polishing. The faults are simulated "
         "on published images, not a worse microscope. One model and one seed of the "

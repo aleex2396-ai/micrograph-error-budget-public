@@ -92,6 +92,42 @@ are lost, and anything added to the images must use the same grey levels.
 
 **Few pixels carry two classes:** 0.26% of crack pixels.
 
+## The second electrode image
+
+One NMC811 cathode cross-section from another laboratory, imaged before platinum filling (Battery Imaging Library,
+[doi 10.5281/zenodo.17176861](https://doi.org/10.5281/zenodo.17176861)), with a segmentation of it. The question asked of it here is the area of
+the pores, not cracks (see [`image-quality.md`](image-quality.md#a-second-unfamiliar-image)). `errorbudget fetch` downloads the three files into
+`data/raw/nmc811`, and `errorbudget nmc811 --layout-only` prints what they are and nothing about the pores.
+
+| File | What it is | Shape (rows by columns), type |
+|---|---|---|
+| `kint_paper_crop.tif` | the image | 2664 by 5922, 8-bit |
+| `kint_paper_crop segmented.png` | its segmentation, in three colours: `#009f4f`, `#cecece` and `#395ee3` | 2664 by 5922, RGB |
+| `KintsugiPaper-Cathode-Crop-Decurtain.tif` | another crop of the same electrode, not the same pixels, so it is read for its shape only | 3868 by 5928, 8-bit |
+
+**How the files are read** (`src/errorbudget/nmc811.py`). Each file is refused, with a sentence, unless its MD5 (the one the repository publishes), its
+shape and its type are the published ones; the segmentation is also refused unless it has the shape of the image and exactly three colours. The
+tests in `tests/test_nmc811_real.py` read the real files once and skip, with the reason, where they are not downloaded.
+
+**Which colour is which class.** The record page of the dataset (read on 20 December 2026) says nothing about the colours of the segmentation. **Proposed,
+the project's own choice, because the record is silent:** the colour whose pixels are darkest in the image is the pore. That is `#009f4f`. The two other
+colours are named only by their order of grey in the image, `dim` (`#cecece`) below `bright` (`#395ee3`); which of them is the active material and which the
+carbon binder is not said by the record and is not used. A different rule would change the pore area and everything read from it.
+
+**The pixel size is not given.** The record page gives a title, a one-sentence description, a licence and the three files, and no pixel size and no field of
+view, and the image has no resolution tag in its TIFF (a test shows it). So no size in nanometres is known for this image, and the accept-or-return check
+says so ("returned: pixel size not given").
+
+**The share of the image in each class** was made once by `errorbudget nmc811 --seed 0`, recorded on 20 December from commit `c6024e4`; the table is the one that run prints, rebuilt from `results/nmc811.json`:
+
+<!-- table: second image, class shares -->
+| Class | Share of the image |
+| --- | --- |
+| pore | 5.95% |
+| dim | 27.60% |
+| bright | 66.45% |
+<!-- end table -->
+
 ## Which pixel size
 
 The panoramas are marked 22.3 nm per pixel. The paper's supplement gives 22.28 (initial), 22.29

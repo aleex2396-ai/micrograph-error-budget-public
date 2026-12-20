@@ -696,6 +696,67 @@ full sharpness lies outside the band or does not exist; the second sets the limi
 | 4 px or wider | 42 / 42 / 42 | 64 | 45 | 64 |
 <!-- end table -->
 
+## A second, unfamiliar image
+
+Study 1 also asks that the accept-or-return check be run on an image from another laboratory, where the question is not cracks. The image is the public
+NMC811 cathode cross-section of the second dataset ([`data.md`](data.md#the-second-electrode-image)), and the question is **the area of the pores**: how much
+of the image a threshold calls pore, and how far that share moves when the image is made worse in the ways of "Other ways an image falls short". **No crack
+model reads this image**: the models need the brightness of the crack sections and were never trained on it, and the code (`src/errorbudget/nmc811.py`)
+imports none. The pore area is read here only by a threshold. Everything below is set up by built images; no figure from the real image is given on this page.
+
+**Pore share.** The share of the image that is not bright solid by the split of the data checks (`checks.bright_solid`, the first step of `checks.solid_and_thin`):
+the image smoothed by a Gaussian of 1 pixel and set against Otsu's threshold of the image. Nothing else: the closing that `checks.solid_and_thin` goes on to apply is
+not applied, and there is no smoothing beyond that one. An image of one grey level has no threshold and so no pore share.
+
+**The conditions.** The image is made worse by each of the 18 conditions of "The conditions, fixed in advance" (`degrade.apply`, one seed), and the pore share of
+the result is divided by the pore share of the untouched image. A ratio from 0.75 to 1.25, either edge included, holds. A table row gives the ratio (two decimals,
+half away from zero, a star after one outside the band), whether it holds, and the share of pixels cut off at black or white at each step, as `degrade` counts it.
+
+**Against the segmentation.** At full quality the share the threshold finds is set beside the share of pore in the dataset's own segmentation, with the Dice score
+of the two (`checks.dice`). It is the only check that the threshold finds the pores at all, and it is reported whatever it shows.
+
+**Accept or return.** The accept-or-return check of the next section (`accept.measure`, `accept.read_limits` and `accept.verdict`, not a copy of them) is run on
+the image against the limits file made for cracks. The first line of its output says so: "checked against limits made for crack measurement on another
+laboratory's images". With no pixel size the verdict is "returned: pixel size not given", and that is a result, not a failure of the check.
+
+**Choices of the project** (proposed, the project's own choice; each is built as written).
+
+- *Which colour is the pore.* The darkest in the image, because the record does not say ([`data.md`](data.md#the-second-electrode-image)). The alternative is to stop and ask.
+- *The limits.* The image is checked against the crack limits as they are. The alternative, a set of limits for pore area read from this table, would be set on the
+  same image it then judges.
+- *Coarsening.* The pixel size of this image is not known, so "coarsening to 45 nm" in the two pairs that coarsen cannot be turned into a factor from its own pixel.
+  It becomes a factor of 2, which is about 45 nm over 22.3 nm, the pixel of the crack sections; the result names the factor. The alternative is to leave those two pairs out.
+
+**How to run it.** `uv run errorbudget nmc811 --layout-only` prints what the three files are (shape, type, whether the MD5 is the published one, the colours of the
+segmentation, the pixel size or "not given") and nothing else; it writes nothing. `uv run errorbudget nmc811 --seed 0` is the one reading: it writes
+`results/nmc811.json` through the recorder, and `uv run errorbudget result-tables` makes the table below from it. It was run once, recorded on 20 December from commit `c6024e4`; what the table shows is not yet written here.
+
+<!-- table: second image, pore area under each condition -->
+| Condition | Ratio of pore share to the untouched image | Within 0.75 to 1.25 | Cut off at black or white, per step |
+| --- | --- | --- | --- |
+| `blur-0.5` | 1.00 | yes | 0.0% |
+| `blur-1` | 1.01 | yes | 0.0% |
+| `blur-2` | 1.00 | yes | 0.0% |
+| `noise-5` | 1.00 | yes | 0.3% |
+| `noise-10` | 1.00 | yes | 0.6% |
+| `noise-20` | 1.03 | yes | 1.5% |
+| `low-contrast-0.25` | 1.01 | yes | 0.0% |
+| `low-contrast-0.5` | 0.99 | yes | 0.0% |
+| `low-contrast-0.75` | 0.97 | yes | 0.0% |
+| `streaks-10` | 1.00 | yes | 0.3% |
+| `streaks-20` | 1.00 | yes | 0.6% |
+| `streaks-40` | 1.01 | yes | 1.2% |
+| `stripes-5` | 1.00 | yes | 0.3% |
+| `stripes-10` | 1.00 | yes | 0.7% |
+| `stripes-20` | 1.06 | yes | 1.6% |
+| `coarsen-45+noise-10` | 0.99 | yes | 0.0% / 0.6% |
+| `coarsen-45+blur-1` | 0.99 | yes | 0.0% / 0.0% |
+| `streaks-20+noise-10` | 1.01 | yes | 0.6% / 0.9% |
+<!-- end table -->
+
+**What this does not show.** That a threshold finds the pores of this image (only the Dice score does, once read), that the pixel size is anything in particular, or
+that the limits made for cracks mean anything for pore area. The conditions are simulated on one image, with one seed.
+
 ## Limits for imaging
 
 This derives limits for imaging from the two results above, by a rule fixed before any limit was computed. It needs no new reading by a
@@ -971,7 +1032,7 @@ alone: no label and no model is read. It prints each measurement beside its limi
 writes nothing unless `--record` is given (then `accept-<name>.json`, through the results-file writer). `uv run errorbudget accept-baseline initial cycled` measures the
 non-overlapping tiles of the named sections (images only) and writes `accept-baseline.json` through the writer; it refuses the stored section, which sets no limit
 ([`analysis-plan.md`](analysis-plan.md), section 2). **The limits are simulated** (see "Limits for imaging"), and so is everything below that rests on them: the properties were shown
-to recover the dials of `degrade.py` on built images, and **no figure from a real image is given on this page**. Neither `accept-baseline` nor `accept --record` has been run on a real section.
+to recover the dials of `degrade.py` on built images, and **no figure from a real image is given on this page**. `accept-baseline` was run once on the initial and the cycled section on 20 December 2026; `accept --record` has not been run on a real section.
 
 **What is measured** (`src/errorbudget/accept.py`; each estimator has a version, recorded with every measurement).
 
