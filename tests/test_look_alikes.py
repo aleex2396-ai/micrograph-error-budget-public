@@ -7,11 +7,12 @@ section is never read.
 
 import numpy as np
 import pytest
+from scipy import ndimage
 from test_coarse_reading import built
 from test_conditions_reading import at_native
 
-from errorbudget import cli, coarse_reading, cracks, look_alikes, paths
-from errorbudget.look_alikes import KINDS
+from errorbudget import checks, cli, coarse_reading, cracks, look_alikes, paths
+from errorbudget.look_alikes import BANDS, KINDS
 
 GAP, ENCLOSED, DEAD_END, WIDE = KINDS
 SIZE = 96
@@ -260,6 +261,9 @@ def labelled_tiles(monkeypatch, images: dict, labels: dict, numbers=(0, 1, 32)) 
     """Tiles 0, 1 and 32 of every section, each section's image and label its own; the tile
     that does not overlap the others is tile 0."""
     built(monkeypatch, images, numbers)
+    monkeypatch.setattr(
+        cracks, "panorama", lambda section: images[section]
+    )  # a tile is a cut of it
     opened = []
 
     def mask(tile, which="assisted"):
@@ -372,12 +376,18 @@ def test_the_layout_command_prints_counts_and_nothing_else_and_records_nothing(
         raise AssertionError("the recorder was called")
 
     monkeypatch.setattr(record, "recorded", recorded)
+    monkeypatch.setattr(
+        cracks, "panorama", lambda section: np.full((1024, 1536), 7, np.uint8)
+    )  # the whole picture is built here too: no real image is read
     assert cli.main(["look-alikes", "initial", "--layout-only"]) == 0
-    assert capsys.readouterr().out == (
+    shown = capsys.readouterr()
+    assert shown.out == (
         "initial: 1 tile that does not overlap\n"
         "images that load: 1 of 1\n"
         "labels that load: 1 of 1\n"
+        "the whole picture loads: 1024 rows by 1536 columns\n"
     )
+    assert "the one dark/bright split of the whole picture took" in shown.err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -421,3 +431,403 @@ def test_the_words_of_each_kind_are_the_rules_own():
         WIDE: "wide enclosed dark region",
     }
     assert look_alikes.NEAR == 3
+
+
+# ---------------------------------------------------------------- size bands, not a smallest size
+
+
+def mixed_picture() -> np.ndarray:
+    """Three discs and a block with a cut, a dot, a hole and a few specks: every kind, and
+    features of several sizes. Its totals were given by the function before the bands were added."""
+    image = ground()
+    disc(image, 20, 20, 14)
+    image[18:23, 18:23] = DARK
+    disc(image, 20, 56, 12)
+    disc(image, 20, 84, 12)
+    block(image, 50, 90, 10, 86)
+    image[69:73, 10:40] = DARK
+    image[54:66, 50:62] = DARK
+    return image
+
+
+def by_size_of_the_pixels(found, kind: str) -> list[int]:
+    """The sizes of the features of a kind, read from its mask (a feature is a piece of eight
+    neighbours), as the check that does not use the bands."""
+    pieces, many = ndimage.label(found.masks[kind], structure=np.ones((3, 3)))
+    return sorted(np.bincount(pieces.ravel(), minlength=many + 1)[1:].tolist())
+
+
+def test_the_total_of_a_built_picture_is_what_the_function_gave_before_the_bands():
+    # worked out by the function at the head of main (a21a6ec' parent: 9b1d311), on this picture
+    found = sort_them(mixed_picture(), nothing())
+    assert counts(found) == only(gap_between_particles=1, enclosed=1, dead_end=5, wide_enclosed=1)
+    assert found.area_px == {GAP: 49, ENCLOSED: 24, DEAD_END: 125, WIDE: 132}
+    assert found.near_a_label == {"count": 0, "area_px": 0}
+
+
+def test_the_bands_of_a_built_picture_add_to_its_total_and_are_the_sizes_of_its_features():
+    found = sort_them(mixed_picture(), nothing())
+    assert set(found.bands) == set(KINDS)
+    for kind in KINDS:
+        assert list(found.bands[kind]) == list(BANDS)
+        assert sum(c["count"] for c in found.bands[kind].values()) == found.count[kind]
+        assert sum(c["area_px"] for c in found.bands[kind].values()) == found.area_px[kind]
+        sizes = by_size_of_the_pixels(found, kind)
+        for band in BANDS:  # the sizes of the mask's own pieces, sorted into the bands
+            here = [n for n in sizes if look_alikes.band_of(n) == band]
+            assert found.bands[kind][band] == {"count": len(here), "area_px": sum(here)}
+    assert by_size_of_the_pixels(found, DEAD_END) == [2, 3, 3, 3, 114]
+    assert found.bands[DEAD_END]["under_5"] == {"count": 4, "area_px": 11}
+    assert found.bands[DEAD_END]["100_and_more"] == {"count": 1, "area_px": 114}
+    assert found.bands[GAP]["20_to_99"] == {"count": 1, "area_px": 49}
+    assert found.bands[ENCLOSED]["20_to_99"] == {"count": 1, "area_px": 24}
+    assert found.bands[WIDE]["100_and_more"] == {"count": 1, "area_px": 132}
+
+
+@pytest.mark.parametrize(
+    ("size", "band"),
+    [
+        (1, "under_5"),
+        (4, "under_5"),
+        (5, "5_to_19"),
+        (19, "5_to_19"),
+        (20, "20_to_99"),
+        (99, "20_to_99"),
+        (100, "100_and_more"),
+        (123456, "100_and_more"),
+    ],
+)
+def test_the_four_bands_are_under_5_5_to_19_20_to_99_and_100_and_more(size, band):
+    assert look_alikes.band_of(size) == band
+    assert look_alikes.BANDS == ("under_5", "5_to_19", "20_to_99", "100_and_more")
+
+
+def drawn_split(kind: str, size: int) -> tuple[np.ndarray, np.ndarray]:
+    """The closed solid and the narrow dark places of a picture with one feature of `kind` of
+    exactly `size` pixels (3 or more), drawn directly: a split is a pair of boolean arrays, so a
+    feature of three pixels can be drawn, which no blurred picture would keep."""
+    width = min(size, 20)
+    closed = np.ones((40, 60), bool)
+    thin = np.zeros((40, 60), bool)
+    if kind == WIDE:  # a hole of the solid, inside it, away from the edge of the picture
+        closed[3 : 3 + size // width, 3 : 3 + width] = False
+        closed[3 + size // width, 3 : 3 + size % width] = False
+        return closed, thin
+    for place in range(size):
+        thin[3 + place // width, 3 + place % width] = True
+    closed[:, :3] = False  # the dark outside the solid, which reaches the edge of the picture
+    if kind == ENCLOSED:
+        closed[:, :3] = True
+    if kind == GAP:
+        closed[:, 3 + width :] = False  # and on the other side too
+    return closed, thin
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize(
+    ("size", "band"), [(3, "under_5"), (10, "5_to_19"), (50, "20_to_99"), (200, "100_and_more")]
+)
+def test_a_feature_of_3_10_50_or_200_pixels_lands_in_its_band_for_every_kind(kind, size, band):
+    closed, thin = drawn_split(kind, size)
+    found = look_alikes.look_alikes(
+        np.zeros(closed.shape, np.uint8), nothing_of(closed), split=(closed, thin)
+    )
+    assert found.count == only(**{kind: 1})
+    assert found.area_px == only(**{kind: size})
+    for other in BANDS:
+        assert found.bands[kind][other] == (
+            {"count": 1, "area_px": size} if other == band else {"count": 0, "area_px": 0}
+        )
+    for other in KINDS:
+        if other != kind:
+            assert all(c == {"count": 0, "area_px": 0} for c in found.bands[other].values())
+
+
+def nothing_of(picture: np.ndarray) -> np.ndarray:
+    return np.zeros((3, *picture.shape), bool)
+
+
+def test_four_features_of_one_kind_in_one_picture_are_each_in_their_own_band_and_add_to_the_total():
+    closed = np.ones((40, 60), bool)
+    thin = np.zeros((40, 60), bool)
+    row = 1
+    for size in (3, 10, 50, 200):  # a feature of each size, a blank row between
+        for place in range(size):
+            thin[row + place // 20, 1 + place % 20] = True
+        row += -(-size // 20) + 1
+    found = look_alikes.look_alikes(
+        np.zeros(closed.shape, np.uint8), nothing_of(closed), split=(closed, thin)
+    )
+    assert found.count == only(enclosed=4) and found.area_px[ENCLOSED] == 263
+    cells = found.bands[ENCLOSED]
+    assert [cells[b]["count"] for b in BANDS] == [1, 1, 1, 1]
+    assert [cells[b]["area_px"] for b in BANDS] == [3, 10, 50, 200]
+    assert sum(cells[b]["area_px"] for b in BANDS) == found.area_px[ENCLOSED]
+
+
+def test_nothing_is_left_out_of_the_count_a_speck_of_one_pixel_is_counted():
+    closed, thin = np.ones((20, 20), bool), np.zeros((20, 20), bool)
+    thin[5, 5] = thin[12, 12] = True
+    found = look_alikes.look_alikes(
+        np.zeros((20, 20), np.uint8), nothing_of(closed), split=(closed, thin)
+    )
+    assert found.count == only(enclosed=2)
+    assert found.bands[ENCLOSED]["under_5"] == {"count": 2, "area_px": 2}
+
+
+def test_a_split_that_is_not_of_the_pictures_shape_is_refused():
+    with pytest.raises(ValueError, match="split"):
+        look_alikes.look_alikes(
+            ground(), nothing(), split=(np.ones((5, 5), bool), np.zeros((5, 5), bool))
+        )
+
+
+# ---------------------------------------------------------------- one split for each section
+
+TILE_PX = 48
+
+
+def two_tile_section(monkeypatch, whole: np.ndarray, labels: np.ndarray | None = None) -> list:
+    """A section of tiles 48 pixels across, every 24 (the real proportions, 1,024 every 512), cut
+    from the picture `whole`: tiles 0 and 2 do not overlap and lie side by side, tile 1 overlaps
+    both. The labels are those of `labels` (three planes of the section's size) cut to each tile's
+    box, or none. Returns the list that records each label that is opened."""
+    monkeypatch.setattr(cracks, "TILE", TILE_PX)
+    monkeypatch.setattr(cracks, "STRIDE", TILE_PX // 2)
+    monkeypatch.setattr(
+        cracks,
+        "tiles",
+        lambda section, labels="assisted": [cracks.Tile(section, n) for n in (0, 1, 2)],
+    )
+    monkeypatch.setattr(cracks, "panorama", lambda section: whole)
+    monkeypatch.setattr(cracks, "tile_image", lambda tile, which="assisted": whole[tile.box])
+    opened = []
+
+    def mask(tile, which="assisted"):
+        opened.append(tile.number)
+        if labels is None:
+            return np.zeros((3, TILE_PX, TILE_PX), bool)
+        return labels[(slice(None), *tile.box)]
+
+    monkeypatch.setattr(cracks, "tile_mask", mask)
+    return opened
+
+
+def line_across_two_tiles() -> np.ndarray:
+    """Tiles 0 and 2 side by side (48 rows, 96 columns); a block of solid across the edge between
+    them (columns 33 to 62) and a dark cut through it, from its left edge in the first tile to its
+    right edge in the second: 4 pixels wide, 30 long, 15 in each tile."""
+    image = np.full((TILE_PX, 2 * TILE_PX), DARK, np.uint8)
+    image[6:42, 33:63] = BRIGHT
+    image[22:26, 33:63] = DARK
+    return noisy(image)
+
+
+def test_a_dark_line_touching_the_solids_edge_once_in_one_tile_and_once_in_the_next_is_a_gap(
+    monkeypatch,
+):
+    whole = line_across_two_tiles()
+    # each tile alone cuts the feature in two and counts both halves (each a gap: the rule's
+    # closing leaves a frame of wide dark 4 pixels deep at the edge of any picture, so the half
+    # that ends at the tile's edge touches it)
+    alone = [
+        look_alikes.look_alikes(whole[:, a:b], nothing_of(whole[:, a:b]))
+        for a, b in ((0, 48), (48, 96))
+    ]
+    assert [sum(found.count.values()) for found in alone] == [1, 1]
+    assert [found.bands[GAP]["20_to_99"]["count"] for found in alone] == [1, 1]  # halves of 60
+    at_native(monkeypatch, 20.0)
+    two_tile_section(monkeypatch, whole)
+    found = look_alikes.read_section("initial")
+    assert found["tiles_used"] == 2
+    assert {kind: cell["count"] for kind, cell in found["kinds"].items()} == only(
+        gap_between_particles=1
+    )
+    # its whole shape is 4 pixels by 30: the band is that of the whole feature, not of a half
+    assert found["bands"][GAP]["100_and_more"]["count"] == 1
+    assert found["bands"][GAP]["20_to_99"]["count"] == 0
+    assert found["bands"][DEAD_END]["20_to_99"]["count"] == 0
+
+
+def test_the_pixels_of_that_gap_are_cut_into_the_two_tiles_and_are_one_feature(monkeypatch):
+    whole = line_across_two_tiles()
+    two_tile_section(monkeypatch, whole)
+    masks = [
+        look_alikes.tile_kinds(cracks.Tile("initial", n), whole[cracks.Tile("initial", n).box])
+        for n in (0, 2)
+    ]
+    assert masks[0][GAP][23, 40] and masks[1][GAP][23, 5]  # a pixel of the line in each tile
+    assert (
+        masks[0].bands[GAP]["100_and_more"][23, 40] and masks[1].bands[GAP]["100_and_more"][23, 5]
+    )
+    for each in masks:
+        assert not each[DEAD_END].any()
+
+
+def tile_all_solid_next_to_tile_with_dark() -> np.ndarray:
+    """Tile 0 has dark ground and a block of solid; tile 2 is solid from edge to edge."""
+    image = np.full((TILE_PX, 2 * TILE_PX), BRIGHT, np.uint8)
+    image[:, :TILE_PX] = DARK
+    image[6:42, 6:42] = BRIGHT
+    image[22:26, 6:30] = DARK  # a cut from the block's edge: a dead end in tile 0
+    return noisy(image)
+
+
+def test_the_split_is_made_once_on_the_whole_picture_and_a_tile_all_solid_gets_its_threshold(
+    monkeypatch,
+):
+    whole = tile_all_solid_next_to_tile_with_dark()
+    solid_tile = whole[:, TILE_PX:]
+    assert solid_tile.mean() > 180  # solid from edge to edge
+    # alone, the all-solid tile has a threshold of its own, inside its noise: many features
+    assert sum(look_alikes.look_alikes(solid_tile, nothing_of(solid_tile)).count.values()) > 20
+    at_native(monkeypatch, 20.0)
+    two_tile_section(monkeypatch, whole)
+    seen = []
+    real = checks.solid_and_thin
+    monkeypatch.setattr(
+        checks, "solid_and_thin", lambda image: (seen.append(image), real(image))[1]
+    )
+    found = look_alikes.read_section("initial")
+    assert len(seen) == 1 and seen[0] is whole  # once, on the whole picture
+    kinds = [
+        look_alikes.tile_kinds(cracks.Tile("initial", n), whole[cracks.Tile("initial", n).box])
+        for n in (0, 2)
+    ]
+    # the type-change reading asks tile by tile: one more split in all, of the whole picture
+    assert len(seen) == 2 and seen[1] is whole
+    assert not any(mask.any() for mask in kinds[1].values())  # the solid tile: nothing
+    assert kinds[0][DEAD_END].any()
+    for kind in KINDS:  # what the section has, all of it is in tile 0
+        assert found["kinds"][kind]["area_px"] == int(kinds[0][kind].sum())
+    assert found["kinds"][DEAD_END]["area_px"] > 90  # the cut of 4 by 24 pixels, and a speck
+
+
+def test_the_tiles_pixels_of_each_band_add_up_to_the_sections_bands(monkeypatch):
+    whole = line_across_two_tiles()
+    at_native(monkeypatch, 20.0)
+    two_tile_section(monkeypatch, whole)
+    found = look_alikes.read_section("initial")
+    tiles = [
+        look_alikes.tile_kinds(cracks.Tile("initial", n), whole[cracks.Tile("initial", n).box])
+        for n in (0, 2)
+    ]
+    for kind in KINDS:
+        for band in BANDS:
+            pixels = sum(int(t.bands[kind][band].sum()) for t in tiles)
+            assert pixels == found["bands"][kind][band]["area_px"]
+        assert sum(int(t[kind].sum()) for t in tiles) == found["kinds"][kind]["area_px"]
+
+
+def test_the_bands_are_in_the_section_in_pixels_and_nanometres_and_add_to_the_total(monkeypatch):
+    at_native(monkeypatch, 20.0)
+    labelled_tiles(monkeypatch, {"initial": noisy(mixed_picture())}, {"initial": nothing()})
+    found = look_alikes.read_section("initial")
+    for kind in KINDS:
+        assert list(found["bands"][kind]) == list(BANDS)
+        for key in ("count", "area_px", "area_nm2"):
+            assert sum(found["bands"][kind][b][key] for b in BANDS) == found["kinds"][kind][key]
+        assert all(c["area_nm2"] == c["area_px"] * 20.0**2 for c in found["bands"][kind].values())
+    assert found["kinds"][DEAD_END]["count"] == 5
+    assert found["bands"][DEAD_END]["under_5"]["count"] == 4
+    assert found["kinds"][GAP]["area_px"] == 49  # unchanged by the bands
+
+
+def test_a_label_in_the_next_tile_is_within_3_pixels_of_a_feature_across_the_edge(monkeypatch):
+    # the line of the previous tests, but the only label is in tile 2, 2 pixels from the line's end
+    whole = line_across_two_tiles()
+    labels = np.zeros((3, TILE_PX, 2 * TILE_PX), bool)
+    labels[0, 23, 64] = True
+    at_native(monkeypatch, 20.0)
+    two_tile_section(monkeypatch, whole, labels)
+    found = look_alikes.read_section("initial")
+    assert sum(cell["count"] for cell in found["kinds"].values()) == 0
+    assert found["near_a_label"]["count"] == 1  # one feature, not two halves
+
+
+def test_the_sorting_of_a_one_tile_section_is_the_sorting_of_its_picture(monkeypatch):
+    at_native(monkeypatch, 20.0)
+    image = noisy(mixed_picture())
+    labelled_tiles(monkeypatch, {"initial": image}, {"initial": nothing()})
+    found = look_alikes.read_section("initial")
+    alone = look_alikes.look_alikes(image, nothing())
+    assert {k: c["count"] for k, c in found["kinds"].items()} == alone.count
+    assert {k: c["area_px"] for k, c in found["kinds"].items()} == alone.area_px
+
+
+def test_the_stored_section_is_refused_before_its_picture_or_any_label_is_opened(monkeypatch):
+    def opened(*args, **kwargs):
+        raise AssertionError("something of the stored section was opened")
+
+    for name in ("panorama", "tile_mask", "tile_image", "tiles"):
+        monkeypatch.setattr(cracks, name, opened)
+    monkeypatch.setattr(checks, "solid_and_thin", opened)
+    for call in (
+        lambda: look_alikes.read_section("stored"),
+        lambda: look_alikes.run(["initial", "stored"]),
+        lambda: look_alikes.tile_kinds(cracks.Tile("stored", 0), ground()),
+        lambda: look_alikes.layout("stored"),
+        lambda: look_alikes.whole_picture("stored"),
+    ):
+        with pytest.raises(ValueError, match="stored"):
+            call()
+
+
+def test_the_table_gives_each_total_with_its_four_bands_beneath_it(monkeypatch):
+    at_native(monkeypatch, 20.0)
+    labelled_tiles(monkeypatch, {"initial": noisy(mixed_picture())}, {"initial": nothing()})
+    text = look_alikes.table(look_alikes.run(["initial"]))
+    for kind in KINDS:
+        lines = text.splitlines()
+        first = next(
+            i for i, line in enumerate(lines) if line.lstrip().startswith(look_alikes.WORDS[kind])
+        )
+        for offset, band in enumerate(BANDS, start=1):
+            assert look_alikes.BAND_WORDS[band] in lines[first + offset]
+    assert "the bands add to the total" in text
+
+
+# ---------------------------------------------------------------- the type-change reading
+
+
+def marks_dark_pixels(image: np.ndarray) -> np.ndarray:
+    """A stand-in reader: every pixel under 100 is marked as in-grain, none as the other types."""
+    return np.stack([image < 100, np.zeros(image.shape, bool), np.zeros(image.shape, bool)])
+
+
+def test_the_type_change_reading_counts_the_marks_on_the_same_features_in_the_same_bands(
+    monkeypatch,
+):
+    at_native(monkeypatch, 20.0)
+    image = noisy(mixed_picture())
+    labelled_tiles(monkeypatch, {"initial": image}, {"initial": nothing()})
+    found = coarse_reading.transitions(
+        "initial", marks_dark_pixels, [], 0, pixel_nm=(), kinds=look_alikes.tile_kinds
+    )
+    look = found["look_alikes"]
+    assert look["bands"] == list(BANDS)
+    sorted_alone = look_alikes.look_alikes(image, nothing())  # the sorting, without the bands
+    dark = marks_dark_pixels(image)[0]
+    on = look["readings"]["full sharpness"]["on_by_band"]["in_grain"]
+    for kind in KINDS:
+        assert look["area_px"][kind] == sorted_alone.area_px[kind]
+        assert look["readings"]["full sharpness"]["on"]["in_grain"][kind] == int(
+            (dark & sorted_alone.masks[kind]).sum()
+        )
+        pieces, many = ndimage.label(sorted_alone.masks[kind], structure=np.ones((3, 3)))
+        sizes = np.bincount(pieces.ravel(), minlength=many + 1)
+        for band in BANDS:  # the marks on the features of this size, worked out from the masks
+            owners = [n for n in range(1, many + 1) if look_alikes.band_of(int(sizes[n])) == band]
+            assert on[kind][band] == int((dark & np.isin(pieces, owners)).sum())
+            assert look["area_px_by_band"][kind][band] == int(sizes[owners].sum())
+    assert (
+        sum(on[DEAD_END].values()) > 0
+    )  # the picture's dead ends hold marks: the counts are not all 0
+
+
+def test_the_type_change_reading_asks_for_a_tile_that_does_not_overlap_only(monkeypatch):
+    at_native(monkeypatch, 20.0)
+    image = noisy(mixed_picture())
+    labelled_tiles(monkeypatch, {"initial": image}, {"initial": nothing()})
+    with pytest.raises(ValueError, match="does not overlap"):
+        look_alikes.tile_kinds(cracks.Tile("initial", 1), image)  # tile 1 overlaps tile 0

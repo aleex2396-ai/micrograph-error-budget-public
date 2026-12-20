@@ -185,14 +185,17 @@ def main(argv: list[str] | None = None) -> int:
         "look-alikes",
         help="count the dark features that are not labelled cracks (gaps between particles, "
         "pores, pulled-out grains), sorted by a rule, from images and labels only: no model; the "
-        "stored section is refused; --layout-only prints counts of tiles only",
+        "stored section is refused; each kind is recorded as a total with four size bands "
+        "beside it, on one dark/bright split for each section; --layout-only prints counts of "
+        "tiles only",
     )
     alike.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     alike.add_argument(
         "--layout-only",
         action="store_true",
-        help="print only the number of tiles that would be read and how many images and labels "
-        "load; nothing is counted and nothing is recorded",
+        help="print only the number of tiles that would be read, how many images and labels load "
+        "and the size of the whole picture, and make the one dark/bright split once to time it "
+        "(the seconds go to the error output); nothing is counted and nothing is recorded",
     )
     tables = commands.add_parser(
         "result-tables",
@@ -635,11 +638,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.layout_only:
             try:
-                lines = [
-                    line
-                    for section in args.sections
-                    for line in look_alikes.layout_lines(look_alikes.layout(section))
-                ]
+                lines = []
+                for section in args.sections:
+                    lines += look_alikes.layout_lines(look_alikes.layout(section))
+                    whole = look_alikes.whole_picture(section)
+                    lines += look_alikes.whole_picture_lines(whole)
+                    print(look_alikes.split_words(whole), file=sys.stderr)
             except (ValueError, FileNotFoundError) as refusal:
                 print(refusal, file=sys.stderr)
                 return 1
