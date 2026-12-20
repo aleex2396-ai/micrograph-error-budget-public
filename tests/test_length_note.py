@@ -63,7 +63,7 @@ def test_the_areas_the_limits_and_the_verdict_are_the_same():
 
 def test_the_pages_that_report_a_length_carry_the_note_with_these_figures():
     figures = "1.001 times this one in each of the three sections' labels"
-    for page in ("README.md", "docs/image-quality.md", "docs/checks.md"):
+    for page in ("docs/image-quality.md", "docs/checks.md"):
         text = " ".join((PAGES / page).read_text(encoding="utf-8").split())
         assert figures in text, page
         assert "every ratio within 0.002 of" in text, page

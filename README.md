@@ -2,38 +2,59 @@
 
 **When is a number measured from electrode images good enough to decide on?**
 
-Battery teams cut an electrode open, photograph it with an electron microscope, let a model mark the
-cracks, and decide something from the total. This project measures how wrong that total can be, where the
-error comes from, and whether the decision survives it. The answer is one of three: the difference is
-real, any difference is smaller than you care about, or the images cannot tell you and this is what to
-collect next.
+Battery teams photograph a cut electrode, let a model mark the cracks, and decide from the total. This
+project measures how wrong that total can be. The answer is one of three: a real difference, no difference
+that matters, or cannot tell.
 
-**Status: foundations.** The data are fetched and checked, the labels traced to who made them, and
-cracks of known geometry can be drawn into real images. Those drawn cracks can still be told from real
-ones, which limits what they may be used for. The verdicts between the three sections, from the dataset's published
-labels, are in [`docs/verdict.md`](docs/verdict.md#result-the-verdicts-between-the-sections). Prediction 2 (crack length stays usable at coarser pixels than crack area) has been scored and is not met:
-no crack type passed, and two of three were needed.
-Note (20 December 2026): the length measurement used for this result loses the length of some diagonal cracks
-(see the row on crack length in [`docs/checks.md`](docs/checks.md)). Its size was measured on these sections on
-20 December: a corrected length gives a total crack length 1.001 times this one in each of the three sections'
-labels (`results/length-check.json`), and the same reading made with the corrected length gives every ratio
-within 0.002 of the scored ones, the same limits and the same verdict
-(`results/coarsen-read-length-2026-12-20.json`, run record `results/runs/coarsen-read-length-20261220.run.json`).
-The result of 19 December stands as scored. The tables are in
-[`docs/image-quality.md`](docs/image-quality.md#result-of-prediction-2).
-Prediction 1 (the corrected range holds the true total in 92% to 98% of repeats and the uncorrected one in less than 80%) has been scored and is not met: at the share 0.0005 the uncorrected range held it in 88.8% of repeats (7101 of 8000), which is not below 80%
-([`docs/blind-labels.md`](docs/blind-labels.md#result-of-prediction-1)).
-Prediction 3 (choosing crops where the model sees cracks gives a narrower range) has been scored and is not met: the guided choice gave the narrower range for open cracks in 1 of 3 sections, and 2 were needed
-([`docs/blind-labels.md`](docs/blind-labels.md#result-of-prediction-3-and-the-corrected-totals)).
-Prediction 4 (whether one added resistance explains the stored cell depends on how it was charged) has been scored and is not met: it holds for 0 of 20 cells under each of the two ways of charging, and 15 were needed under each
-([`docs/failed-cell.md`](docs/failed-cell.md#result-of-prediction-4)).
-The reading of the three sections under the other image conditions (simulated blur, noise, low contrast, streaks and stripes, and three pairs) is reported in
-[`docs/image-quality.md`](docs/image-quality.md#result-under-the-other-conditions); the tables of both results are written by `errorbudget result-tables`.
-The limits for imaging that follow from the two readings (provisional: the faults are simulated) are in
-[`docs/image-quality.md`](docs/image-quality.md#limits-for-imaging), and the one-page request written from them by `errorbudget imaging-request` is
-[`docs/imaging-request.md`](docs/imaging-request.md).
-Each of those limits as pixels across a typical crack is in [`docs/image-quality.md`](docs/image-quality.md#limits-as-pixels-across-a-crack); how crack types turn into each other and the look-alikes are described there too, each recorded once on 20 December from commit `cecb2e0`; each kind of look-alike is quoted as its total with four size bands beside it.
+## The answer
 
+<!-- front: answer -->
+Two sections of one published dataset, the initial and the cycled, with 10 and 11 labelled crops and a tolerance of 20%: open cracks, cannot tell (no range: total A is at or below zero); hairline cracks, cannot tell. All 4 predictions were scored once and 0 were met; a prediction not met is a result.
+<!-- end front -->
+
+## The cell that looked fine
+
+A stored cell delivered almost nothing at a moderate rate; the paper reports no robust crack difference from
+the fresh cathodes.
+
+<!-- front: cell table -->
+| Cell | C/15, Ah (share of fresh) | C/3, Ah (share of fresh) |
+| --- | --- | --- |
+| Fresh (two cells) | 3.59 and 3.68 | 3.51 and 3.53 |
+| Cycled | 3.12 (86%) | 3.04 (86%) |
+| Stored | 2.68 (74%) | 0.15 (4%) |
+
+Capacity in amp-hours, from the dataset's paper: Tegetmeyer-Kleine and others, arXiv 2608.27162 version 2; supplement, section 'Cell, ageing, and post-mortem sample preparation'. One cell each: a caution, not a law.
+<!-- end front -->
+
+![Left: ratio of crack totals with its range against the tolerance bands. Right: share of repeated draws giving each answer.](docs/figures/front-page.svg)
+
+<!-- front: figure caption -->
+Left: the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not drawn. Right: how many of the 2000 repeated draws give each answer at 20%: open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every number is corrected towards the dataset's published labels, not towards the truth.
+<!-- end front -->
+
+## The four predictions
+
+<!-- front: four predictions -->
+|  | Predicted | Pass mark | Result | The figure that says why | File, recorded step |
+| --- | --- | --- | --- | --- | --- |
+| Prediction 1 | On drawn cracks, the corrected 95% range is honest and the uncorrected one is not | corrected range holds the truth in 92% to 98% of repeats, uncorrected below 80%, at each of three rarities | not met | at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats (7101 of 8000) | `results/prediction-1.json`, `p1-score` |
+| Prediction 2 | As pixels get coarser, crack length stays usable after crack area has failed | length's limit at least 2 steps of the pixel grid beyond area's, for at least 2 of 3 crack types | not met | 0 of 3 crack types passed | `results/coarsen-read.json`, `coarsen-read-all` |
+| Prediction 3 | Choosing crops where the model sees cracks beats choosing at random | a narrower range for open cracks in at least 2 of 3 sections | not met | 1 of 3 sections narrower | `results/section-verdicts-k0-log-t-initial-cycled-stored.json`, `p3-verdicts-k0` |
+| Prediction 4 | Whether one added resistance explains the stored cell depends on how it was charged | met only if it holds for at least 15 of 20 cells under each way of charging | not met | 0 of 20 cells under own-rate and 0 of 20 cells under fixed-c3 | `results/cell-score.json`, `p4-cell-score` |
+<!-- end front -->
+
+## Limits
+
+- The faults other than pixel size are simulated.
+- The published labels are the reference, not the truth.
+- Results hold for the labelled part of the top coating only.
+- One section per condition, and one failed cell.
+- The length measurement loses some diagonal cracks (see [`docs/checks.md`](docs/checks.md)).
+
+## Pages, in the order to read them
+
+- [`docs/imaging-request.md`](docs/imaging-request.md): the one-page request for images, written from the limits found here.
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
 - [`docs/drawn-cracks.md`](docs/drawn-cracks.md): how test cracks are drawn, and how far they can be trusted.
@@ -46,12 +67,37 @@ Each of those limits as pixels across a typical crack is in [`docs/image-quality
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
 - [`docs/analysis-plan.md`](docs/analysis-plan.md): every rule by which the final run was scored and reported, fixed on 20 December 2026 before it.
 - [`docs/checks.md`](docs/checks.md): how the work is checked, and the numbers fixed before the results.
+- [`docs/commands.md`](docs/commands.md): every command, what it reads and what it writes.
 
 ## How to run
 
-The commands are in [`docs/commands.md`](docs/commands.md).
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run pytest
+uv run errorbudget front-page-text    # the answer, the cell table and the prediction table, from the results files
+uv run errorbudget front-page-figure --out front-page.svg
+```
+
+The images are fetched by a script (`uv run errorbudget fetch`) and never stored here. The trained models and
+every results file are not in the repository, so the tables are made from results files that a fresh copy does
+not have; the two commands above need them. Remaking the models needs an NVIDIA graphics card and many hours.
+All other commands are in [`docs/commands.md`](docs/commands.md).
+
+## Credits
+
+This project builds on existing work, cited in full in [`docs/related-work.md`](docs/related-work.md).
+
+- The crack dataset's authors (Tegetmeyer-Kleine and others, 2026): the images, the labels and the stored cell.
+- Furat and others (2022 and 2024): crack measurements from sharpened microscope images, with a surface estimate and a rate study.
+- Satellite mapping (Olofsson and others, 2014) and prediction-powered inference (Angelopoulos and others, 2023): correcting a mapped area with a few checked samples.
+- Dahari and others (2022): combining sharp two-dimensional images with coarser three-dimensional scans.
+- Polaron (2026): published tools that score how unfamiliar an image is to a model.
+- ImageRep (Dahari and others, 2025): the error from imaging too small an area.
+- Norris and others (2024): segmentation error carried into transport.
 
 ## Licence
 
 - Code: MIT.
-- Images and labels: CC BY 4.0, by their authors, not redistributed here. See [`docs/data.md`](docs/data.md).
+- Images and labels: Creative Commons Attribution, by their authors, not redistributed here. See [`docs/data.md`](docs/data.md).

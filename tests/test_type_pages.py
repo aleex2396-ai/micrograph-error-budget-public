@@ -151,7 +151,7 @@ def test_the_page_says_the_figure_quoted_is_the_total_with_its_four_bands_beside
     )
     assert "no sentence or table quotes a total with a band taken out or names one band" in TYPES
     assert "*Size bands, not a smallest size.*" in TYPES
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "its total with four size bands beside it" in readme
+    commands = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    assert "a total with four size bands beside it" in commands
     checks = (ROOT / "docs" / "checks.md").read_text(encoding="utf-8")
     assert "about 3 seconds" not in checks and "no band is the count" in checks
