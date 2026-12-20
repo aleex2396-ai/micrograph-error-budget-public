@@ -620,8 +620,8 @@ def _differs_words(found: dict) -> str:
 
 
 def check_file(record: dict) -> dict:
-    """The result of a finished `shifted-verdicts` file; refuses a file of another command and a file
-    whose rows with the published labels did not reproduce the recorded verdicts."""
+    """A finished `shifted-verdicts` file's result; refuses a file of another command and a file
+    that did not reproduce the recorded verdicts."""
     result = record.get("result") if isinstance(record, dict) else None
     command = str(record.get("command", "")) if isinstance(record, dict) else ""
     if record.get("exit_code") != 0 or result is None:
