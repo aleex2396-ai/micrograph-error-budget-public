@@ -836,3 +836,87 @@ def test_10_the_new_modules_need_no_pytorch():
         "errorbudget.cli; sys.exit('torch' in sys.modules)"
     )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+# ---- the page as merged: the first draw, the area of the set, the four numbers of crops ----------
+
+
+def test_the_one_draw_reported_is_the_first_of_the_repeats_of_the_seed():
+    population = following_population()
+    found = choose.compare(population, 20, 0.0, "log-t", 6, 1, keep=True)
+    group_of, take, _ = choose.guided_design(population.score, 20)
+    first, _ = coverage.one_repeat(population, group_of, take, 0.0, "log-t", [1, 0])
+    assert found["guided"]["first_repeat"]["estimate"] == first["estimate"]
+    assert found["guided"]["first_repeat"]["lower"] == first["lower"]
+    assert found["guided"]["first_repeat"]["upper"] == first["upper"]
+    assert found["guided"]["per_repeat"]["estimate"][0] == first["estimate"]
+    other, _ = coverage.one_repeat(population, group_of, take, 0.0, "log-t", [1, 1])
+    assert other["estimate"] != first["estimate"]  # the second repeat is not the one reported
+
+
+def fake_cell(estimate, se, df, repeats=5):
+    one = {"estimate": estimate, "standard_error": se, "degrees_of_freedom": df}
+    many = {key: [value * (1 + 0.05 * i) for i in range(repeats)] for key, value in one.items()}
+    return {
+        "published_total": estimate,
+        "model_total": estimate,
+        "guided": {
+            "first_repeat": {
+                **one,
+                "lower": None,
+                "upper": None,
+                "unbounded_above": False,
+                "range_status": "ok",
+            },  # fmt: skip
+            "per_repeat": many,
+            "share_holding": 0.9,
+            "median_width": 1.0,
+            "median_width_over_total": 0.1,
+            "share_no_range": 0.0,
+            "share_unbounded": 0.0,
+        },
+    }
+
+
+def fake_file(section, area, estimate, counts):
+    runs = {
+        str(n): {"crops": n, "classes": {"open": fake_cell(estimate, estimate / 10, 9.0)}}
+        for n in counts
+    }
+    return {
+        "section": section, "k": 0.0, "method": "log-t", "repeats": 5, "seed": 1,
+        "guided_rule": {"cuts_at": [0.7, 0.9], "allocation": "neyman"},
+        "population": {"area_px": area}, "runs": runs,
+    }  # fmt: skip
+
+
+COSTS = {"wrong_accept": 5.0, "wrong_reject": 2.0, "more_imaging": 0.5}
+
+
+def test_each_total_is_divided_by_the_area_of_its_sections_whole_set_of_crops():
+    files = [fake_file("initial", 1000, 100.0, (10,)), fake_file("cycled", 4000, 100.0, (11,))]
+    found = choose.between(files, COSTS)
+    (one,) = found["verdicts"]
+    by_hand = verdict.ratio_range((100 / 1000, 10 / 1000, 9.0), (100 / 4000, 10 / 4000, 9.0))
+    assert one["first_repeat"]["ratio"] == pytest.approx(0.25) == pytest.approx(by_hand.ratio)
+    assert one["first_repeat"]["lower"] == by_hand.lower  # the same totals, a quarter of the area
+
+
+def test_the_verdicts_are_made_at_each_sections_own_number_of_crops_and_at_20_40_and_80():
+    counts = {"initial": (10, 20, 40, 80), "cycled": (11, 20, 40, 80), "stored": (10, 20, 40, 80)}
+    files = [fake_file(s, 1000, 100.0, n) for s, n in counts.items()]
+    found = choose.between(files, COSTS)
+    levels = {
+        (v["sections"][0], v["sections"][1], v["level"]): v["crops"] for v in found["verdicts"]
+    }
+    assert len(levels) == 3 * 4  # three pairs, four numbers of crops
+    assert levels[("initial", "cycled", "scored")] == [10, 11]
+    assert levels[("initial", "stored", "scored")] == [10, 10]
+    assert levels[("cycled", "stored", "scored")] == [11, 10]
+    assert levels[("initial", "cycled", "40")] == [40, 40]
+    for v in found["verdicts"]:
+        assert v["over_repeats"]["repeats"] == 5  # every repeat of the run, not the first alone
+        assert set(v["over_repeats"]["shares"]) == {"1.1", "1.2", "1.3", "1.5"}
+        for shares in v["over_repeats"]["shares"].values():
+            assert sum(shares[a] for a in verdict.ANSWERS) == pytest.approx(1.0)
+        assert (v["first_repeat"]["cost_table"] is not None) == (v["level"] == "scored")
