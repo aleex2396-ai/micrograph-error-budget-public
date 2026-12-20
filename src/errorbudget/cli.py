@@ -625,6 +625,18 @@ def main(argv: list[str] | None = None) -> int:
     budget_tables.add_argument(
         "--out", help="write to this file, which must lie outside the results folder, not print"
     )
+    closing = commands.add_parser(
+        "closing-check",
+        help="the closing check: every results file against its record, every run record against "
+        "its outputs, every marked table on every page rebuilt from the recorded files, every "
+        "results file a page names; scores nothing, runs no scoring step and writes nothing into "
+        "the results folder; exit code 0 when nothing fails, 2 when anything does, 1 on an error",
+    )
+    closing.add_argument(
+        "--out",
+        help="also write the same as Markdown to this file, which must lie outside the results "
+        "folder",
+    )
     score = commands.add_parser(
         "cell-score",
         help="run every simulation of Prediction 4's rule (twenty cells, two ways of charging) and "
@@ -1406,6 +1418,10 @@ def main(argv: list[str] | None = None) -> int:
         for name in bad:
             print(f"{name}: {made[name]}", file=sys.stderr)
         return 1 if bad else 0
+    elif args.command == "closing-check":
+        from errorbudget import closing
+
+        return closing.command(args.out)
     elif args.command == "cell-timing":
         from errorbudget.cell import timing
         from errorbudget.record import recorded
