@@ -24,7 +24,7 @@ Every image goes through `errorbudget accept <image> --nm-per-px <size>` against
 | Images received and accepted | The partner's images and their pixel sizes | Which images go on and which are returned |
 | The model's reading of every accepted image | The accepted images | Whether enough accepted area was read to draw crops from |
 | Crops chosen with known odds, and labelled | The reading | That every chosen crop has its label |
-| Corrected totals and the verdict at the partner's tolerance | The labels | Decide, or follow "what to label next" (the number of crops the planner gives) and "what waiting costs" (the cost table) |
+| Corrected totals and the verdict at the partner's tolerance | The labels | Decide, or follow "what to label next" (the smallest number of crops that settles it, as in the readout's [what to label next](readout.md#what-to-label-next)) and "what waiting costs" (the cost table) |
 | The readout | The verdict | What the partner does next; see the [mock readout](readout.md) |
 
 Proposed, the project's own choice: no durations in days are given, because the project measured none for a partner's work. The alternative is the durations measured on this project's own laptop, which say nothing about a partner's microscope.
