@@ -7,8 +7,8 @@ section 3, point 6:
 
 - at each of three shares (0.0005, 0.0025, 0.01 of the area) the repeats of the two sections
   (initial and cycled) and the two population seeds (1 and 2) are pooled: 4 files of 2,000
-  repeats, 8,000 repeats. The pooled share holding the truth is the sum of the repeats that held it over the sum of
-  the repeats, never a mean of shares;
+  repeats, 8,000 repeats. The pooled share holding the truth is the sum of the repeats that held
+  it over the sum of the repeats, never a mean of shares;
 - a repeat with no range counts as not holding the truth (the file already counts it so), and a
   range with no upper end counts as holding it (the file counts it so); both are carried apart;
 - a share passes when the corrected share is from 0.92 to 0.98, both ends included, and the
@@ -19,10 +19,10 @@ section 3, point 6:
 `score` takes exactly the twelve scoring counts and refuses anything else with a sentence that names
 the file and the field. `beside` pools the other counts that the plan shows beside the score (each
 section alone, `k` = 1, the two other range methods, 20 and 40 crops) and never scores them; it
-cannot
-pool the median width over the truth, which a file holds only for its own repeats, so it shows each
-file's own. `run` is the command: it finds the files by the names `coverage` gives them, scores,
-writes `prediction-1.json` through `record.recorded`, and refuses to write it a second time.
+cannot pool the median width over the truth, which a file holds only for its own repeats, so it
+shows each file's own. `run` is the command: it finds the files by the names `coverage` gives
+them, scores, writes `prediction-1.json` through `record.recorded`, and refuses to write it a
+second time.
 
 Nothing here reads a file but the ones it is given or finds by those names in the results folder it
 is given, and nothing is written but `prediction-1.json`. The folder is taken when `run` is called,
