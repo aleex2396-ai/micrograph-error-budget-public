@@ -259,7 +259,7 @@ def test_the_spread_is_a_random_line_and_the_ratio_a_signed_bias_with_the_words_
     assert spread.samples == ratio.samples == 4  # the number of places drawn twice
     assert "measured on the cycled section's first hand labels" in spread.setting
     assert "measured on the cycled section's first hand labels" in ratio.setting
-    assert "not combined" in spread.setting
+    assert "not combined" not in spread.setting
     assert "2 with no crack of this class" in spread.source  # the places with no crack
     assert spread.name == "labelling, the dataset's own repeat"
     for measure in ALL_MEASURES:
@@ -282,53 +282,146 @@ def test_the_figures_must_have_been_measured_with_the_length_of_the_blocks():
         built(figures("2026-12-20"))
 
 
-# ------------------------------------------------------------------ test 3: shown, not combined
+# ------------------------------------------------------------------ test 3: combined, shown without
 
 
-def test_the_line_is_shown_in_the_table_in_its_own_words_and_changes_no_combined_figure():
+def squares(values):
+    return math.sqrt(sum(v * v for v in values))
+
+
+def test_by_hand_the_total_has_every_random_line_and_the_total_without_omits_the_repeat():
+    # by hand: 0.03, 0.04 and 0.12 give 0.13 (0.0009 + 0.0016 + 0.0144 = 0.0169); without it 0.05
+    lines = [
+        Line("area", "open", "first", RANDOM, 0.03, 5, "built"),
+        Line("area", "open", budget.NAME_REPEAT, RANDOM, 0.12, 4, "built", "any"),
+        Line("area", "open", "second", RANDOM, 0.04, 5, "built"),
+    ]
+    found = combine(lines)
+    assert found.value == pytest.approx(0.13, rel=1e-12)
+    assert found.without_repeat == pytest.approx(0.05, rel=1e-12)
+    assert found.random == ("first", f"{budget.NAME_REPEAT}, any", "second")
+
+
+def test_on_a_built_budget_the_total_includes_the_repeat_spread_and_the_total_without_does_not():
     with_it, without = built(figures()), built(None)
     for measure in ALL_MEASURES:
         for crack in CLASSES:
             mine = [x for x in with_it.lines if (x.measure, x.crack) == (measure, crack)]
             theirs = [x for x in without.lines if (x.measure, x.crack) == (measure, crack)]
             a, b = combine(mine), combine(theirs)
-            assert (a.value, a.words, a.random, a.bias) == (b.value, b.words, b.random, b.bias)
-            assert budget.NAME_REPEAT not in " ".join(a.random)
-            assert all(budget.NAME_REPEAT not in name for name, _ in a.bias)
-            # the random line is there, with its figure, and the total is made of the others only
+            every = [x.value for x in mine if x.kind == RANDOM]
             others = [x.value for x in mine if x.kind == RANDOM and x.name != budget.NAME_REPEAT]
-            if others:
-                assert a.value == pytest.approx(math.sqrt(sum(v * v for v in others)), rel=1e-12)
-    # the combined total is the same in the recorded result, which holds the figures as well
-    after, before = result(with_it), result(without)
+            repeated = [x for x in mine if x.kind == RANDOM and x.name == budget.NAME_REPEAT]
+            assert a.value == (pytest.approx(squares(every), rel=1e-12) if every else None)
+            assert a.without_repeat == (
+                pytest.approx(squares(others), rel=1e-12) if others else None
+            )
+            # without the line it is what a budget that was not given the line gives
+            assert a.without_repeat == b.value
+            assert any(budget.NAME_REPEAT in name for name in a.random) == bool(repeated)
+    # a hand-worked case: in_grain area, the spread is sqrt(112.5) / 23.75 = 0.4466
+    mine = [x for x in with_it.lines if (x.measure, x.crack) == ("area", "in_grain")]
+    spread = next(x for x in mine if x.name == budget.NAME_REPEAT and x.kind == RANDOM)
+    assert spread.value == pytest.approx(math.sqrt(112.5) / 23.75, rel=1e-12)
+    found = combine(mine)
+    assert found.value**2 == pytest.approx(found.without_repeat**2 + spread.value**2, rel=1e-12)
+    assert found.value > found.without_repeat > 0
+
+
+def test_the_bias_rows_are_in_neither_total_and_the_ratio_stays_listed_with_its_sign():
+    lines = [
+        Line("area", "open", "first", RANDOM, 0.03, 5, "built"),
+        Line("area", "open", budget.NAME_REPEAT, RANDOM, 0.12, 4, "built", "spread"),
+        Line("area", "open", budget.NAME_REPEAT, BIAS, -0.5, 4, "built", "ratio"),
+        Line("area", "open", "edge", BIAS, 0.25, 5, "built"),
+        Line("area", "open", "second", RANDOM, 0.04, 5, "built"),
+    ]
+    found = combine(lines)
+    assert found.value == pytest.approx(0.13, rel=1e-12)  # no 0.5 and no 0.25 in it
+    assert found.without_repeat == pytest.approx(0.05, rel=1e-12)
+    assert dict(found.bias) == {f"{budget.NAME_REPEAT}, ratio": -0.5, "edge": 0.25}
+    alone = combine(lines[2:4])
+    assert alone.value is None and alone.without_repeat is None
+    assert alone.words == "no random line measured"
+
+
+def test_with_the_line_not_measured_the_two_totals_are_equal_and_never_a_gap():
+    # a class with no crack in any place, and a budget not given the figures at all
+    found = built(figures())
+    for measure in ALL_MEASURES:
+        mine = [x for x in found.lines if (x.measure, x.crack) == (measure, "open")]
+        assert all(x.kind == NOT_MEASURED for x in mine if x.name == budget.NAME_REPEAT)
+        a = combine(mine)
+        assert a.value is not None and a.value == a.without_repeat
+    plain = result(found)
+    for measure in ALL_MEASURES:
+        one = plain["combined"][measure]["open"]
+        assert one["value"] == one["without_repeat"] is not None
+    # the table shows them equal, in the same cell text
+    for part in plain["table"].split("### ")[1:]:
+        both = [x for x in part.splitlines() if x.startswith("| combined random lines")]
+        assert len(both) == 2
+        total, without = (x.split("|")[-4:-1] for x in both)
+        assert total[2] == without[2] and "no random" not in total[2]
+    # and a budget given no figures has the one line not measured and the total of the others
     for measure in ALL_MEASURES:
         for crack in CLASSES:
-            x, y = after["combined"][measure][crack], before["combined"][measure][crack]
-            assert x["value"] == y["value"] and x["random"] == y["random"]
-            assert x["bias"] == y["bias"]
-    assert after["repeat"]["overlaps"] == 4 and before["repeat"] is None
-    text, plain = after["table"], before["table"]
-    # the combined row is the same with and without the line
-    row = lambda t, m: [x for x in t.split("### ")[m].splitlines() if "combined random" in x]  # noqa: E731
-    for m in (1, 2, 3):
-        assert row(text, m) == row(plain, m)
-    # the line has its rows, in its own words
+            mine = [x for x in built(None).lines if (x.measure, x.crack) == (measure, crack)]
+            assert combine(mine).value == combine(mine).without_repeat
+
+
+def test_the_result_and_the_table_give_both_totals_with_the_words_only_when_the_figures_are_held():
+    with_it, without = result(built(figures())), result(built(None))
+    for measure in ALL_MEASURES:
+        for crack in CLASSES:
+            x, y = with_it["combined"][measure][crack], without["combined"][measure][crack]
+            assert "without_repeat" not in y  # as the recorded budgets, which do not hold the line
+            assert x["without_repeat"] == y["value"]
+            if crack == "in_grain":
+                assert x["value"] > x["without_repeat"]
+            assert any(budget.NAME_REPEAT in name for name in x["random"]) == (crack != "open")
+    assert with_it["repeat"]["overlaps"] == 4 and without["repeat"] is None
+    text, plain = with_it["table"], without["table"]
+    # the table without the figures is what it was: no second row, no paragraph
+    assert "without the dataset's own repeat" not in plain
+    assert "Labelling, the dataset's own repeat:" not in plain
+    assert [x for x in plain.splitlines() if x.startswith("| combined random lines")] == [
+        x for x in plain.splitlines() if "combined random lines" in x
+    ]
+    # with them, each table has the total and, under it, the total without the line
+    for part in text.split("### ")[1:]:
+        rows = [x for x in part.splitlines() if x.startswith("| combined random lines")]
+        assert [x.split("|")[1].strip() for x in rows] == [
+            "combined random lines",
+            "combined random lines, without the dataset's own repeat",
+        ]
     area = text.split("### Area")[1]
     spread_row = next(x for x in area.splitlines() if "spread of two labellings" in x)
     assert spread_row.startswith("| labelling, the dataset's own repeat, spread of two labellings")
     assert "measured on the cycled section's first hand labels" in spread_row
-    assert "not combined (random) |" in spread_row
+    assert "(random) |" in spread_row and "not combined" not in spread_row
+    assert "44.7%" in spread_row  # 0.4466, in_grain, area
     ratio_row = next(x for x in area.splitlines() if "first labelling's total over" in x)
     assert "(bias)" in ratio_row and "-27.3%" in ratio_row  # 80 / 110 - 1, with its sign
-    assert "44.7%" in spread_row  # 0.4466, in_grain, area
-    # and the table says in words that it is not combined and why
+    total_row, without_row = (
+        next(x for x in area.splitlines() if x.startswith(start))
+        for start in ("| combined random lines |", "| combined random lines, without")
+    )
+    cells = lambda row: [c.strip() for c in row.split("|")[2:-1]]  # noqa: E731
+    cell = lambda value: f"{value * 100:.1f}%"  # noqa: E731
+    mine = [x for x in built(figures()).lines if (x.measure, x.crack) == ("area", "in_grain")]
+    assert cells(total_row)[0] == cell(combine(mine).value)
+    assert cells(without_row)[0] == cell(combine(mine).without_repeat)
+    assert cells(total_row)[0] != cells(without_row)[0]
+    # the words under each table: combined, the total without it, and the two reasons
     note = next(
         x for x in text.splitlines() if x.startswith("Labelling, the dataset's own repeat:")
     )
     for words in (
         "measured on the cycled section's first hand labels",
         "on 4 overlaps",
-        "not combined into the combined row",
+        "combined into the combined row like every other random line",
+        "the total without it is also shown in the row below",
         "about 11 by 23 micrometres while the other random lines are per block",
         "does not say whether a second person drew the second drawing",
         "a bias, never added in",
@@ -336,22 +429,21 @@ def test_the_line_is_shown_in_the_table_in_its_own_words_and_changes_no_combined
         "no label of this section is read for it",
     ):
         assert words in note, words
+    assert "not combined" not in note
     assert text.count("Labelling, the dataset's own repeat:") == 3  # once under each table
-    assert "Labelling, the dataset's own repeat:" not in plain
 
 
-def test_a_random_line_of_another_name_is_still_combined_and_this_one_never_is():
+def test_a_random_line_of_any_name_is_combined_and_only_the_repeat_is_left_out_of_the_other_total():
     others = [
         Line("area", "open", "first", RANDOM, 0.03, 5, "built"),
-        Line("area", "open", budget.NAME_REPEAT, RANDOM, 0.9, 4, "built", "any"),
-        Line("area", "open", budget.NAME_REPEAT, BIAS, -0.5, 4, "built", "any"),
+        Line("area", "open", budget.NAME_REPEAT, RANDOM, 0.12, 4, "built", "any"),
         Line("area", "open", "second", RANDOM, 0.04, 5, "built"),
     ]
     found = combine(others)
-    assert found.value == pytest.approx(0.05, rel=1e-12)
-    assert found.random == ("first", "second") and found.bias == ()
-    alone = combine(others[1:3])
-    assert alone.value is None and alone.words == "no random line measured"
+    assert found.random == ("first", f"{budget.NAME_REPEAT}, any", "second")
+    alone = combine(others[1:2])
+    assert alone.value == pytest.approx(0.12, rel=1e-12)
+    assert alone.without_repeat is None  # no other random line: words, never 0
 
 
 # ------------------------------------------------------------------ the two entries it changes
@@ -581,21 +673,34 @@ def test_every_field_that_existed_before_is_what_main_gave_except_the_two_entrie
     assert [x["name"] for x in before["lines"]].count(gone) == 9
     assert [x["name"] for x in new["lines"]].count(came) == (18 if given else 9)
     assert gone not in [x["name"] for x in new["lines"]]
-    # the combined figures: every field the same, but the list of names not measured
+    # the combined figures: with the line given, the total is the new one (it holds the line) and
+    # the total without the line is what main gave; every other field is the same, but the list of
+    # names not measured and the names of what went in, which now hold the line's spread and ratio
     for measure in ALL_MEASURES:
         for crack in CLASSES:
             x, y = before["combined"][measure][crack], new["combined"][measure][crack]
             assert [n for n in x.pop("not_measured") if n != gone] == [
                 n for n in y.pop("not_measured") if not n.startswith(came)
             ]
+            if given:
+                assert y.pop("without_repeat") == x["value"]
+                y["random"] = [n for n in y["random"] if not n.startswith(came)]
+                y["bias"] = [b for b in y["bias"] if not b[0].startswith(came)]
+                if y["value"] != x["value"]:
+                    assert y["value"] > x["value"]
+                    y["value"] = x["value"]
+            else:
+                assert "without_repeat" not in y
             assert x == y
-    # the table: every line of it that is not about the two entries is the same
+    # the table: every line of it that is not about the two entries or the combined rows is the same
     keep = lambda t: [  # noqa: E731
         x
         for x in non_empty(t)
         if "person against person" not in x
         and "the dataset's own repeat" not in x
         and "a new reader" not in x
+        and not (given and "combined random lines" in x)
+        and not (given and x.startswith(("Combined: ", "in_grain: ")))
     ]
     assert keep(before["table"]) == keep(new["table"])
     one = lambda t: [x for x in non_empty(t) if "a new reader" in x]  # noqa: E731

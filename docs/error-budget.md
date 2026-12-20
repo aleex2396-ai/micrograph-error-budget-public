@@ -96,8 +96,8 @@ same crack class and measurement. **That ratio is over the three sections togeth
 the line says so in its text. If the file is absent the line is `not measured` ("no coarsening result").
 Other image conditions (blur, noise and the rest of `conditions-read.json`) are not added here.
 
-**Labelling, the dataset's own repeat** (`random` for the spread, `bias` for the ratio of totals; **shown and
-not combined**). How far two labellings of one area differ, from the places where the dataset itself drew the same
+**Labelling, the dataset's own repeat** (`random` for the spread, `bias` for the ratio of totals; **combined**,
+with the total also shown without it). How far two labellings of one area differ, from the places where the dataset itself drew the same
 pixels twice: neighbouring tiles share half their pixels, and the 79 tiles of the cycled section's first hand
 labels were drawn one by one, which gives 123 overlaps, each of 512 by 1,024 pixels (about 11 by 23 micrometres;
 [`data.md`](data.md), "One area, labelled twice by hand"). The analysis plan ([`analysis-plan.md`](analysis-plan.md),
@@ -116,12 +116,15 @@ The number of overlaps is the line's number of samples, and the text under each 
 crack of the class in either drawing. A class with no crack in any overlap gives `not measured` ("no labelled crack of
 this class"), not a 0; so does a ratio whose second drawings hold none of the measurement.
 
-**It is not combined into the combined row.** That is the project's own choice, made for two reasons: it is measured on
-overlaps of about 11 by 23 micrometres, while the other random lines are per block (of about 46 micrometres in the
-layout fixed for the budgets), and the dataset does not say whether a second person drew the second drawing, so it
-may be one person's repeat. The alternative, to scale it to a block by one over the square root of the ratio of the
-areas and combine it, assumes that the errors in different overlaps are independent, which nothing here tests. The
-table says so in the line's own words ("not combined", and the paragraph under each table).
+**It is combined into the total like every other random line**, as the analysis plan says ([`analysis-plan.md`](analysis-plan.md),
+section 8, point 3: random lines are combined by the root of the sum of squares). **The total without it is shown
+beside**, in a row under the combined row ("combined random lines, without the dataset's own repeat"), for two
+reasons: it is measured on overlaps of about 11 by 23 micrometres, while the other random lines are per block (of about
+46 micrometres in the layout fixed for the budgets), and the dataset does not say whether a second person drew the
+second drawing, so it may be one person's repeat. A reader who doubts that the overlap figure stands for a block can
+read the total without it. Combining the overlap figure as it is assumes that the errors in different overlaps and
+blocks are independent, which nothing here tests. Where the line is `not measured` for a class (no crack of that class in
+any overlap), the two totals are equal and both are shown. The paragraph under each table says all this in words.
 
 **It is measured on the cycled section's first hand labels only**, whatever the section of the budget. Those are the
 only labels drawn twice by hand before any model. In the budgets of the initial and the stored section the line is
@@ -164,9 +167,10 @@ bias is a signed shift for one choice, not a spread: how far the label edge shou
 known, and adding "+25%" to a spread would claim that the true edge is half a pixel out. The biases are
 shown beside the combined row, each with its sign and its setting, for the reader to judge against it.
 The combination assumes the random lines are independent of each other; that is not shown here. The spread of
-"labelling, the dataset's own repeat" is a `random` line that is **not** among them: `combine` leaves out the lines
-named in `budget.NOT_COMBINED`, so the combined row of a budget is the same with and without it, and the ratio of its
-totals, a bias, is not in the list of biases beside the combined row either (it has its own rows in the table).
+"labelling, the dataset's own repeat" is a `random` line and is among them, as the analysis plan says; `combine` also
+gives the root of the sum of squares of the random lines **other than** it (`without_repeat`), which a table of a budget
+that holds the line shows in a row under the combined row. The ratio of its totals is a bias: it is listed with its sign
+beside the combined row like every other bias and is in neither total.
 
 A measurement and class with no random line gives the words "no random line measured", never 0. A
 random line that was measured and is zero is a zero.

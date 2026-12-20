@@ -42,10 +42,12 @@ The lines made here, for each measurement and class:
 - labelling, the dataset's own repeat (`random` for the spread, `bias` for the ratio of totals): two
   labellings of one area, from the places where neighbouring tiles of the cycled section's first
   hand labels overlap and the same pixels were drawn twice (`repeat_figures`, `repeat_lines`). The
-  spread is shown with its figures and is **not combined** (`NOT_COMBINED`): it is measured on
-  places of about 11 by 23 micrometres where the other random lines are per block, and the dataset
-  does not say whether a second person drew the second label. The ratio of totals is a bias and is
-  never added in. Whatever section the budget is of, the line is measured on those labels only.
+  spread is **combined** into the total like every other random line, as the analysis plan says
+  (section 8, point 3), and the total of the random lines **without** it is shown beside the total
+  (`Combined.without_repeat`), because it is measured on places of about 11 by 23 micrometres where
+  the other random lines are per block, and the dataset does not say whether a second person drew
+  the second label. The ratio of totals is a bias and is never added in. Whatever section the budget
+  is of, the line is measured on those labels only.
 - three sources stated as `not measured`, each with its reason (`STATED`).
 
 `combine` adds the random lines in quadrature, one measurement and class at a time; it never mixes
@@ -86,11 +88,8 @@ STATED = (
     ("section to section and cell to cell", "one section per condition, so no spread between them"),
 )
 NAME_REPEAT = "labelling, the dataset's own repeat"
-NOT_COMBINED = (NAME_REPEAT,)
-"""The lines that are shown and never combined: `combine` leaves them out, the spread and the
-ratio alike."""
 REPEAT_WORDS = "measured on the cycled section's first hand labels"
-SETTING_SPREAD = f"spread of two labellings of one area, {REPEAT_WORDS}, not combined"
+SETTING_SPREAD = f"spread of two labellings of one area, {REPEAT_WORDS}"
 SETTING_RATIO = f"first labelling's total over the second's, {REPEAT_WORDS}"
 REPEAT_FROM = "checks.repeat_pairs, the overlaps of the cycled section's first hand labels"
 NO_REPEAT = "the dataset's own repeat was not given to this budget"
@@ -102,6 +101,7 @@ NO_REDRAWN = "the re-drawn label has none of this measurement"
 NO_OWN = "the label's own pixels have none of this measurement"
 NO_TOTAL = "the coarsening result has no total for this class and measurement"
 NO_RANDOM = "no random line measured"
+NAME_WITHOUT = f"combined random lines, without {NAME_REPEAT.replace('labelling, ', '')}"
 COARSE_FILE = "coarsen-read"
 EDGES_NOTE = (
     "Label edges: each shifted line is the measurement of the label moved by that many pixels over "
@@ -114,9 +114,10 @@ REPEAT_NOTE = (
     "tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 "
     "pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is "
     "the root of half the mean squared difference between the two drawings of an overlap, over "
-    "their mean. It is shown with its figures and is not combined into the combined row, because "
-    "it is measured on overlaps of about 11 by 23 micrometres while the other random lines are "
-    "per block, and because the dataset does not say whether a second person drew the second "
+    "their mean. It is combined into the combined row like every other random line, as the "
+    "analysis plan says, and the total without it is also shown in the row below, because it is "
+    "measured on overlaps of about 11 by 23 micrometres while the other random lines are per "
+    "block, and because the dataset does not say whether a second person drew the second "
     "drawing. The other row is the total of the first drawings (the left or upper tile) over that "
     "of the second drawings, minus one: a bias, never added in.{empty}"
 )
@@ -168,6 +169,8 @@ class Combined:
     `value` is None, and `words` says "no random line measured", when there is no random line.
     `random` are the labels of the lines that went in, `bias` the labels and signed values of the
     bias lines (not added in), `not_measured` the labels of the lines with no figure.
+    `without_repeat` is the same root over the random lines other than the dataset's own repeat
+    (None when there is none); with that line not measured it equals `value`.
     """
 
     value: float | None
@@ -175,6 +178,7 @@ class Combined:
     random: tuple[str, ...]
     bias: tuple[tuple[str, float], ...]
     not_measured: tuple[str, ...]
+    without_repeat: float | None = None
 
 
 @dataclass(frozen=True)
@@ -422,7 +426,7 @@ def repeat_figures(pairs: Iterable[tuple[np.ndarray, np.ndarray]], nm_per_px: fl
 
 def repeat_lines(found: dict | None, measure: str, crack: str) -> list[Line]:
     """The lines of "labelling, the dataset's own repeat" for one measurement and class, from
-    `repeat_figures`: the spread (`random`, shown and not combined) and the ratio of the totals
+    `repeat_figures`: the spread (`random`, combined like the others) and the ratio of the totals
     as a bias (`ratio` minus one, with its sign). With `found` None, one line not measured."""
     if found is None:
         return [
@@ -463,26 +467,24 @@ def combine(lines: Sequence[Line]) -> Combined:
     """The root of the sum of squares of the `random` lines, and what is beside it.
 
     The lines are of one measurement and one class. A `bias` line is listed with its sign and never
-    added in; a line not measured is listed by name; no random line gives words, not 0. The lines
-    named in `NOT_COMBINED` are shown in the table and are left out of this, whatever their kind.
+    added in; a line not measured is listed by name; no random line gives words, not 0. The
+    dataset's own repeat is combined like any other random line, and `without_repeat` is the total
+    of the others, which the table shows beside it.
     """
     lines = list(lines)
     if len({line.measure for line in lines}) > 1:
         raise ValueError("combine takes the lines of one measurement, not of several")
     if len({line.crack for line in lines}) > 1:
         raise ValueError("combine takes the lines of one crack class, not of several")
-    random = [line for line in lines if line.kind == RANDOM and line.name not in NOT_COMBINED]
-    value = math.sqrt(sum(line.value**2 for line in random)) if random else None
+    random = [line for line in lines if line.kind == RANDOM]
+    others = [line for line in random if line.name != NAME_REPEAT]
     return Combined(
-        value,
+        math.sqrt(sum(line.value**2 for line in random)) if random else None,
         None if random else NO_RANDOM,
         tuple(line.label for line in random),
-        tuple(
-            (line.label, line.value)
-            for line in lines
-            if line.kind == BIAS and line.name not in NOT_COMBINED
-        ),
+        tuple((line.label, line.value) for line in lines if line.kind == BIAS),
         tuple(line.label for line in lines if line.kind == NOT_MEASURED),
+        math.sqrt(sum(line.value**2 for line in others)) if others else None,
     )
 
 
@@ -568,7 +570,8 @@ def _names(names: Sequence[str]) -> str:
 
 def repeat_note(repeat: dict, classes: Sequence[str]) -> str:
     """The words under a table about the line "labelling, the dataset's own repeat": where it is
-    measured, that it is not combined and why, and how many places hold no crack of each class."""
+    measured, that it is combined and also shown without, why, and how many places hold no crack
+    of each class."""
     held = ", ".join(f"{c} {repeat['classes'][c]['no_crack']}" for c in classes)
     return REPEAT_NOTE.format(
         words=REPEAT_WORDS,
@@ -626,8 +629,16 @@ def table(budget: Budget) -> str:
             for c in classes
         ]
         went = " ".join(f"{c}: {'; '.join(combined[c].random) or 'none'}." for c in classes)
+        out.append(f"| combined random lines | {' | '.join(cells)} |")
+        if budget.repeat is not None:  # a budget that holds the line shows the total without it
+            plain = [
+                NO_RANDOM
+                if combined[c].without_repeat is None
+                else _share(combined[c].without_repeat, False)
+                for c in classes
+            ]
+            out.append(f"| {NAME_WITHOUT} | {' | '.join(plain)} |")
         out += [
-            f"| combined random lines | {' | '.join(cells)} |",
             "",
             "Combined: the root of the sum of squares of the random lines only. "
             f"{went} A bias is shown with its sign and is never added in.",
@@ -655,6 +666,11 @@ def result(budget: Budget) -> dict:
                     "value": found.value,
                     "words": found.words,
                     "random": list(found.random),
+                    **(
+                        {"without_repeat": found.without_repeat}
+                        if budget.repeat is not None
+                        else {}
+                    ),
                     "bias": [[name, value] for name, value in found.bias],
                     "not_measured": list(found.not_measured),
                 }
