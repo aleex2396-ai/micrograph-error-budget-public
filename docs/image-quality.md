@@ -583,6 +583,85 @@ one draw scaled, so they are not independent samples. Under noise, streaks and s
 section's table shows, because the published images already hold many pixels at pure black, so what the model was handed there is not the noise asked for. The
 limits for imaging are derived below, in "Limits for imaging", and the one-page request is [`imaging-request.md`](imaging-request.md); the stored section sets none.
 
+## Real and drawn cracks under the same conditions
+
+**Not yet read.** The reading this section describes has not been made: `results/detect-conditions.json` does not exist, and the two tables
+below say so until it does. What follows is the code and the rules fixed before any reading; it states no result, scores no prediction and
+sets no limit that anything else depends on. The numbers of cracks, and the time the one reading is estimated to take, are printed by
+`errorbudget detect-conditions initial cycled --layout-only`, which loads no model and writes nothing.
+
+**The question.** Prediction 2 and the reading under the fixed conditions count what a model marks, as totals of count, length and area. They do
+not say how often the model still finds a crack whose place is known exactly. The detection table of [`drawn-cracks.md`](drawn-cracks.md)
+answers that on the sharp image, for real cracks and for drawn ones. This section asks it again when the picture the model is handed is
+worse: under each of the 18 conditions of "The conditions, fixed in advance", and after the whole picture was made coarser by averaging to
+each of the six pixel sizes of Prediction 2 and enlarged back. It is the half of Study 1's limits that is about being found: a limit "on real
+cracks against themselves and on drawn cracks", shown beside the limits of Prediction 2 and scoring nothing.
+
+**What is read.**
+
+- *The cracks.* The same as in the detection table: the real labelled cracks of a section that stand alone (a run of 26 points or more, its width read at 60% of them or more, whose
+  middle, 20 points, has 8 pixels of clear room from every other label and dark spot, `realism.stands_alone`), and for each of them one crack
+  drawn on a new path of the same widths (`place.rooted_crack`) and one copy of the real crack's path and widths placed elsewhere
+  (`place.copy_of`). They are drawn with the same seed, by one generator that runs through the tiles in the same order, so at full sharpness the
+  shares found are those of `errorbudget detect`, and a test holds the two equal field for field. The cracks drawn in a tile therefore depend on
+  the tiles met before it, and not on the conditions read, on how many cracks are read or on the tiles after it.
+- *The order.* The crack is drawn into the tile at full sharpness first. Then the whole tile, crack included, is put under the condition
+  (`degrade.apply`, with the noise of the tile's own seed, as `read-conditions` does it) or coarsened by averaging and enlarged back (as
+  Prediction 2 does it), and then the model marks it. A drawn crack is therefore degraded together with the picture it is in, as a real one is.
+- *Five lines.* Real; drawn on a new path; copied; and the two drawn lines on the picture before anything was drawn there ("undrawn"). The undrawn
+  rate is what a hit by luck is: how often a model marks something within 3 pixels of a line where there is no crack, because it marks grain
+  boundaries and pores. A drawn line's share found is to be read against that rate, which is read under the same condition, since noise can raise it.
+- *Found.* **Proposed, the project's own choice, built as written:** a crack is found by the rule the detection table already uses. The share of
+  the middle of its line (the 20 middle points) that lies within 3 pixels of a pixel the model marks as any crack class is taken; the share found
+  is that number, averaged over the cracks of a kind. A crack is not found by its measured length or area, because a drawn crack's length and area
+  in the model's marks cannot be told from its neighbours' without a second rule. The alternative, not used, is the model's marked area inside a band
+  around the drawn line over the drawn area.
+- *What is reported.* For each line, each gap-width class of the detection table (below 1.5, 1.5 to 2.5, 2.5 to 4, 4 and above, in pixels) and
+  all widths together, at full sharpness, under each condition and at each pixel size: the number of cracks, the mean share found, its standard
+  error (the standard deviation over the cracks divided by the root of their number), the mean as a ratio to the same line's mean at full
+  sharpness, and whether the ratio lies within 0.75 to 1.25 (the band of Prediction 2: a ratio on either edge holds). Where the mean at full sharpness is
+  zero there is no ratio and the cell does not hold. Over two sections the cracks of both are pooled, so a mean is a mean over all cracks and
+  never a mean of the two sections' means.
+- *The limits.* For each line and width class, over the pixel sizes only, the last size before the first ratio outside the band, by
+  `coarse_reading.limit` unchanged (the rule of Prediction 2, point 3: a return into the band does not move it, and `full sharpness` is the limit if
+  the first size already fails).
+- *Which cracks.* Every crack that stands alone is read, unless the estimate passes two hours. The estimate is the number of cracks times three
+  readings times 25 conditions and sizes (full sharpness, the 18 conditions and the six sizes) times 0.24 seconds, the time a tile took on this
+  laptop. If it passes two hours, exactly, a share of the cracks is read: as many as two hours allow (400), shared among the sections in proportion to
+  their numbers, and which ones is taken by the command's seed, the same cracks under every condition and size. The share is fixed from the count alone,
+  before any result exists, and the result states it as the number read over the number that stand alone.
+- *The stored section.* Refused, by the command and by the code. Choosing the real cracks reads a section's published labels, which the analysis
+  plan (section 2) allows for the stored section only for its error budget, for Prediction 3 and for the corrected totals. One model for each section,
+  the one trained with it held out, seed 0, named with its hash in the result file; one seed of the drawing and the noise; one run.
+
+**What it will not show.** Real cracks are here only because somebody, helped by an earlier model, labelled them, so they lean towards the easy
+ones: a lower rate for drawn cracks than for real ones of the same width would be no surprise, and a higher one shows nothing about real cracks.
+The drawn-cracks page also found that an image classifier can tell a newly drawn crack from a real one: its score for the new path was above the limit of
+0.9 in all three sections (stored 0.94, initial 0.92, cycled 1.00), and for the copied cracks it was at or below 0.9 in two of the three (stored 0.88,
+initial 0.87) and 0.99 in the third. A drawn crack may so be found, or missed, for reasons that do not apply to a real one, so a drawn line stands for
+a crack of that width and shape drawn so, and not for the cracks of the section. The faults of the conditions are simulated, as above, and nothing here
+is a picture taken with a worse microscope. If only a share of the cracks is read, the standard errors say how far that share can be trusted and nothing
+says how far the cracks left out differ from the cracks read.
+
+**How to run it.** `uv run errorbudget detect-conditions initial cycled --layout-only` prints, for each section, the tiles and the cracks that stand
+alone by width class, the estimate and what the rule then orders. `uv run errorbudget detect-conditions initial cycled --seed 0` is the one reading: it
+writes `results/detect-conditions.json` through the recorder, with the commit, the command, the times, the exit code, the models' hashes, a row for every
+crack read and the number read and the number that stand alone. `uv run errorbudget result-tables` makes the two tables below from it; the first
+is over the initial and cycled sections together and shows the share found as two decimals, half away from zero, with a star after a share whose ratio to
+full sharpness lies outside the band or does not exist; the second sets the limits of the three lines side by side. Until the file exists each says "not yet read".
+
+### The share found, under every condition and size
+
+<!-- table: detection, share found under each condition -->
+Not yet read: `results/detect-conditions.json` does not exist.
+<!-- end table -->
+
+### The limits for being found
+
+<!-- table: detection, limits for being found -->
+Not yet read: `results/detect-conditions.json` does not exist.
+<!-- end table -->
+
 ## Limits for imaging
 
 This derives limits for imaging from the two results above, by a rule fixed before any limit was computed. It needs no new reading by a
@@ -956,4 +1035,4 @@ factor 1 hands over the original array, totals in nanometres match a hand calcul
 only by its own model file. No trained weights are used in the tests. `tests/test_record.py` checks the results
 file. `tests/test_tables.py` checks the table command on built files with hand-made tables, that the total over the initial and cycled sections
 is a ratio of sums, and, where the results files are present, that each table on this page is the command's output byte for byte and that the sentences about
-the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. `tests/test_across.py` checks the limits as pixels across a crack (a width is area over length of the sums, "more than" and "at most" for the two limits that are bounds, the stored section's labels never asked for, and, where the results files are present, the table on this page and the figures its sentence gives); `tests/test_transitions.py` the table of moves on built tiles and a threshold reader; `tests/test_look_alikes.py` the sorting rule on pictures drawn there. See [`checks.md`](checks.md).
+the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. `tests/test_across.py` checks the limits as pixels across a crack (a width is area over length of the sums, "more than" and "at most" for the two limits that are bounds, the stored section's labels never asked for, and, where the results files are present, the table on this page and the figures its sentence gives); `tests/test_transitions.py` the table of moves on built tiles and a threshold reader; `tests/test_look_alikes.py` the sorting rule on pictures drawn there. `tests/test_found_under.py` checks "Real and drawn cracks under the same conditions" on built tiles with a stand-in reader: strips of known width read at full sharpness and coarsened, the picture handed to the reader against that of `read_conditions`, the shares at full sharpness against the arithmetic of `detect.run`, the pooling, the limits, the stored section refused, the rule of the share, and the two tables against hand-made ones. See [`checks.md`](checks.md).
