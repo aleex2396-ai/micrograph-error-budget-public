@@ -384,7 +384,8 @@ def test_6_a_link_to_a_page_that_does_not_exist_is_found(tmp_path):
 def test_6_the_pages_the_front_page_lists_are_in_the_order_a_reader_should_meet_them():
     text = README.read_text(encoding="utf-8")
     listed = re.findall(r"^- \[`docs/([\w-]+)\.md`\]", text, re.M)
-    assert listed[0] == "imaging-request" and listed[-1] == "commands"
+    # issue 81: the readout first, then the imaging request; the command list last
+    assert listed[:2] == ["readout", "imaging-request"] and listed[-1] == "commands"
     assert len(set(listed)) == len(listed)
 
 
