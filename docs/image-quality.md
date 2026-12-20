@@ -2,9 +2,10 @@
 
 Study 1 asks when an image is too coarse to measure cracks. This page says how coarser pixels are
 made here, which choices were fixed before any result, and what the first piece can and cannot show.
-**One result is reported on this page: Prediction 2 is not met, see "Result of Prediction 2" below.** Every number will come from a recorded run, with its commit,
-command, times, exit code and output hash. The tables in "Result of Prediction 2" were written into the page from a script's output and checked
-cell by cell against the results files; a command that writes these tables is to follow.
+**Two results are reported on this page: Prediction 2 is not met, see "Result of Prediction 2" below, and the reading of the three
+sections under the other image conditions, see "Result under the other conditions".** Every number comes from a recorded run, with its commit,
+command, times, exit code and output hash. Every table in the two results is the output of `errorbudget result-tables`, pasted whole
+between a comment that names it and a comment that ends it, and a test compares each with the command's output on the results files.
 
 ## What is done, and what is not
 
@@ -73,8 +74,8 @@ full-sharpness pixels (length times the factor, area times its square, count as 
 to the full-sharpness model's reading of the same tiles, in the band of rule 3. A size with no model is
 reported as no model, not as zero. Length is measured with the measurement that is the default at the commit
 the reading is run from, which the results file records, and no smallest-object rule is applied: a crack one
-coarse pixel wide is at the limit of what the measurement can read. No result is reported on this page for
-these models.
+coarse pixel wide is at the limit of what the measurement can read. Their result is reported below, under "Result of
+Prediction 2", beside the scored reading and not scoring it.
 
 ## How Prediction 2 is scored
 
@@ -124,8 +125,8 @@ score is over their totals), with the trained models in `results/models/`. It wr
 through the results-file writer (commit, command, times, exit code, hash of the output) and prints, per crack
 type, the ratios of length and area to full sharpness at each pixel size, each quantity's limit, and whether
 Prediction 2 is met. It is run once, from a clean commit, after the models are trained; a run cut short is not a
-result. The tables in "Result of Prediction 2" were written into the page from a script's output and checked cell
-by cell against the results files; a command that writes these tables is to follow.
+result. The tables in "Result of Prediction 2" are written by `uv run errorbudget result-tables` from the results
+files (it reads them and writes nothing into the results folder; `--out` names a file outside it).
 
 ## Other ways an image falls short
 
@@ -133,8 +134,9 @@ These five ways of making an image worse are simulated by software on the publis
 They are blur, noise, low contrast, charging streaks and ion-milling stripes, each a function in `src/errorbudget/degrade.py`
 from an 8-bit image to an 8-bit image of the same shape, with one number (the dial) for how strong it is. This section
 says what each dial means, what each strength rests on, and which conditions are fixed. The strengths and the pairs below were
-written down before any model read a degraded image and are not tuned afterwards. **No limit is reported here, no model has read
-a degraded image, and no real image was degraded for this section, so it holds no picture and no figure from a real image.**
+written down before any model read a degraded image and are not tuned afterwards. **No limit is reported in this section, and no
+real image was degraded for it, so it holds no picture and no figure from a real image. The reading of the conditions by a model is
+reported in "Result under the other conditions", below.**
 
 ### The five, and what the strengths rest on
 
@@ -195,13 +197,13 @@ result smaller and not rounded), and the second step works on the coarsened grid
 is a blur of one 45 nm pixel, about two pixels of the original grid (22.3 nm each), not one. Coarsening to a size needs the image's own
 pixel size, passed as `nm_per_px`.
 
-A section is read under these conditions by `uv run errorbudget read-conditions <section> [<section> ...] --seed <n>` (run once, on 20 December 2026 at commit `63c82d8`, on the initial, cycled and stored sections with seed 0: `results/conditions-read.json`, run record `results/runs/read-conditions-all.run.json`; its result is not yet reported on any page). Each named section is read by its own held-out model, the same file and the same 0.5 cut-off as above, on the same tiles that do not overlap. Every tile is read once at full sharpness and once under each of the 18 conditions of the list, made by `degrade.apply`; a condition that makes the pixels larger (the first two pairs) is enlarged back to the tile's own grid, by the enlarging fixed above, before the model reads it, and count, length and area of each crack class are measured as for Prediction 2, in nanometres of the section's own pixel. The noise and the stripes of a tile are drawn from a seed made from the command's seed and the tile's section and number alone, so the same seed gives the same result whichever other tiles or sections are read with it; the seed has no default and is written into the result. For each condition, class and measure the result holds the total over the tiles, its ratio to full sharpness and whether that ratio lies within 0.75 to 1.25 (a ratio on the edge holds, nothing is rounded, and a zero total at full sharpness gives no ratio and does not hold), also for the named sections added together, and for each section the share of pixels each step cut off at black or white, taken from `degrade`'s own count. It derives no limit, ranks no condition, and no result of it is reported on this page. It writes `results/conditions-read.json` through the results-file writer.
+A section is read under these conditions by `uv run errorbudget read-conditions <section> [<section> ...] --seed <n>` (run once, on 20 December 2026 at commit `63c82d8`, on the initial, cycled and stored sections with seed 0: `results/conditions-read.json`, run record `results/runs/read-conditions-all.run.json`; its result is reported in "Result under the other conditions", below). Each named section is read by its own held-out model, the same file and the same 0.5 cut-off as above, on the same tiles that do not overlap. Every tile is read once at full sharpness and once under each of the 18 conditions of the list, made by `degrade.apply`; a condition that makes the pixels larger (the first two pairs) is enlarged back to the tile's own grid, by the enlarging fixed above, before the model reads it, and count, length and area of each crack class are measured as for Prediction 2, in nanometres of the section's own pixel. The noise and the stripes of a tile are drawn from a seed made from the command's seed and the tile's section and number alone, so the same seed gives the same result whichever other tiles or sections are read with it; on one tile the three strengths of noise, and of stripes, are one draw scaled, so they are not independent samples; the seed has no default and is written into the result. For each condition, class and measure the result holds the total over the tiles, its ratio to full sharpness and whether that ratio lies within 0.75 to 1.25 (a ratio on the edge holds, nothing is rounded, and a zero total at full sharpness gives no ratio and does not hold), also for the named sections added together, and for each section the share of pixels each step cut off at black or white, taken from `degrade`'s own count. It derives no limit and ranks no condition. It writes `results/conditions-read.json` through the results-file writer.
 
 ### What this does and does not show
 
 It shows that each function does what its row says, with the dial in the stated unit, on built images (below). It does not show that
 a degraded image is what a worse microscope would give: the images are the published ones with a simulated fault added. The
-conditions are only listed here; running them with a model is a later piece, and so are the limits and any picture.
+conditions are listed here and read with a model below, in "Result under the other conditions"; the limits in pixels across a crack and any picture come later.
 
 `tests/test_degrade.py` checks, on built images: a dial of zero returns the input bit for bit; a sharp step edge blurred by `s` has a
 fitted width of `s` within 3%, and blurring by `a` then `b` equals blurring by the root of the sum of squares within one grey level away
@@ -253,6 +255,7 @@ script run over the ratios in the file gave the same limits.
 
 Pixel size in nm across. Source: `result.score.average.types` in `results/coarsen-read.json`. **Scoring.**
 
+<!-- table: prediction 2, scored, averaging -->
 | Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) | Length's limit beyond area's, in steps | Passes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | in-grain | length | 0.80 | 0.66 | 0.44 | 0.17 | 0.04 | 0.01 | 32 |  |  |
@@ -261,11 +264,13 @@ Pixel size in nm across. Source: `result.score.average.types` in `results/coarse
 | hairline | area | 0.79 | 0.50 | 0.18 | 0.06 | 0.02 | 0.01 | 32 | -1 | no |
 | open | length | 1.11 | 1.16 | 0.88 | 0.52 | 0.71 | 0.45 | 64 |  |  |
 | open | area | 1.13 | 1.21 | 0.95 | 0.65 | 1.02 | 0.63 | 64 | 0 | no |
+<!-- end table -->
 
 ### Beside it, not scoring: the same reading with images made coarser by sampling
 
 Source: `result.score.sample.types` in the same file. **Not scoring.**
 
+<!-- table: prediction 2, beside, sampling -->
 | Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) | Length's limit beyond area's, in steps | Passes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | in-grain | length | 0.72 | 0.68 | 0.40 | 0.17 | 0.03 | 0.01 | full sharpness |  |  |
@@ -274,6 +279,7 @@ Source: `result.score.sample.types` in the same file. **Not scoring.**
 | hairline | area | 0.89 | 0.69 | 0.34 | 0.13 | 0.03 | 0.02 | 32 | 0 | no |
 | open | length | 0.78 | 0.84 | 0.60 | 0.42 | 0.59 | 0.99 | 45 |  |  |
 | open | area | 0.79 | 0.86 | 0.63 | 0.50 | 0.85 | 1.51 | 45 | 0 | no |
+<!-- end table -->
 
 ### Beside both, not scoring: the labels coarsened against themselves, with no model
 
@@ -298,6 +304,7 @@ band, which is why that limit is 45 nm.
 
 Averaging:
 
+<!-- table: labels against themselves, averaging -->
 | Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | in-grain | length | 0.88 | 0.77 | 0.66 | 0.54 | 0.40 | 0.23 | 45 |
@@ -306,9 +313,11 @@ Averaging:
 | hairline | area | 0.99 | 0.99 | 0.97 | 0.94 | 0.88 | 0.74 | 128 |
 | open | length | 0.91 | 0.86 | 0.83 | 0.78 | 0.71 | 0.55 | 90 |
 | open | area | 1.00 | 1.00 | 1.00 | 0.99 | 0.98 | 0.95 | 180 |
+<!-- end table -->
 
 Sampling:
 
+<!-- table: labels against themselves, sampling -->
 | Crack type | Quantity | 32 | 45 | 64 | 90 | 128 | 180 | Limit (nm) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | in-grain | length | 0.91 | 0.80 | 0.70 | 0.61 | 0.47 | 0.31 | 45 |
@@ -317,15 +326,261 @@ Sampling:
 | hairline | area | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 0.99 | 180 |
 | open | length | 0.94 | 0.87 | 0.84 | 0.80 | 0.73 | 0.60 | 90 |
 | open | area | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 1.00 | 180 |
+<!-- end table -->
 
 With the labels alone, area holds longer than length for all three crack types: by 3 grid steps for in-grain
 and hairline and 2 for open under averaging, and by 4, 4 and 2 under sampling. This too is given without a cause.
+
+### Shown beside, not scoring: models retrained at coarser pixels
+
+This is the reading by the models retrained at coarser pixels (see "Choices fixed in advance"), set beside the scored reading. It does not
+change the score: Prediction 2 stays not met, scored on averaging over the three sections by the rule above. One run:
+`errorbudget coarsen-read initial cycled stored --retrained`, at commit `9d6d66e`, exit code 0, working tree clean, started 20 December
+2026 at 08:58 and ended at 09:03 (laptop time), with the length of 2026-12-18, the default. Its output is
+`results/coarsen-read-retrained.json`; its run record is `results/runs/coarsen-read-retrained-all.run.json`. It covers the initial and
+cycled sections at 45 and at 90 nm, seed 0, one model for each, trained with its section held out; the stored section has no retrained
+model, by design, and is shown as no model, which is not a zero. The scored part of that file is equal, entry by entry, to
+`results/coarsen-read.json`.
+
+Rows named Retrained are the models' reading of the coarse image itself, measured on the coarse grid and converted to full-sharpness
+pixels; rows named Scored reading are the scored reading above (averaging, the image enlarged back) at the same pixel size, added over the same
+sections. The ratios, the band 0.75 to 1.25 and the stars are as in "Result under the other conditions", below.
+
+<!-- table: retrained, beside the scored reading -->
+| Reading | Sections | Pixel size (nm) | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Retrained | initial | 45 | 1.35* | 1.31* | 1.52* | 0.97 | 0.79 | 0.83 | 1.60* | 0.66* | 0.74* |
+| Scored reading, enlarged back | initial | 45 | 1.25 | 1.06 | 1.24 | 0.48* | 0.47* | 0.52* | 1.31* | 1.66* | 1.81* |
+| Retrained | cycled | 45 | 0.86 | 0.74* | 0.81 | 1.05 | 0.93 | 1.01 | 0.81 | 0.69* | 0.67* |
+| Scored reading, enlarged back | cycled | 45 | 0.42* | 0.41* | 0.46* | 0.55* | 0.49* | 0.52* | 1.14 | 1.00 | 1.02 |
+| Retrained | stored | 45 | no model |  |  |  |  |  |  |  |  |
+| Scored reading, enlarged back | stored | 45 | 0.73* | 0.67* | 0.78 | 0.34* | 0.35* | 0.40* | 1.95* | 2.09* | 2.34* |
+| Retrained | initial and cycled | 45 | 1.05 | 0.95 | 1.10 | 0.99 | 0.84 | 0.88 | 0.94 | 0.68* | 0.68* |
+| Scored reading, enlarged back | initial and cycled | 45 | 0.74* | 0.66* | 0.77 | 0.50* | 0.48* | 0.52* | 1.17 | 1.08 | 1.11 |
+| Scored reading, enlarged back | all three sections | 45 | 0.74* | 0.66* | 0.77 | 0.48* | 0.45* | 0.50* | 1.28* | 1.16 | 1.21 |
+| Retrained | initial | 90 | 1.39* | 1.04 | 1.56* | 1.09 | 0.56* | 0.81 | 0.84 | 0.67* | 0.73* |
+| Scored reading, enlarged back | initial | 90 | 0.39* | 0.31* | 0.42* | 0.07* | 0.05* | 0.07* | 6.18* | 2.52* | 2.97* |
+| Retrained | cycled | 90 | 0.60* | 0.49* | 0.71* | 0.98 | 0.76 | 1.07 | 0.80 | 0.53* | 0.60* |
+| Scored reading, enlarged back | cycled | 90 | 0.07* | 0.06* | 0.08* | 0.21* | 0.06* | 0.08* | 0.04* | 0.02* | 0.02* |
+| Retrained | stored | 90 | no model |  |  |  |  |  |  |  |  |
+| Scored reading, enlarged back | stored | 90 | 0.32* | 0.23* | 0.32* | 0.04* | 0.03* | 0.04* | 2.80* | 2.91* | 3.85* |
+| Retrained | initial and cycled | 90 | 0.90 | 0.70* | 1.04 | 1.06 | 0.63* | 0.88 | 0.81 | 0.55* | 0.62* |
+| Scored reading, enlarged back | initial and cycled | 90 | 0.19* | 0.15* | 0.21* | 0.11* | 0.05* | 0.07* | 1.09 | 0.31* | 0.36* |
+| Scored reading, enlarged back | all three sections | 90 | 0.22* | 0.17* | 0.24* | 0.10* | 0.05* | 0.06* | 1.34* | 0.52* | 0.65* |
+<!-- end table -->
+
+Over the initial and cycled sections, the retrained models' cells hold at 45 nm for every measure of in-grain and of hairline cracks and
+for the count of open cracks, and do not for the length and area of open cracks; at 90 nm they hold for the count and area of in-grain and of
+hairline cracks and for the count of open cracks, and do not for in-grain length, hairline length, or the length and area of open cracks.
+The scored reading's cells for the same sections hold at 45 nm for in-grain area and for every measure of open cracks, and do not for in-grain
+count and length or for any measure of hairline cracks; at 90 nm only the count of open cracks holds. This page gives no cause for any difference
+between the two readings. The reading made with the corrected length, noted at the head of this section, is of the scored reading only; no
+retrained reading was made with it.
 
 ### What the tests do not cover
 
 The tests read a stand-in model, not trained weights. Two things in the scored run were therefore never
 checked by a test: the 0.5 cut-off at which a class is marked, and the loading of the trained weights from
 `results/models/` (`load_reader`). The scoring itself, the enlarging and the totals are tested as described below.
+
+## Result under the other conditions
+
+This reports what each section's model reads from the published images after the **simulated** faults of the list above were added to them;
+nothing here is a picture taken with a worse microscope. One model for each section (the one trained with that section held out, seed 0), one
+seed (0) of the noise and the stripes, one run.
+
+**Where it comes from.** One run: `errorbudget read-conditions initial cycled stored --seed 0`, at commit `63c82d8`, exit code 0, working
+tree clean, started 20 December 2026 at 02:17 and ended at 02:24 (laptop time). Its output is `results/conditions-read.json`; its run record
+is `results/runs/read-conditions-all.run.json`. The run was made once. The tiles read are those that do not overlap: 48 for the initial
+section, 48 for the cycled and 25 for the stored. The first table below is over the initial and cycled sections together; the command makes it from
+the two sections' own totals in the file, and the total over all three sections that the file also holds is not used on this page. The stored
+section's rows are reported beside the other two and set no limit (decided 20 December 2026).
+
+**How to read the tables.** A cell is the total of one measure (count, length or area) of one crack type that the model reads under that
+condition, divided by the total it reads on the same tiles at full sharpness, shown with two decimals (half away from zero). A measure holds
+while that ratio lies within 0.75 to 1.25, the band fixed above, and a star marks a ratio that does not hold. Whether a cell holds is decided
+on the ratio as computed, so a cell shown as 0.75 or 1.25 may carry a star. A cell would read n/a for a zero total at full sharpness; none does.
+The rows are in the order of the list of conditions, not ordered by anything found. In each section's table the last column is the share of pixels
+that each step cut off at black or white, the mean over the tiles; a pair has one share for each step, the first step first.
+
+### Initial and cycled sections together
+
+Source: the totals of `result.sections.initial` and `result.sections.cycled` in `results/conditions-read.json`, summed, then divided by the
+sum at full sharpness (a ratio of sums, not a mean of the two sections' ratios).
+
+<!-- table: conditions, initial and cycled -->
+| Condition | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `blur-0.5` | 0.91 | 0.93 | 0.97 | 1.09 | 1.04 | 1.06 | 1.03 | 1.03 | 1.03 |
+| `blur-1` | 0.81 | 0.73* | 0.84 | 0.52* | 0.52* | 0.57* | 1.31* | 1.16 | 1.19 |
+| `blur-2` | 0.22* | 0.15* | 0.22* | 0.13* | 0.06* | 0.08* | 1.93* | 0.55* | 0.65* |
+| `noise-5` | 0.98 | 0.98 | 0.98 | 0.97 | 0.99 | 0.99 | 1.11 | 1.11 | 1.12 |
+| `noise-10` | 0.90 | 0.91 | 0.91 | 0.87 | 0.93 | 0.94 | 1.16 | 1.03 | 1.06 |
+| `noise-20` | 0.89 | 0.69* | 0.66* | 0.70* | 0.81 | 0.84 | 0.97 | 0.65* | 0.68* |
+| `low-contrast-0.25` | 0.96 | 1.00 | 1.04 | 0.96 | 0.98 | 1.00 | 0.94 | 0.92 | 0.92 |
+| `low-contrast-0.5` | 0.91 | 0.95 | 1.00 | 0.46* | 0.32* | 0.31* | 0.30* | 0.19* | 0.18* |
+| `low-contrast-0.75` | 0.77 | 0.59* | 0.67* | 0.02* | 0.02* | 0.02* | 0.25* | 0.04* | 0.03* |
+| `streaks-10` | 1.00 | 1.00 | 0.99 | 0.99 | 0.99 | 0.98 | 0.97 | 0.99 | 0.99 |
+| `streaks-20` | 1.01 | 0.99 | 0.98 | 0.96 | 0.97 | 0.96 | 0.95 | 0.97 | 0.97 |
+| `streaks-40` | 1.01 | 0.98 | 0.96 | 0.94 | 0.93 | 0.92 | 0.95 | 0.95 | 0.95 |
+| `stripes-5` | 1.01 | 0.99 | 1.00 | 0.98 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 |
+| `stripes-10` | 1.00 | 1.00 | 1.00 | 0.94 | 0.97 | 0.96 | 0.95 | 0.97 | 0.97 |
+| `stripes-20` | 1.03 | 1.03 | 1.04 | 0.85 | 0.88 | 0.88 | 0.94 | 0.91 | 0.92 |
+| `coarsen-45+noise-10` | 0.46* | 0.44* | 0.52* | 0.62* | 0.64* | 0.73* | 0.85 | 0.81 | 0.85 |
+| `coarsen-45+blur-1` | 0.14* | 0.08* | 0.12* | 0.09* | 0.04* | 0.05* | 2.29* | 0.60* | 0.73* |
+| `streaks-20+noise-10` | 0.90 | 0.92 | 0.91 | 0.83 | 0.89 | 0.89 | 1.13 | 1.03 | 1.05 |
+<!-- end table -->
+
+**What the table shows.** For each kind of condition, the strongest strength at which every measure of a crack type (count, length and area)
+holds in this table, and the first at which one does not:
+
+- Blur: every measure of every type holds at 0.5 pixel. At 1 pixel each type has a measure that does not: in-grain length (0.73), hairline
+  count, length and area (0.52, 0.52, 0.57) and open count (1.31). The three types go at the same strength.
+- Noise: every measure of every type holds at 10 grey levels. At 20 each type has a measure that does not: in-grain length and area (0.69,
+  0.66), hairline count (0.70) and open length and area (0.65, 0.68). The three types go at the same strength.
+- Low contrast: hairline and open cracks hold at 0.25 and, at 0.5, every measure of both does not (from 0.46 down to 0.18); in-grain cracks
+  hold at 0.5 and, at 0.75, their length (0.59) and area (0.67) do not. In-grain cracks go last of the three.
+- Streaks and stripes: every measure of every type holds at the strongest strength read (40 and 20 grey levels); there is no first failure.
+
+Where a measure rises instead of falling it is said as a rise. The count of open cracks rises to 1.31 at 1 pixel of blur and to 1.93 at 2
+pixels, both outside the band; the length and area of open cracks also rise at 1 pixel (1.16 and 1.19, inside the band) and fall at 2 pixels
+(0.55 and 0.65). Under the pair `coarsen-45+blur-1` the count of open cracks is 2.29. No cause is given for any of these.
+
+The pairs against their parts. `streaks-20+noise-10` has both parts in the list: every measure of every type holds in the pair, as in
+`streaks-20` and in `noise-10`, and its cells lie close to those of `noise-10` (in-grain count 0.90 in both; hairline count 0.83 against 0.87; open count 1.13
+against 1.16). `coarsen-45+noise-10` does not hold on any in-grain measure (0.46, 0.44, 0.52) or hairline measure (0.62, 0.64, 0.73), where
+`noise-10` alone holds on all of them (0.90, 0.91, 0.91 and 0.87, 0.93, 0.94); open cracks hold in both (0.85, 0.81, 0.85 against 1.16, 1.03,
+1.06). Its other part, coarsening alone to 45 nm, is not in the list; it is made as the coarsening of Prediction 2 is (averaged, then enlarged
+back by the enlarging fixed above), and the cells of Prediction 2's reading at 45 nm over the same two sections are the rows "Scored reading,
+enlarged back", initial and cycled, 45 nm, of the last table in "Shown beside, not scoring: models retrained at coarser pixels" above
+(in-grain 0.74, 0.66, 0.77; hairline 0.50, 0.48, 0.52; open 1.17, 1.08, 1.11). `coarsen-45+blur-1` is lower than either of its parts on every
+in-grain measure (0.14, 0.08, 0.12 against 0.81, 0.73, 0.84 for `blur-1` and 0.74, 0.66, 0.77 for coarsening alone) and every hairline measure
+(0.09, 0.04, 0.05 against 0.52, 0.52, 0.57 and 0.50, 0.48, 0.52), and its open count (2.29) is above that of `blur-1` (1.31) and of coarsening
+alone (1.17).
+
+### Initial section
+
+Source: `result.sections.initial.conditions` in `results/conditions-read.json`.
+
+<!-- table: conditions, initial -->
+| Condition | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area | Cut off at black or white, per step |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `blur-0.5` | 1.08 | 1.10 | 1.17 | 1.15 | 1.11 | 1.13 | 0.87 | 0.80 | 0.81 | 0.0% |
+| `blur-1` | 1.38* | 1.19 | 1.38* | 0.49* | 0.53* | 0.58* | 1.60* | 1.72* | 1.87* | 0.0% |
+| `blur-2` | 0.47* | 0.33* | 0.46* | 0.10* | 0.06* | 0.08* | 10.89* | 4.56* | 5.37* | 0.0% |
+| `noise-5` | 0.84 | 0.84 | 0.82 | 0.93 | 0.96 | 0.97 | 1.29* | 1.20 | 1.20 | 10.8% |
+| `noise-10` | 0.81 | 0.76 | 0.74* | 0.73* | 0.77 | 0.79 | 2.02* | 1.48* | 1.51* | 11.8% |
+| `noise-20` | 1.35* | 0.72* | 0.65* | 0.45* | 0.42* | 0.43* | 2.80* | 1.60* | 1.63* | 13.0% |
+| `low-contrast-0.25` | 1.15 | 1.20 | 1.21 | 0.93 | 0.95 | 0.97 | 1.07 | 1.01 | 1.02 | 0.0% |
+| `low-contrast-0.5` | 2.13* | 2.35* | 2.36* | 0.40* | 0.33* | 0.31* | 0.96 | 0.55* | 0.53* | 0.0% |
+| `low-contrast-0.75` | 2.00* | 1.57* | 1.69* | 0.03* | 0.03* | 0.02* | 1.44* | 0.31* | 0.27* | 0.0% |
+| `streaks-10` | 0.98 | 0.97 | 0.96 | 0.98 | 0.98 | 0.97 | 1.00 | 0.98 | 0.99 | 19.4% |
+| `streaks-20` | 0.95 | 0.94 | 0.92 | 0.96 | 0.96 | 0.95 | 0.98 | 0.95 | 0.95 | 21.3% |
+| `streaks-40` | 0.90 | 0.88 | 0.85 | 0.94 | 0.91 | 0.90 | 0.98 | 0.85 | 0.83 | 22.9% |
+| `stripes-5` | 1.00 | 0.99 | 0.99 | 0.97 | 0.98 | 0.98 | 1.00 | 1.00 | 1.00 | 11.0% |
+| `stripes-10` | 0.99 | 1.00 | 1.00 | 0.92 | 0.96 | 0.96 | 1.00 | 0.98 | 0.96 | 12.0% |
+| `stripes-20` | 1.04 | 1.03 | 1.05 | 0.80 | 0.85 | 0.85 | 1.02 | 0.86 | 0.83 | 13.1% |
+| `coarsen-45+noise-10` | 0.73* | 0.62* | 0.73* | 0.57* | 0.58* | 0.67* | 0.69* | 0.68* | 0.73* | 0.0% / 11.1% |
+| `coarsen-45+blur-1` | 0.31* | 0.19* | 0.27* | 0.08* | 0.04* | 0.06* | 13.22* | 5.16* | 6.30* | 0.0% / 0.0% |
+| `streaks-20+noise-10` | 0.78 | 0.75* | 0.73* | 0.70* | 0.75 | 0.76 | 1.98* | 1.49* | 1.52* | 21.3% / 12.3% |
+<!-- end table -->
+
+### Cycled section
+
+Source: `result.sections.cycled.conditions` in `results/conditions-read.json`.
+
+<!-- table: conditions, cycled -->
+| Condition | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area | Cut off at black or white, per step |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `blur-0.5` | 0.80 | 0.82 | 0.83 | 0.93 | 0.89 | 0.90 | 1.06 | 1.05 | 1.06 | 0.0% |
+| `blur-1` | 0.45* | 0.44* | 0.49* | 0.57* | 0.50* | 0.53* | 1.25* | 1.08 | 1.10 | 0.0% |
+| `blur-2` | 0.07* | 0.04* | 0.06* | 0.20* | 0.05* | 0.07* | 0.07* | 0.03* | 0.03* | 0.0% |
+| `noise-5` | 1.07 | 1.07 | 1.09 | 1.07 | 1.05 | 1.05 | 1.08 | 1.10 | 1.10 | 13.0% |
+| `noise-10` | 0.95 | 1.01 | 1.02 | 1.22 | 1.27* | 1.29* | 0.98 | 0.97 | 1.00 | 14.1% |
+| `noise-20` | 0.60* | 0.68* | 0.67* | 1.36* | 1.65* | 1.80* | 0.59* | 0.52* | 0.55* | 15.2% |
+| `low-contrast-0.25` | 0.84 | 0.88 | 0.92 | 1.05 | 1.04 | 1.07 | 0.92 | 0.90 | 0.90 | 0.0% |
+| `low-contrast-0.5` | 0.14* | 0.11* | 0.11* | 0.62* | 0.30* | 0.31* | 0.17* | 0.14* | 0.13* | 0.0% |
+| `low-contrast-0.75` | 0.00* | 0.00* | 0.00* | 0.00* | 0.00* | 0.00* | 0.00* | 0.00* | 0.00* | 0.0% |
+| `streaks-10` | 1.02 | 1.02 | 1.01 | 1.00 | 1.00 | 0.99 | 0.97 | 0.99 | 0.99 | 17.7% |
+| `streaks-20` | 1.04 | 1.03 | 1.02 | 0.99 | 0.99 | 0.99 | 0.95 | 0.97 | 0.97 | 19.9% |
+| `streaks-40` | 1.08 | 1.05 | 1.03 | 0.96 | 0.97 | 0.96 | 0.94 | 0.96 | 0.96 | 21.9% |
+| `stripes-5` | 1.01 | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 0.99 | 0.98 | 0.98 | 12.8% |
+| `stripes-10` | 1.01 | 1.00 | 1.01 | 1.02 | 0.99 | 0.98 | 0.94 | 0.96 | 0.97 | 13.9% |
+| `stripes-20` | 1.03 | 1.02 | 1.03 | 0.98 | 0.95 | 0.95 | 0.92 | 0.92 | 0.93 | 15.0% |
+| `coarsen-45+noise-10` | 0.29* | 0.34* | 0.38* | 0.73* | 0.77 | 0.86 | 0.88 | 0.82 | 0.86 | 0.0% / 13.4% |
+| `coarsen-45+blur-1` | 0.03* | 0.02* | 0.03* | 0.12* | 0.02* | 0.03* | 0.02* | 0.00* | 0.00* | 0.0% / 0.0% |
+| `streaks-20+noise-10` | 0.97 | 1.03 | 1.03 | 1.17 | 1.19 | 1.21 | 0.95 | 0.97 | 0.99 | 19.9% / 14.7% |
+<!-- end table -->
+
+### Stored section
+
+Shown beside the other two; it sets no limit. Source: `result.sections.stored.conditions` in `results/conditions-read.json`.
+
+<!-- table: conditions, stored -->
+| Condition | in-grain count | in-grain length | in-grain area | hairline count | hairline length | hairline area | open count | open length | open area | Cut off at black or white, per step |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `blur-0.5` | 0.97 | 0.98 | 1.01 | 0.80 | 0.86 | 0.88 | 1.05 | 1.07 | 1.09 | 0.0% |
+| `blur-1` | 0.75 | 0.73* | 0.83 | 0.35* | 0.34* | 0.38* | 1.95* | 2.36* | 2.55* | 0.0% |
+| `blur-2` | 0.37* | 0.28* | 0.39* | 0.02* | 0.02* | 0.03* | 3.00* | 3.36* | 4.37* | 0.0% |
+| `noise-5` | 0.87 | 0.86 | 0.87 | 1.24 | 1.13 | 1.14 | 1.05 | 1.24 | 1.26* | 17.7% |
+| `noise-10` | 0.66* | 0.67* | 0.65* | 1.45* | 1.21 | 1.23 | 0.84 | 0.88 | 0.90 | 18.6% |
+| `noise-20` | 0.38* | 0.41* | 0.40* | 1.54* | 1.28* | 1.33* | 0.39* | 0.39* | 0.40* | 19.3% |
+| `low-contrast-0.25` | 0.84 | 0.91 | 0.96 | 0.87 | 0.96 | 1.01 | 0.57* | 0.79 | 0.83 | 0.0% |
+| `low-contrast-0.5` | 0.68* | 0.73* | 0.84 | 0.71* | 0.88 | 1.01 | 0.45* | 0.60* | 0.64* | 0.0% |
+| `low-contrast-0.75` | 0.58* | 0.56* | 0.80 | 0.37* | 0.56* | 0.78 | 0.57* | 0.53* | 0.56* | 0.0% |
+| `streaks-10` | 1.01 | 1.01 | 1.00 | 1.00 | 1.01 | 1.01 | 0.93 | 1.05 | 1.05 | 18.4% |
+| `streaks-20` | 1.03 | 1.00 | 1.00 | 1.01 | 1.02 | 1.02 | 0.95 | 1.09 | 1.07 | 19.8% |
+| `streaks-40` | 1.03 | 1.01 | 1.00 | 1.06 | 1.03 | 1.03 | 0.95 | 1.13 | 1.12 | 21.0% |
+| `stripes-5` | 0.99 | 0.99 | 0.99 | 0.99 | 1.00 | 1.00 | 0.86 | 0.99 | 0.99 | 17.9% |
+| `stripes-10` | 0.98 | 0.97 | 0.97 | 0.95 | 0.99 | 0.99 | 0.93 | 0.99 | 0.99 | 18.8% |
+| `stripes-20` | 0.94 | 0.92 | 0.95 | 0.87 | 0.94 | 0.97 | 0.98 | 1.04 | 1.04 | 19.5% |
+| `coarsen-45+noise-10` | 0.33* | 0.41* | 0.47* | 0.41* | 0.53* | 0.61* | 0.77 | 0.94 | 0.98 | 0.0% / 17.9% |
+| `coarsen-45+blur-1` | 0.25* | 0.19* | 0.28* | 0.01* | 0.01* | 0.01* | 2.73* | 3.29* | 4.47* | 0.0% / 0.0% |
+| `streaks-20+noise-10` | 0.68* | 0.72* | 0.69* | 1.42* | 1.20 | 1.22 | 0.89 | 1.00 | 1.02 | 19.8% / 18.8% |
+<!-- end table -->
+
+**How far the sections differ.** The sections differ from one another and from the first table, and the stored section is named here like the
+others. The largest disagreements are among open cracks under blur and under the pair with blur: the count of open cracks under `blur-2` is
+10.89 in the initial section, 0.07 in the cycled and 3.00 in the stored (1.93 in the first table), and under `coarsen-45+blur-1` it is 13.22,
+0.02 and 2.73 (2.29); their length and area under the same two conditions disagree in the same way. The next largest are the count of open cracks under
+`noise-20` (2.80, 0.59, 0.39; 0.97 in the first table) and the area of in-grain cracks under a low contrast of 0.5 (2.36, 0.11, 0.84; 1.00 in the first
+table). Of the 162 cells of a table (three crack types, three measures, 18 conditions), the initial section's cell holds where the first table's does not,
+or does not hold where it holds, in 29, the cycled section's in 14 and the stored section's in 23. A limit read from the first table therefore does not hold for a single section. For
+example, every measure of every type holds at 10 grey levels of noise in the first table, but at 10 grey levels in-grain area (0.74), hairline count (0.73)
+and open count (2.02) do not hold in the initial section, hairline length (1.27) and area (1.29) do not in the cycled section, and in-grain count, length
+and area (0.66, 0.67, 0.65) and hairline count (1.45) do not in the stored section. In every section every measure holds at 0.5 pixel of blur and at the
+strongest streaks and stripes, and in every section at least one measure of each crack type does not hold at 1 pixel of blur.
+
+### The same reading with the corrected length
+
+The reading was made once more on 20 December 2026 at commit `9ac686d`, with the corrected length: `errorbudget read-conditions initial cycled stored --seed 0
+--length 2026-12-20`, exit code 0, started at 09:36 and ended at 09:46 (laptop time). Its output is `results/conditions-read-length-2026-12-20.json`;
+its run record is `results/runs/read-conditions-length-20261220.run.json`. The tables above are those of the first reading. The command compares the two
+files entry by entry, over the ratios of each section and of the initial and cycled sections together:
+
+<!-- table: conditions, corrected length compared -->
+| What was compared | Result |
+| --- | --- |
+| Entries that differ | `length_nm`; `ratio of length_nm` |
+| Entries in one file only | `length` |
+| Ratios compared | 648 |
+| Ratios that differ | 195 |
+| Largest change of a ratio | 0.009, from 5.16 to 5.17: initial section, `coarsen-45+blur-1`, open, length |
+| Ratios that move across the band | none |
+<!-- end table -->
+
+Only lengths differ: the totals of length and the ratios of length (the second file also records the length it used). The largest change of any ratio is
+0.009, from 5.16 to 5.17, in the initial section under `coarsen-45+blur-1`, for the length of open cracks, and no ratio moves from inside the band to
+outside it or back.
+
+### What the result does not show
+
+It shows nothing about the blur, noise, streaks, low contrast or stripes of a real microscope: the strengths of noise, low contrast, streaks and stripes were
+chosen, not measured, and a blur of 1 is one pixel of extra blur, which this page does not tie to any real microscope. It shows nothing about other seeds or
+other models: one model for each section and one seed of the noise and the stripes were read, once. On one tile the three strengths of noise, and of stripes, are
+one draw scaled, so they are not independent samples. Under noise, streaks and stripes a share of pixels is cut off at black or white, as the last column of each
+section's table shows, because the published images already hold many pixels at pure black, so what the model was handed there is not the noise asked for. No
+limit is declared here as a rule for imaging and no imaging request is written: the limits in pixels across a crack come later, and the stored section sets none.
 
 ## What the first piece can show
 
@@ -347,4 +602,6 @@ and on 1.25, a ratio that leaves the band and returns, a zero total, two of thre
 reading with a stand-in model: the enlarged image has the tile's shape and no value outside the coarse range,
 factor 1 hands over the original array, totals in nanometres match a hand calculation, and each section is read
 only by its own model file. No trained weights are used in the tests. `tests/test_record.py` checks the results
-file. See [`checks.md`](checks.md).
+file. `tests/test_tables.py` checks the table command on built files with hand-made tables, that the total over the initial and cycled sections
+is a ratio of sums, and, where the results files are present, that each table on this page is the command's output byte for byte and that the sentences about
+the tables that give a figure are true of the files. See [`checks.md`](checks.md).

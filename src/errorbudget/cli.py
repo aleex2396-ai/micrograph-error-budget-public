@@ -8,16 +8,16 @@ BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
 ALLOCATIONS = ("proportional", "equal", "neyman")  # `plan.ALLOCATIONS`
 LENGTHS = ("2026-12-18", "2026-12-20")  # `measure.LENGTHS`; the first is the default
 TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test holds the two equal
-    "conditions, initial and cycled",
-    "conditions, initial",
-    "conditions, cycled",
-    "conditions, stored",
-    "conditions, corrected length compared",
     "prediction 2, scored, averaging",
     "prediction 2, beside, sampling",
     "labels against themselves, averaging",
     "labels against themselves, sampling",
     "retrained, beside the scored reading",
+    "conditions, initial and cycled",
+    "conditions, initial",
+    "conditions, cycled",
+    "conditions, stored",
+    "conditions, corrected length compared",
 )
 
 

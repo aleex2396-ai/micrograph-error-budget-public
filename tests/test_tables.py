@@ -536,16 +536,16 @@ NAMES = coarse_reading.TABLE_NAMES
 
 def test_there_is_one_table_for_each_name_and_the_names_are_those_the_page_uses():
     assert NAMES == (
-        "conditions, initial and cycled",
-        "conditions, initial",
-        "conditions, cycled",
-        "conditions, stored",
-        "conditions, corrected length compared",
         "prediction 2, scored, averaging",
         "prediction 2, beside, sampling",
         "labels against themselves, averaging",
         "labels against themselves, sampling",
         "retrained, beside the scored reading",
+        "conditions, initial and cycled",
+        "conditions, initial",
+        "conditions, cycled",
+        "conditions, stored",
+        "conditions, corrected length compared",
     )
 
 
@@ -674,3 +674,262 @@ def test_every_table_the_command_makes_is_on_the_page():
 def test_no_table_is_marked_twice_on_the_page():
     names = BLOCK.findall(PAGE.read_text(encoding="utf-8"))
     assert len({n for n, _ in names}) == len(names)
+
+
+# ---------------------------------------------------------------- the sentences about the tables
+# Each test reads the real results files and works out, by its own code and not from the page, a
+# fact that a sentence of docs/image-quality.md states; the expected values are the sentence's.
+
+KINDS = {
+    "blur": ["blur-0.5", "blur-1", "blur-2"],
+    "noise": ["noise-5", "noise-10", "noise-20"],
+    "low contrast": ["low-contrast-0.25", "low-contrast-0.5", "low-contrast-0.75"],
+    "streaks": ["streaks-10", "streaks-20", "streaks-40"],
+    "stripes": ["stripes-5", "stripes-10", "stripes-20"],
+}
+
+
+def real_conditions() -> dict:
+    path = paths.RESULTS / coarse_reading.CONDITIONS_FILE
+    if not path.is_file():
+        pytest.skip(f"a results file is not here: {path.name}")
+    return json.loads(path.read_text(encoding="utf-8"))["result"]
+
+
+def real_file(name: str) -> dict:
+    path = paths.RESULTS / name
+    if not path.is_file():
+        pytest.skip(f"a results file is not here: {name}")
+    return json.loads(path.read_text(encoding="utf-8"))["result"]
+
+
+def failing_measures(entries: dict, name: str, crack: str) -> list[str]:
+    cells = entries[name]["against_full_sharpness"][crack]
+    return [m for m in coarse_reading.MEASURES if not cells[m]["holds"]]
+
+
+def first_failure(entries: dict, kind: str, crack: str):
+    """(the strongest strength at which every measure holds, the first at which one does not)."""
+    last = None
+    for name in KINDS[kind]:
+        if failing_measures(entries, name, crack):
+            return last, name
+        last = name
+    return last, None
+
+
+def test_the_strengths_at_which_a_crack_type_first_fails_in_the_first_table():
+    both = conditions_over(real_conditions(), ["initial", "cycled"])["conditions"]
+    for crack in cracks.CLASSES:
+        assert first_failure(both, "blur", crack) == ("blur-0.5", "blur-1")
+        assert first_failure(both, "noise", crack) == ("noise-10", "noise-20")
+        assert first_failure(both, "streaks", crack) == ("streaks-40", None)
+        assert first_failure(both, "stripes", crack) == ("stripes-20", None)
+    assert first_failure(both, "low contrast", "in_grain") == (
+        "low-contrast-0.5",
+        "low-contrast-0.75",
+    )
+    for crack in ("hairline", "open"):
+        assert first_failure(both, "low contrast", crack) == (
+            "low-contrast-0.25",
+            "low-contrast-0.5",
+        )
+    # which measure of which type is the one that does not hold, at the first failure
+    assert failing_measures(both, "blur-1", "in_grain") == ["length_nm"]
+    assert failing_measures(both, "blur-1", "hairline") == list(coarse_reading.MEASURES)
+    assert failing_measures(both, "blur-1", "open") == ["count"]
+    assert failing_measures(both, "noise-20", "in_grain") == ["length_nm", "area_nm2"]
+    assert failing_measures(both, "noise-20", "hairline") == ["count"]
+    assert failing_measures(both, "noise-20", "open") == ["length_nm", "area_nm2"]
+    assert failing_measures(both, "low-contrast-0.5", "hairline") == list(coarse_reading.MEASURES)
+    assert failing_measures(both, "low-contrast-0.5", "open") == list(coarse_reading.MEASURES)
+    assert failing_measures(both, "low-contrast-0.75", "in_grain") == ["length_nm", "area_nm2"]
+
+
+def test_the_rises_the_page_names_are_rises_and_those_outside_the_band_are_outside_it():
+    both = conditions_over(real_conditions(), ["initial", "cycled"])["conditions"]
+
+    def ratio(name, crack, measure):
+        return both[name]["against_full_sharpness"][crack][measure]
+
+    assert ratio("blur-1", "open", "count")["ratio"] > 1.25
+    assert ratio("blur-2", "open", "count")["ratio"] > ratio("blur-1", "open", "count")["ratio"]
+    for measure in ("length_nm", "area_nm2"):
+        assert 1 < ratio("blur-1", "open", measure)["ratio"] < 1.25  # a rise inside the band
+        assert ratio("blur-2", "open", measure)["ratio"] < ratio("blur-1", "open", measure)["ratio"]
+    assert ratio("coarsen-45+blur-1", "open", "count")["ratio"] > 2
+
+
+def test_the_pairs_against_their_parts_as_the_page_says():
+    both = conditions_over(real_conditions(), ["initial", "cycled"])["conditions"]
+
+    def row(name, crack):
+        return [both[name]["against_full_sharpness"][crack][m]["ratio"] for m in MEASURES]
+
+    for crack in cracks.CLASSES:
+        for name in ("streaks-20+noise-10", "streaks-20", "noise-10"):
+            assert failing_measures(both, name, crack) == []
+        assert failing_measures(both, "coarsen-45+noise-10", crack) == (
+            list(coarse_reading.MEASURES) if crack != "open" else []
+        )
+        assert failing_measures(both, "noise-10", crack) == []
+    for crack in ("in_grain", "hairline"):  # lower than either part, on every measure
+        for part in (row("blur-1", crack),):
+            assert all(a < b for a, b in zip(row("coarsen-45+blur-1", crack), part, strict=True))
+    # the other part of each pair with coarsening is Prediction 2's reading at 45 nm, the same two
+    # sections, which the retrained file holds
+    retrained = real_file(coarse_reading.RETRAINED_FILE)
+    parts = [retrained["sections"][s] for s in TOGETHER]
+    full = coarse_reading._sum([p["full_sharpness"] for p in parts])
+    alone = against_full_sharpness(
+        full, coarse_reading._sum([p["coarsened"]["average"]["45"] for p in parts])
+    )
+    for crack in ("in_grain", "hairline"):
+        mine = [alone[crack][m]["ratio"] for m in MEASURES]
+        assert all(a < b for a, b in zip(row("coarsen-45+blur-1", crack), mine, strict=True))
+    assert (
+        both["coarsen-45+blur-1"]["against_full_sharpness"]["open"]["count"]["ratio"]
+        > (alone["open"]["count"]["ratio"])
+    )
+    assert [round(alone["hairline"][m]["ratio"], 2) for m in MEASURES] == [0.50, 0.48, 0.52]
+
+
+TOGETHER = coarse_reading.TOGETHER
+MEASURES = coarse_reading.MEASURES
+
+
+def test_the_sections_disagree_as_the_page_says():
+    found = real_conditions()
+    both = conditions_over(found, TOGETHER)["conditions"]
+    spreads = []
+    differ = {s: 0 for s in found["sections"]}
+    cells = 0
+    for name in found["conditions_read"]:
+        for crack in cracks.CLASSES:
+            for m in MEASURES:
+                total = both[name]["against_full_sharpness"][crack][m]
+                ratios = {}
+                for s in found["sections"]:
+                    mine = found["sections"][s]["conditions"][name]["against_full_sharpness"]
+                    ratios[s] = mine[crack][m]["ratio"]
+                    differ[s] += mine[crack][m]["holds"] != total["holds"]
+                cells += 1
+                spreads.append((max(ratios.values()) - min(ratios.values()), name, crack, m))
+    assert cells == 162
+    assert differ == {"initial": 29, "cycled": 14, "stored": 23}
+    spreads.sort(reverse=True)
+    top = [(name, crack, m) for _, name, crack, m in spreads[:8]]
+    assert set(top[:6]) == {
+        (name, "open", m)
+        for name in ("blur-2", "coarsen-45+blur-1")
+        for m in coarse_reading.MEASURES
+    }
+    assert top[6] == ("noise-20", "open", "count")
+    assert top[7] == ("low-contrast-0.5", "in_grain", "area_nm2")
+
+
+def test_a_limit_read_from_the_first_table_does_not_hold_for_a_single_section():
+    found = real_conditions()
+    both = conditions_over(found, TOGETHER)["conditions"]
+    for crack in cracks.CLASSES:
+        assert failing_measures(both, "noise-10", crack) == []
+    sections = {s: found["sections"][s]["conditions"] for s in found["sections"]}
+    assert failing_measures(sections["initial"], "noise-10", "in_grain") == ["area_nm2"]
+    assert failing_measures(sections["initial"], "noise-10", "hairline") == ["count"]
+    assert failing_measures(sections["initial"], "noise-10", "open") == list(MEASURES)
+    assert failing_measures(sections["cycled"], "noise-10", "hairline") == [
+        "length_nm",
+        "area_nm2",
+    ]
+    assert failing_measures(sections["stored"], "noise-10", "in_grain") == list(MEASURES)
+    assert failing_measures(sections["stored"], "noise-10", "hairline") == ["count"]
+    for entries in sections.values():  # in every section
+        for crack in cracks.CLASSES:
+            assert first_failure(entries, "blur", crack) == ("blur-0.5", "blur-1")
+            assert first_failure(entries, "streaks", crack) == ("streaks-40", None)
+            assert first_failure(entries, "stripes", crack) == ("stripes-20", None)
+
+
+def test_no_cell_of_the_conditions_tables_is_n_a():
+    for name, text in real_tables().items():
+        if name.startswith("conditions, ") and "compared" not in name:
+            assert "n/a" not in text
+
+
+def test_the_scored_part_of_the_retrained_file_is_the_scored_reading():
+    scored = real_file(coarse_reading.SCORED_FILE)
+    retrained = real_file(coarse_reading.RETRAINED_FILE)
+    for key in ("totals", "score", "sections", "grid", "pixel_nm"):
+        assert retrained[key] == scored[key]
+
+
+def test_the_total_the_file_holds_over_three_sections_is_what_summing_its_sections_gives():
+    found = real_conditions()
+    again = conditions_over(found, list(cracks.SECTIONS))
+    held = found["over_sections"]
+    assert again["full_sharpness"] == held["full_sharpness"]
+    for name, entry in held["conditions"].items():
+        assert again["conditions"][name] == entry
+
+
+def test_the_corrected_length_reading_moves_no_ratio_across_the_band():
+    facts = compare_conditions(
+        real_conditions(), real_file(coarse_reading.CONDITIONS_CORRECTED_FILE)
+    )
+    assert facts["differing"] == ["length_nm", "ratio of length_nm"]
+    assert facts["only_in_second"] == ["length"]
+    assert facts["crossings"] == []
+    assert facts["largest"]["change"] < 0.01
+    assert (facts["largest"]["section"], facts["largest"]["condition"]) == (
+        "initial",
+        "coarsen-45+blur-1",
+    )
+    assert (facts["largest"]["crack"], facts["largest"]["measure"]) == ("open", "length_nm")
+
+
+def test_the_retrained_cells_that_hold_are_those_the_page_names():
+    found = real_file(coarse_reading.RETRAINED_FILE)
+    parts = [found["sections"][s] for s in TOGETHER]
+    full = coarse_reading._sum([p["full_sharpness"] for p in parts])
+
+    def holding(entry: dict) -> set[tuple[str, str]]:
+        return {(c, m) for c in cracks.CLASSES for m in MEASURES if entry[c][m]["holds"]}
+
+    everything = {(c, m) for c in cracks.CLASSES for m in MEASURES}
+    retrained = found["retrained"]["over_sections"]
+    assert retrained["45"]["sections"] == ["initial", "cycled"]
+    assert everything - holding(retrained["45"]["against_full_sharpness"]) == {
+        ("open", "length_nm"),
+        ("open", "area_nm2"),
+    }
+    assert everything - holding(retrained["90"]["against_full_sharpness"]) == {
+        ("in_grain", "length_nm"),
+        ("hairline", "length_nm"),
+        ("open", "length_nm"),
+        ("open", "area_nm2"),
+    }
+    for size, expected in (
+        ("45", {("in_grain", "area_nm2"), *(("open", m) for m in MEASURES)}),
+        ("90", {("open", "count")}),
+    ):
+        scored = coarse_reading._sum([p["coarsened"]["average"][size] for p in parts])
+        assert holding(against_full_sharpness(full, scored)) == expected
+    assert found["retrained"]["seed"] == 0
+    assert {s: found["retrained"]["sections"][s]["45"]["status"] for s in cracks.SECTIONS} == {
+        "initial": "read",
+        "cycled": "read",
+        "stored": "no model",
+    }
+
+
+def test_a_condition_that_only_coarsens_is_read_as_prediction_2_reads_a_coarsened_image():
+    """So the part of a pair that coarsens, alone, is Prediction 2's reading at that size."""
+    import numpy as np
+
+    from errorbudget import degrade
+
+    image = np.random.default_rng(2).integers(0, 256, (96, 96)).astype(np.uint8)
+    only = degrade.Condition("coarsen-45", (degrade.Step(degrade.COARSEN, 45),))
+    handed, shares = coarse_reading._under(image, only, 0, 22.5)
+    assert shares == (0.0,)
+    assert np.array_equal(handed, coarse_reading.at_pixel_size(image, 45 / 22.5, "average"))

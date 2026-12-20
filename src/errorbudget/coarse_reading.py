@@ -717,16 +717,16 @@ TYPE_NAMES = {"in_grain": "in-grain", "hairline": "hairline", "open": "open"}
 MEASURE_WORDS = {"count": "count", "length_nm": "length", "area_nm2": "area"}
 
 TABLE_NAMES = (
-    "conditions, initial and cycled",
-    "conditions, initial",
-    "conditions, cycled",
-    "conditions, stored",
-    "conditions, corrected length compared",
     "prediction 2, scored, averaging",
     "prediction 2, beside, sampling",
     "labels against themselves, averaging",
     "labels against themselves, sampling",
     "retrained, beside the scored reading",
+    "conditions, initial and cycled",
+    "conditions, initial",
+    "conditions, cycled",
+    "conditions, stored",
+    "conditions, corrected length compared",
 )
 """The tables the command makes, in the order of the page; each is marked with its name there."""
 
