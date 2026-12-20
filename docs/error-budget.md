@@ -49,9 +49,15 @@ difference from the labels (that is the line above), and three seeds are three s
 varies, not a precise measure of it.
 
 **Label edges** (`bias`, four settings). The change of the measurement when every edge of every label is
-moved by -1, -0.5, +0.5 and +1 pixel, from `edges.edge_line` on the label picture, as the ratio to the
-unshifted measurement minus one. It says how much the number depends on where whoever drew the labels
-put the edge, not how far a particular edge is wrong. Three things belong to the edge line and
+moved by -1, -0.5, +0.5 and +1 pixel, from `edges.edge_line` on the label picture, as the ratio to **the
+same label re-drawn with no shift**, minus one. A label is a picture of whole pixels, so to move its edge
+by less than a pixel the method traces its outline, smooths it and fills it again at half coverage; a
+shifted label has therefore been re-drawn as well as moved. Comparing it with the label's own pixels
+would put both into one number, and for length and count that number cannot be read as the effect of
+moving an edge (a jagged outline is smoother once re-drawn, and the length of a smoother shape is
+shorter, so the length can fall even where the edge moved out). Comparing it with the same re-drawing at
+zero shift leaves the move alone. The line says how much the number depends on where whoever drew the
+labels put the edge, not how far a particular edge is wrong. Three things belong to the edge line and
 are repeated here because the line quotes it:
 
 - Cracks that come to touch when the edges move out are counted as one, as `measure.py` counts: pixels
@@ -67,7 +73,18 @@ are repeated here because the line quotes it:
   kept blocks, so the unlabelled rows and the columns beyond the last whole block are in it.
 
 The precision of the shift itself is stated in `edges.py` for each crack width: at 4 pixels wide, the
-area after a shift is right to within 2%; against the width the label was drawn at, 23%.
+area after a shift is right to within 2%; against the width the label was drawn at, 23%. The length line
+carries the error of the length measurement too (`measure.py`): on built straight strips 4 pixels wide the
+length after a shift is within 2% of the re-drawn one for strips along the rows of 100 pixels or more and
+for strips along the columns of 400, but a strip along the columns of 100 to 200 pixels can differ by up to
+4%, and a band at 45 degrees can be read with half its length or none after a shift. A length line that is
+a few per cent from zero is therefore not a finding by itself.
+
+**Label edges, re-drawing at zero shift** (`bias`, one setting). The label re-drawn with no shift over the
+label's own pixels, minus one (`edges.edge_line`, `redrawing`): what the re-drawing alone does to the
+measurement. It is the part that the four lines above leave out and that the ratio to the label's own pixels
+would have contained, listed so that nothing is hidden. On a straight strip it is near zero; on a label with a
+jagged outline it can be negative for length. Like every bias it has its sign and is never added in.
 
 **Image quality, one step coarser** (`bias`). From the result of the coarsened reading
 (`results/coarsen-read.json`, the way of making images coarser that scores that prediction, averaging),
@@ -136,6 +153,7 @@ The numbers below are invented to show the shape of the table.
 | segmentation, model against labels, seed 0 (bias) | -10.0% | +5.0% | -40.0% |
 | segmentation, between seeds (random) | 3.0% | 4.0% | 5.0% |
 | label edges, +0.5 px (bias) | +25.0% | +25.0% | +24.0% |
+| label edges, re-drawing at zero shift (bias) | -0.2% | -0.3% | -0.1% |
 | combined random lines | 5.0% | 5.0% | 13.0% |
 
 Under each table the text lists which random lines went into each combined figure, and every line that

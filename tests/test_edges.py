@@ -276,6 +276,9 @@ def test_the_result_names_every_class_shift_and_number():
         "area_ratio",
         "length_ratio",
         "count_ratio",
+        "area_ratio_to_redrawn",
+        "length_ratio_to_redrawn",
+        "count_ratio_to_redrawn",
         "removed",
     }
     assert all(type(v) in (int, float, type(None)) for v in found.values())

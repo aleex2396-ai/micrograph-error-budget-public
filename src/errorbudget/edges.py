@@ -25,6 +25,30 @@ rounding. Length and count are measured, with `measure.py` unchanged, on the pix
 half covered, the same rule `implant.Drawn.mask` uses for the ideal label. Only pixels near an
 outline are worked on, so a picture with a few hundred small cracks is quick.
 
+Which ratio answers which question. Every shifted picture is the label re-drawn (traced,
+smoothed and cut at half coverage) and then moved, while the unshifted value is measured on the
+label's own pixels. So `edge_line` also measures the label re-drawn with a shift of exactly 0,
+and gives each shifted picture two ratios:
+
+- the ratio to the re-drawn label (`area_ratio_to_redrawn`, `length_ratio_to_redrawn`,
+  `count_ratio_to_redrawn`) answers "what does the measurement do when the edge is moved": the
+  move alone. Use this one for the effect of an edge that is drawn too far out or too far in.
+- the ratio to the unshifted label (`area_ratio`, `length_ratio`, `count_ratio`, the names and
+  meaning of the earlier results files) holds the move and the re-drawing together. Its length
+  and count cannot be read as the effect of moving an edge: a jagged outline is smoother once
+  re-drawn, and the length of a smoother shape is shorter, so the length is below 1 even for an
+  edge moved out.
+- `redrawing` (redrawn over unshifted, for area, length and count) answers "what does the
+  re-drawing alone do to this label"; it is the bias that the first ratio leaves out and the
+  second one contains.
+
+On a straight strip four pixels wide and at least 100 pixels long the re-drawing leaves the
+area and the length as they were within 0.2%. A strip with one-pixel teeth on both sides, which
+the re-drawing smooths, loses about 1% to 5% of its length to it (depending on how the teeth
+sit); the move alone leaves that length within 3%, and the ratio to the unshifted label is below
+1 at a shift of +0.5. What the re-drawing does to the labels of a real section is a separate,
+recorded measurement.
+
 How exact it is. The errors are measured by `tests/test_edges.py` on shapes drawn from exact
 geometry (16 x 16 points in every pixel, cut at half coverage), against two references: the
 width the label itself has (its area plus or minus the shift on both sides: the error of the
@@ -186,22 +210,55 @@ def _ratio(found: float, before: float) -> float | None:
     return None if before == 0 else float(found / before)
 
 
+def _read(share: np.ndarray) -> dict:
+    """Area, length, count and pixels of a picture of shares, as `edge_line` reports them."""
+    cut = share >= 0.5
+    now = measure(cut)
+    return {
+        "area": float(share.sum(dtype=np.float64)),
+        "length": float(now.length),
+        "count": int(now.count),
+        "pixels": int(cut.sum()),
+    }
+
+
 def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSES) -> dict:
-    """Area, length and count of every class at every shift, and each against unshifted.
+    """Area, length and count of every class at every shift, and each against two references.
 
     `labels` is a stack of boolean class pictures, one per name, in the order of `names` (by
     default `cracks.CLASSES`). Every class is shifted on its own. The result is plain numbers
     and lists, ready for `record.recorded`:
 
         {"shifts": [...], "classes": {name: {"unshifted": {area, length, count},
+                                             "redrawn": {area, length, count, pixels},
+                                             "redrawing": {area, length, count},
                                              "shifts": [{shift, area, length, count, pixels,
                                                          area_ratio, length_ratio, count_ratio,
+                                                         area_ratio_to_redrawn,
+                                                         length_ratio_to_redrawn,
+                                                         count_ratio_to_redrawn,
                                                          removed}, ...]}}}
 
     Area at a shift is the sum of the shares of the pixels covered (`shift_edges`). Length,
-    count and `pixels` come from `measure.py` and from the pixels at least half covered. A ratio
-    is to the unshifted value and is None when that is 0. `removed` is the number of cracks of
-    the unshifted label (as `measure.py` counts them) left with no pixel at least half covered.
+    count and `pixels` come from `measure.py` and from the pixels at least half covered.
+
+    Which ratio answers which question. `unshifted` is the label's own pixels. `redrawn` is the
+    same label traced, smoothed and cut at half coverage, as every shifted picture is, with a
+    shift of exactly 0. A shifted picture is therefore the label re-drawn and moved, and:
+
+    - `area_ratio`, `length_ratio` and `count_ratio` are to the unshifted label. They hold the
+      effect of moving the edge and the effect of the re-drawing together. The names and the
+      meaning are those of the earlier results files.
+    - `area_ratio_to_redrawn`, `length_ratio_to_redrawn` and `count_ratio_to_redrawn` are to the
+      re-drawn label: the effect of moving the edge alone. This is the ratio that answers
+      "what does the measurement do when the edge is moved".
+    - `redrawing` is redrawn over unshifted for area, length and count: what the re-drawing
+      alone does to a label, with no shift at all.
+
+    A ratio is None when what it is over is 0. `removed` is the number of cracks of the
+    unshifted label (as `measure.py` counts them) left with no pixel at least half covered. A
+    shift of exactly 0 in `shifts` is the unshifted label itself, not the re-drawn one, so its
+    ratios to the re-drawn label are the inverse of `redrawing`.
     """
     labels = np.asarray(labels)
     if labels.ndim != 3 or labels.shape[0] != len(names):
@@ -212,23 +269,22 @@ def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSE
         before = measure(mask)
         original, number = ndimage.label(mask, structure=_EIGHT)
         padded, windows = _fields(mask, reach)
+        redrawn = _read(_cut(padded, windows, 0, reach))
         rows = []
         for by in shifts:
             share = mask.astype(np.float32) if by == 0 else _cut(padded, windows, by, reach)
-            cut = share >= 0.5
-            now = measure(cut)
-            area = float(share.sum(dtype=np.float64))
-            left = np.bincount(original[cut], minlength=number + 1)[1:]
+            found = _read(share)
+            left = np.bincount(original[share >= 0.5], minlength=number + 1)[1:]
             rows.append(
                 {
                     "shift": by,
-                    "area": area,
-                    "length": float(now.length),
-                    "count": int(now.count),
-                    "pixels": int(cut.sum()),
-                    "area_ratio": _ratio(area, before.area),
-                    "length_ratio": _ratio(now.length, before.length),
-                    "count_ratio": _ratio(now.count, before.count),
+                    **found,
+                    "area_ratio": _ratio(found["area"], before.area),
+                    "length_ratio": _ratio(found["length"], before.length),
+                    "count_ratio": _ratio(found["count"], before.count),
+                    "area_ratio_to_redrawn": _ratio(found["area"], redrawn["area"]),
+                    "length_ratio_to_redrawn": _ratio(found["length"], redrawn["length"]),
+                    "count_ratio_to_redrawn": _ratio(found["count"], redrawn["count"]),
                     "removed": int((left == 0).sum()),
                 }
             )
@@ -237,6 +293,12 @@ def edge_line(labels: np.ndarray, shifts=SHIFTS, names: tuple[str, ...] = CLASSE
                 "area": float(before.area),
                 "length": float(before.length),
                 "count": int(before.count),
+            },
+            "redrawn": redrawn,
+            "redrawing": {
+                "area": _ratio(redrawn["area"], before.area),
+                "length": _ratio(redrawn["length"], before.length),
+                "count": _ratio(redrawn["count"], before.count),
             },
             "shifts": rows,
         }

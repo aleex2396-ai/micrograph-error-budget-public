@@ -267,15 +267,30 @@ def test_edge_lines_are_the_ratio_minus_one_of_the_measure_asked_for_and_none_gi
             "open": {
                 "unshifted": {"area": 100.0, "length": 20.0, "count": 4},
                 "shifts": [
-                    {"shift": -1, "area_ratio": 0.5, "length_ratio": 0.9, "count_ratio": 0.75},
-                    {"shift": 0.5, "area_ratio": 1.25, "length_ratio": 1.1, "count_ratio": 1.0},
+                    {
+                        "shift": -1,
+                        "area_ratio_to_redrawn": 0.5,
+                        "length_ratio_to_redrawn": 0.9,
+                        "count_ratio_to_redrawn": 0.75,
+                    },
+                    {
+                        "shift": 0.5,
+                        "area_ratio_to_redrawn": 1.25,
+                        "length_ratio_to_redrawn": 1.1,
+                        "count_ratio_to_redrawn": 1.0,
+                    },
                 ],
             },
             "hairline": {
                 "unshifted": {"area": 0.0, "length": 0.0, "count": 0},
                 "shifts": [
-                    {"shift": -1, "area_ratio": None, "length_ratio": None, "count_ratio": None},
-                    {"shift": 0.5, "area_ratio": None, "length_ratio": None, "count_ratio": None},
+                    {
+                        "shift": by,
+                        "area_ratio_to_redrawn": None,
+                        "length_ratio_to_redrawn": None,
+                        "count_ratio_to_redrawn": None,
+                    }
+                    for by in (-1, 0.5)
                 ],
             },
         },
@@ -437,7 +452,7 @@ def test_the_table_equals_the_expected_table_cell_by_cell():
             "| Line | in_grain | open |",
             "| --- | --- | --- |",
             "| area imaged (random) | 3.0% | 12.0% |",
-            "| model, seed 0 (bias) | -10.0% | +0.0% |",
+            "| model, seed 0 (bias) | -10.0% | 0.0% |",
             "| between seeds (random) | 4.0% | not measured |",
             "| edges, -1 px (bias) | -50.0% | -50.0% |",
             "| edges, +0.5 px (bias) | +25.0% | +25.0% |",
@@ -445,7 +460,7 @@ def test_the_table_equals_the_expected_table_cell_by_cell():
             "| combined random lines | 5.0% | 12.0% |",
             "",
             "Combined: the root of the sum of squares of the random lines only. "
-            "in_grain: area imaged, between seeds. open: area imaged. "
+            "in_grain: area imaged; between seeds. open: area imaged. "
             "A bias is shown with its sign and is never added in.",
             "",
             "Not measured:",
@@ -598,7 +613,7 @@ def test_the_command_writes_a_recorded_file_whose_lines_equal_those_computed_dir
     found = written["result"]
     expected = direct(truth, section, readers, 1024, 0, 1024, 0.5, "2026-12-18", coarse)
     assert found["lines"] == [asdict(line) for line in expected.lines]
-    assert len(found["lines"]) == 3 * 3 * (1 + 1 + 1 + 4 + 1 + 4)
+    assert len(found["lines"]) == 3 * 3 * (1 + 1 + 1 + 4 + 1 + 1 + 4)
     assert found["blocks"] == expected.blocks == 3
     assert found["seeds"] == [0, 1, 2] and found["model_seed"] == 0
     assert found["length"] == "2026-12-18" and found["section"] == section
