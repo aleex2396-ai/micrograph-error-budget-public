@@ -338,6 +338,22 @@ def check_hashes(loaded: Sequence[dict]) -> None:
         seen.setdefault(file, (digest, one["name"]))
 
 
+def check_coating(loaded: Sequence[dict]) -> None:
+    """Refuse a set of counts whose populations record different coatings (`source.coating`; null
+    for a population of one coating): all of a score must be of the same coating."""
+    coatings: dict = {}
+    for one in loaded:
+        coatings.setdefault(one["result"]["source"].get("coating"), []).append(one["name"])
+    if len(coatings) > 1:
+        found = "; ".join(
+            f"{coating!r} in {', '.join(names)}" for coating, names in coatings.items()
+        )
+        raise ValueError(
+            f"field source.coating differs between the counts ({found}): all must record the "
+            "same coating"
+        )
+
+
 def _combination(loaded: dict) -> tuple[str, float, int]:
     p = loaded["population"]
     return p["section"], p["share"], p["seed"]
@@ -406,6 +422,7 @@ def score(files: Sequence) -> dict:
             f"population seeds); {_words(len(loaded))} were given"
         )
     check_hashes(loaded)
+    check_coating(loaded)
     given: dict[tuple, list[str]] = {}
     for one in loaded:
         given.setdefault(_combination(one), []).append(one["name"])

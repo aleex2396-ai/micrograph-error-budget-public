@@ -295,7 +295,7 @@ writes `prediction-1.json` through the recorder and prints one line for each sha
 - **Refusals.** The command refuses, with a sentence that names the file and the field, a count made with any
   other method, `k`, number of crops, cuts, allocation, number of repeats or seed; a population of the
   development seed 0, of another seed or share, or of the stored section; a count of a run that did not
-  finish or that was changed after it was written; two hashes for one population; a combination given
+  finish or that was changed after it was written; two hashes for one population; counts whose populations record different coatings; a combination given
   twice or missing; and any number of files but twelve. It writes nothing then, so that a refusal does not use
   up the one scoring; and it refuses to write `prediction-1.json` when that file is there, because the
   prediction is scored once.

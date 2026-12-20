@@ -497,6 +497,19 @@ def test_4_two_hashes_for_one_population_are_refused(tmp_path):
     assert "draw-map-initial-0.0005-seed1" in str(refused.value)
 
 
+def test_4_counts_that_record_different_coatings_are_refused_naming_file_and_field(tmp_path):
+    def top(result):
+        return {**result, "source": {**result["source"], "coating": "top"}}
+
+    odd = ("cycled", 0.01, 1)
+    files = twelve(tmp_path, change=only(*odd)(top))  # eleven say null, one says top
+    with pytest.raises(ValueError, match=r"source\.coating") as refused:
+        prediction1.score(files)
+    assert scoring_name(*odd) in str(refused.value)
+    same = twelve(tmp_path / "same", change=lambda s, sh, se, r: top(r))  # all say top: fine
+    assert prediction1.score(same)["met"] is True
+
+
 def test_4_a_file_that_is_not_a_results_file_is_refused(tmp_path):
     files = twelve(tmp_path)
     files[0].write_text("not json", encoding="utf-8")
