@@ -208,6 +208,25 @@ def shift_edges(mask: np.ndarray, by: float) -> np.ndarray:
     return _cut(padded, windows, by, reach)
 
 
+def shifted_shares(mask: np.ndarray, shifts) -> dict[float, np.ndarray]:
+    """The share of each pixel covered at each of several shifts, from one `_fields` call.
+
+    `mask` is one boolean class picture and `shifts` the shifts asked, in pixels (positive for
+    edges further out). The result maps each shift to the picture of covered shares, float32 between
+    0 and 1, **and a shift of 0 is the label re-drawn** (`_cut(padded, windows, 0, reach)`, exactly
+    what `edge_line` calls `redrawn`), not the label as it is: `shift_edges(mask, 0)` returns the
+    label unchanged, and so must not be used as the base of a shifted picture. At every other shift
+    the picture is what `shift_edges(mask, by)` gives.
+    """
+    mask = np.asarray(mask)
+    if mask.ndim != 2:
+        raise ValueError(f"a label picture is two-dimensional, got shape {mask.shape}")
+    asked = list(shifts)
+    reach = _reach(asked)
+    padded, windows = _fields(mask.astype(bool), reach)
+    return {by: _cut(padded, windows, by, reach) for by in asked}
+
+
 def _ratio(found: float, before: float) -> float | None:
     return None if before == 0 else float(found / before)
 
