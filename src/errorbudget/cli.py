@@ -221,6 +221,36 @@ def main(argv: list[str] | None = None) -> int:
         "--out",
         help="write to this file, which must lie outside the results folder, instead of printing",
     )
+    arrival = commands.add_parser(
+        "accept",
+        help="accept or return one incoming image, with every reason, from properties measured on "
+        "the image alone (no label, no model) set against the limits file; exit code 0 accepted, "
+        "2 returned, 1 error; writes nothing unless --record",
+    )
+    arrival.add_argument("image", help="a TIFF or PNG file holding one 8-bit plane")
+    arrival.add_argument(
+        "--nm-per-px",
+        type=float,
+        help="the pixel size in nanometres; it wins over the file's own tags; with neither the "
+        "image is returned (pixel size not given)",
+    )
+    arrival.add_argument(
+        "--limits",
+        help="the limits file (default: limits.json in the results folder); accept-baseline.json "
+        "and data-checks.json are read from its folder; a file that is not there leaves the "
+        "properties it would limit not checked",
+    )
+    arrival.add_argument(
+        "--record",
+        action="store_true",
+        help="also write accept-<name>.json into the results folder, through the recorder",
+    )
+    base = commands.add_parser(
+        "accept-baseline",
+        help="measure the non-overlapping tiles of the named sections (images only, no label) and "
+        "write accept-baseline.json through the recorder; the stored section is refused",
+    )
+    base.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
     exposure = commands.add_parser(
         "surface",
         help="turn the recorded crack lengths into exposed crack surface, as a table; reads four "
@@ -641,6 +671,50 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(shown)
         else:
             out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "accept":
+        from pathlib import Path
+
+        from errorbudget import accept as arrival_
+
+        try:
+            made = arrival_.check_image(args.image, args.nm_per_px, args.limits)
+        except (OSError, ValueError, KeyError) as refused:
+            print(f"{args.image}: {refused}", file=sys.stderr)
+            return 1
+        print(arrival_.report(made))
+        if args.record:
+            from errorbudget.record import recorded
+
+            recorded(
+                f"accept-{Path(args.image).stem}",
+                [
+                    "errorbudget",
+                    "accept",
+                    Path(args.image).name,
+                    *(["--nm-per-px", f"{args.nm_per_px:g}"] if args.nm_per_px else []),
+                    "--record",
+                ],
+                lambda: made,
+            )
+        return 0 if made["verdict"] == "accepted" else 2
+    elif args.command == "accept-baseline":
+        from errorbudget import accept as arrival_
+        from errorbudget.record import recorded
+
+        refused = [s for s in args.sections if s not in arrival_.LIMIT_SECTIONS]
+        if refused:  # refused here, before anything is read or recorded
+            print(
+                f"{', '.join(refused)}: only {' and '.join(arrival_.LIMIT_SECTIONS)} set a limit "
+                "for imaging (docs/analysis-plan.md, section 2); the stored section sets none",
+                file=sys.stderr,
+            )
+            return 1
+        recorded(
+            arrival_.BASELINE_FILE,
+            ["errorbudget", "accept-baseline", *args.sections],
+            lambda: arrival_.baseline(args.sections),
+        )
+        print(f"wrote {arrival_.BASELINE_FILE}.json for {' and '.join(args.sections)}")
     elif args.command == "surface":
         from pathlib import Path
 

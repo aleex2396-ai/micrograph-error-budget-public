@@ -302,12 +302,18 @@ def evenness() -> dict:
     return result
 
 
+def used_levels(counted: np.ndarray) -> np.ndarray:
+    """Which of the 256 grey levels count as used: a level counts when it holds more than 1 in
+    100,000 of the pixels. `counted` is the histogram of an 8-bit image."""
+    return counted > counted.sum() * 1e-5
+
+
 def grey_levels() -> dict:
     """How many of the 256 grey levels are used, and how much of the image is cut off at 0."""
     out = {}
     for name in SECTIONS:
         counted = np.bincount(cracks.panorama(name)[::2, ::2].ravel(), minlength=256)
-        often = counted > counted.sum() * 1e-5
+        often = used_levels(counted)
         out[name] = {
             "levels_used": int(often.sum()),
             "highest_used": int(np.flatnonzero(often).max()),
@@ -316,10 +322,16 @@ def grey_levels() -> dict:
     return out
 
 
+def bright_solid(image: np.ndarray) -> np.ndarray:
+    """Bright solid against dark pore: the image smoothed by a Gaussian of 1 pixel, above Otsu's
+    threshold of the image."""
+    smooth = ndimage.gaussian_filter(image.astype(np.float32), 1.0)
+    return smooth > threshold_otsu(image)
+
+
 def solid_and_thin(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Bright solid, and dark features narrower than about nine pixels inside it."""
-    smooth = ndimage.gaussian_filter(image.astype(np.float32), 1.0)
-    solid = smooth > threshold_otsu(image)
+    solid = bright_solid(image)
     disk = np.hypot(*np.mgrid[-4:5, -4:5]) <= 4.5
     closed = ndimage.binary_closing(solid, disk)
     return closed, closed & ~solid
