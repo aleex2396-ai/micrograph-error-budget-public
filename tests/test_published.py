@@ -126,6 +126,22 @@ def test_2_a_map_of_the_model_of_another_section_is_refused(tmp_path, monkeypatc
         published.population("initial", "open")
 
 
+def test_2_a_map_whose_recorded_hash_is_not_that_of_the_seed_0_model_file_is_refused(
+    tmp_path, monkeypatch
+):
+    # the file name is the right one, but the file was replaced after the map was made
+    world.build(tmp_path, monkeypatch, sha256="1" * 64)
+    with pytest.raises(ValueError, match="another model") as bad:
+        published.population("initial", "open")
+    assert "1" * 64 in str(bad.value) and "hash" in str(bad.value)
+
+
+def test_2_a_map_is_refused_in_a_sentence_when_the_model_file_is_not_there(tmp_path, monkeypatch):
+    world.build(tmp_path, monkeypatch, model=False)
+    with pytest.raises(ValueError, match=r"initial-seed0\.pt.*not in"):
+        published.population("initial", "open")
+
+
 def test_2_a_map_with_a_crop_of_the_set_missing_is_refused(tmp_path, monkeypatch):
     world.build(tmp_path, monkeypatch, drop=(576, 512))
     with pytest.raises(ValueError, match="does not hold"):

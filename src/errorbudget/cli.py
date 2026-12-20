@@ -19,6 +19,9 @@ TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test hold
     "conditions, cycled",
     "conditions, stored",
     "conditions, corrected length compared",
+    "limits, initial and cycled",
+    "limits, each section's own",
+    "limits, disagreements",
 )
 
 
@@ -175,6 +178,27 @@ def main(argv: list[str] | None = None) -> int:
         "--out",
         help="write to this file, which must lie outside the results folder, instead of printing "
         "(a file keeps the line endings the page has; a pipe on Windows does not)",
+    )
+    rule = commands.add_parser(
+        "limits",
+        help="the limits for imaging, from results/conditions-read.json and "
+        "results/coarsen-read.json by the rule of docs/image-quality.md; runs no model and reads "
+        "no image",
+    )
+    rule.add_argument(
+        "--record",
+        action="store_true",
+        help="also write limits.json into the results folder, through the recorder; without it "
+        "nothing is written",
+    )
+    request = commands.add_parser(
+        "imaging-request",
+        help="write the one-page imaging request in Markdown from the same two results files "
+        "(docs/imaging-request.md is its output)",
+    )
+    request.add_argument(
+        "--out",
+        help="write to this file, which must lie outside the results folder, instead of printing",
     )
     exposure = commands.add_parser(
         "surface",
@@ -504,6 +528,42 @@ def main(argv: list[str] | None = None) -> int:
             print(missing, file=sys.stderr)
             return 1
         shown = marked({n: made[n] for n in TABLE_NAMES if args.only is None or n in args.only})
+        if out is None:
+            sys.stdout.write(shown)
+        else:
+            out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command == "limits":
+        from errorbudget import limits as rule_
+
+        try:
+            found, sources = rule_.load()
+            shown = rule_.printed(found)
+            made = rule_.limits_file(found, sources) if args.record else None
+        except (FileNotFoundError, ValueError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        print(shown)
+        if made is not None:
+            from errorbudget.record import recorded
+
+            recorded("limits", ["errorbudget", "limits", "--record"], lambda: made)
+    elif args.command == "imaging-request":
+        from pathlib import Path
+
+        from errorbudget import limits as rule_
+        from errorbudget import paths
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:
+            shown = rule_.request_text(rule_.load()[0])
+        except (FileNotFoundError, ValueError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
         if out is None:
             sys.stdout.write(shown)
         else:

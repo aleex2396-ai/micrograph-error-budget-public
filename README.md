@@ -23,6 +23,9 @@ The result of 19 December stands as scored. The tables are in
 [`docs/image-quality.md`](docs/image-quality.md#result-of-prediction-2).
 The reading of the three sections under the other image conditions (simulated blur, noise, low contrast, streaks and stripes, and three pairs) is reported in
 [`docs/image-quality.md`](docs/image-quality.md#result-under-the-other-conditions); the tables of both results are written by `errorbudget result-tables`.
+The limits for imaging that follow from the two readings (provisional: the faults are simulated) are in
+[`docs/image-quality.md`](docs/image-quality.md#limits-for-imaging), and the one-page request written from them by `errorbudget imaging-request` is
+[`docs/imaging-request.md`](docs/imaging-request.md).
 
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
@@ -55,6 +58,8 @@ uv run errorbudget read-conditions initial cycled stored --seed 0    # each held
 uv run errorbudget budget initial --width W --top T --bottom B --share S --seeds 0 1 2    # one error budget per measurement (area imaged, segmentation, label edges, image quality) in one table; every flag is required, there is no default layout; see docs/error-budget.md
 uv run errorbudget result-tables --out tables.md    # the tables of docs/image-quality.md as Markdown, from the results files; reads them and writes nothing into results/ (`--out` must lie outside it; `--only <name>` for one table)
 uv run errorbudget surface --out surface.md    # the recorded crack lengths turned into exposed crack surface (stereology, assumption stated), as a table; reads four results files and writes nothing into results/ (`--out` must lie outside it; `--record` would write `surface.json`, and is run once, later); see docs/failed-cell.md
+uv run errorbudget limits    # the limits for imaging from results/conditions-read.json and results/coarsen-read.json by the rule in docs/image-quality.md ("Limits for imaging"); no model, no image; writes nothing (`--record` writes limits.json through the recorder, once, from a clean commit)
+uv run errorbudget imaging-request --out request.md    # the one-page imaging request in Markdown from the same two files (`--out` must lie outside results/); docs/imaging-request.md is its output, see docs/imaging-request.md
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md
