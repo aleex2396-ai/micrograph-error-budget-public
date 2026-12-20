@@ -408,7 +408,8 @@ def _check_bare(bare: dict, plan: Plan) -> None:
     )
     if not same:
         raise ValueError(
-            "`bare` must be the same cell and protocol: rates, hold, limits, parameter set and tolerances"
+            "`bare` must be the same cell and protocol: rates, hold, limits, "
+            "parameter set and tolerances"
         )
 
 
