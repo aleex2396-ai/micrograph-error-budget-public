@@ -110,6 +110,8 @@ def page_blocks(page: str) -> list[tuple[str, str]]:
     found = BLOCK.findall(page_text(page))
     if page == "failed-cell.md":  # the other tables of that page are another command's
         found = [(n, t) for n, t in found if n.startswith("prediction 4")]
+    if page == "error-budget.md":  # the shifted verdicts are held to their command in test_shifted
+        found = [(n, t) for n, t in found if not n.startswith("shifted verdicts")]
     return found
 
 

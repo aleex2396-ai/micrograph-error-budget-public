@@ -719,7 +719,8 @@ def test_the_page_section_says_what_is_read_and_what_is_not():
     assert "shifted-verdicts-initial-cycled.json" in text
     for name in ("section-verdicts-k0-log-t-initial-cycled-stored.json", "p3-verdicts-k0"):
         assert name in text
-    assert "no figure of a real section" in text
+    if not (Path(paths.RESULTS) / MINE).is_file():
+        assert "no figure of a real section" in text
 
 
 def test_the_page_shifts_are_the_budgets_shifts_and_the_tolerances_the_verdicts():
@@ -728,3 +729,20 @@ def test_the_page_shifts_are_the_budgets_shifts_and_the_tolerances_the_verdicts(
     assert "-1, -0.5, +0.5 and +1 pixel" in text or "−1, −0.5, +0.5 and +1 pixel" in text
     assert choose.TOLERANCES == (1.1, 1.2, 1.3, 1.5) and "10%, 20%, 30% and 50%" in text
     assert shifted.ONE_SECTION == (-0.5, 0.5)
+
+
+def test_the_page_names_the_one_recorded_run_and_it_reproduced_the_recorded_verdicts():
+    """Once the run exists, the section says where it comes from, and the file reproduces the
+    recorded verdicts (a file that did not is not put on the page)."""
+    results = Path(paths.RESULTS) / MINE
+    run = Path(paths.RESULTS) / "runs" / "shifted-verdicts-20261221.run.json"
+    if not (results.is_file() and run.is_file()):
+        pytest.skip("the recorded run is not here")
+    record = json.loads(run.read_text(encoding="utf-8"))
+    assert record["status"] == "finished" and record["exit_code"] == 0
+    assert record["commit"].startswith("9a54423")
+    assert read_file(results)["result"]["reproduces"]["same"] is True
+    text = " ".join(section().split())
+    assert "**Not yet read.**" not in text
+    assert "commit `9a54423`, step `shifted-verdicts-20261221`" in text
+    assert "reproduce the recorded verdicts" in text
