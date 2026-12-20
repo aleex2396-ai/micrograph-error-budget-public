@@ -9,6 +9,7 @@ import dataclasses
 import json
 import re
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 
 import built_accept
 import built_nmc811 as built
@@ -564,7 +565,7 @@ def test_the_command_says_why_it_stops_when_a_file_is_not_the_published_one(
 
 
 def test_the_module_imports_no_model_and_no_training_code():
-    source = (paths.HOME / "src" / "errorbudget" / "nmc811.py").read_text(encoding="utf-8")
+    source = Path(nmc811.__file__).read_text(encoding="utf-8")
     imported = re.findall(r"^\s*(?:import|from)\s+([\w.]+)", source, re.M)
     for name in imported:
         assert not re.match(r"torch|timm|errorbudget\.(train|detect|detection)$", name), name
