@@ -114,7 +114,7 @@ the project's own choice, because the record is silent:** the colour whose pixel
 colours are named only by their order of grey in the image, `dim` (`#cecece`) below `bright` (`#395ee3`); which of them is the active material and which the
 carbon binder is not said by the record and is not used. A different rule would change the pore area and everything read from it.
 
-**The pixel size is not given.** The record page gives a title, a one-sentence description, a licence and the three files, and no pixel size and no field of
+**The pixel size is not given.** The record page gives a title, a short description, a licence and the three files, and no pixel size and no field of
 view, and the image has no resolution tag in its TIFF (a test shows it). So no size in nanometres is known for this image, and the accept-or-return check
 says so ("returned: pixel size not given").
 

@@ -39,7 +39,7 @@ def layout() -> dict:
 @functools.cache
 def read() -> tuple[np.ndarray, np.ndarray, dict[str, str]]:
     grey = nmc811.image()
-    classes, colour_of = nmc811._segment(None, None)
+    classes, colour_of = nmc811._segment(None, None, grey)
     return grey, classes, colour_of
 
 

@@ -5,6 +5,7 @@ three colours); no real image is read, no crack model is loaded, and nothing is 
 pytest's temporary folder. The data tests that read the real image are in `test_nmc811_real.py`.
 """
 
+import ast
 import dataclasses
 import json
 import re
@@ -275,6 +276,29 @@ def test_the_agreement_with_the_segmentation_is_two_shares_and_the_dice_score(la
     assert found["dice"] == checks.dice(~checks.bright_solid(image), classes == 0)
     assert found["segmentation_pore_share"] == nmc811.reference_share(classes)
     assert found["dice"] > 0.9  # sharp discs: the threshold finds the ground
+
+
+def test_a_segment_given_the_image_it_has_read_does_not_read_it_again(laid, monkeypatch):
+    folder, published = laid
+    grey = nmc811.image(folder, published)
+    reads = []
+    real = tifffile.imread
+    monkeypatch.setattr(tifffile, "imread", lambda *a, **k: reads.append(a) or real(*a, **k))
+    classes, colours = nmc811._segment(folder, published, grey)
+    assert reads == []
+    again = nmc811._segment(folder, published)  # without it, it reads the image once
+    assert len(reads) == 1
+    assert np.array_equal(again[0], classes) and again[1] == colours
+
+
+def test_loading_everything_the_run_reads_decodes_the_image_once(laid, monkeypatch):
+    folder, published = laid
+    reads = []
+    real = tifffile.imread
+    monkeypatch.setattr(tifffile, "imread", lambda *a, **k: reads.append(a) or real(*a, **k))
+    loaded = nmc811.load(folder, published, None)
+    assert len(reads) == 1
+    assert loaded["image"].shape == loaded["classes"].shape
 
 
 # ---------------------------------------------------------------- the 18 conditions
@@ -564,11 +588,50 @@ def test_the_command_says_why_it_stops_when_a_file_is_not_the_published_one(
     assert not (home / "results").exists()
 
 
+FORBIDDEN_IMPORT = re.compile(r"torch|timm|errorbudget\.(train|detect|detection)$")
+
+
+def imported_names(source: str) -> list[str]:
+    """Every module a source file imports, with each name of a `from errorbudget import ...` line
+    given as the module it is (`from errorbudget import accept, train` gives `errorbudget.accept`
+    and `errorbudget.train`)."""
+    names: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.append(node.module)
+            names += [f"{node.module}.{alias.name}" for alias in node.names]
+    return names
+
+
 def test_the_module_imports_no_model_and_no_training_code():
     source = Path(nmc811.__file__).read_text(encoding="utf-8")
-    imported = re.findall(r"^\s*(?:import|from)\s+([\w.]+)", source, re.M)
+    imported = imported_names(source)
+    assert "errorbudget.accept" in imported  # the reader sees the names of the line it reads
     for name in imported:
-        assert not re.match(r"torch|timm|errorbudget\.(train|detect|detection)$", name), name
+        assert not FORBIDDEN_IMPORT.match(name), name
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "from errorbudget import accept, train",
+        "from errorbudget import (\n    accept,\n    detect,\n)",
+        "from errorbudget import detection as d",
+        "from errorbudget.train import standard",
+        "import errorbudget.train",
+        "import torch",
+        "    from torch import nn",
+    ],
+)
+def test_the_import_test_refuses_a_training_a_detection_or_a_model_import(line):
+    assert any(FORBIDDEN_IMPORT.match(name) for name in imported_names(line.strip() + "\n"))
+
+
+def test_the_import_test_lets_the_modules_it_may_use_through():
+    source = "from errorbudget import accept, checks, degrade\nimport numpy as np\n"
+    assert not any(FORBIDDEN_IMPORT.match(name) for name in imported_names(source))
 
 
 def test_the_fixed_conditions_are_as_many_as_the_issue_says():
