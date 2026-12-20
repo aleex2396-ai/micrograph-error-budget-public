@@ -118,10 +118,14 @@ carbon binder is not said by the record and is not used. A different rule would 
 view, and the image has no resolution tag in its TIFF (a test shows it). So no size in nanometres is known for this image, and the accept-or-return check
 says so ("returned: pixel size not given").
 
-**The share of the image in each class** is made by `errorbudget nmc811 --seed 0` and is not yet read:
+**The share of the image in each class** was made once by `errorbudget nmc811 --seed 0`, recorded on 20 December from commit `c6024e4`; the table is the one that run prints, rebuilt from `results/nmc811.json`:
 
 <!-- table: second image, class shares -->
-Not yet read: `results/nmc811.json` does not exist.
+| Class | Share of the image |
+| --- | --- |
+| pore | 5.95% |
+| dim | 27.60% |
+| bright | 66.45% |
 <!-- end table -->
 
 ## Which pixel size
