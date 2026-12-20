@@ -194,6 +194,21 @@ def test_a_section_that_fails_a_step_before_the_two_together_gives_exactly_that_
     assert facts["compared"] == {s: 6 * 3 * 3 for s in built.SECTIONS}
 
 
+def test_a_ratio_back_inside_the_band_at_the_limit_together_has_no_star():
+    # 1.3 at blur-1, back to 1.0 at blur-2: the section's own limit is still 0.5 (the first
+    # failure), the limit together is "at least 2", and at 2 the section's ratio holds
+    def conditions(section, name, crack, measure):
+        if (section, crack, measure) == ("initial", "hairline", "count") and name == "blur-1":
+            return 1.3
+        return 1.0
+
+    found = built.readings(conditions)
+    single = {"initial": limits.limits(found, ["initial"])}
+    row = limits.disagreements(limits.limits(found, TOGETHER), single)["rows"][0]
+    assert (row["ratio"], row["holds"]) == (1.0, True)
+    assert "| 1.00 at 2 |" in limits.disagreements_markdown(found)
+
+
 def test_equal_limits_give_no_disagreement():
     found = built.readings()
     single = {s: limits.limits(found, [s]) for s in built.SECTIONS}
@@ -385,13 +400,9 @@ def test_the_table_of_disagreements_has_its_counts_first_and_then_each_cell():
     ]
     lines = rows.split("\n")
     assert len(lines) == 2 + 4
-    assert lines[2] == (
-        "| initial | Blur (pixels of extra blur) | in-grain | area | 0.5 | at least 2 | 1.30 at 2 |"
-    )
-    assert (
-        "| cycled | Blur (pixels of extra blur) | open | area | 1 | at least 2 | 1.30 at 2 |"
-        in lines
-    )
+    blur = "Blur (pixels of extra blur)"
+    assert lines[2] == f"| initial | {blur} | in-grain | area | 0.5 | at least 2 | 1.30* at 2 |"
+    assert f"| cycled | {blur} | open | area | 1 | at least 2 | 1.30* at 2 |" in lines
 
 
 def test_the_table_of_disagreements_says_so_when_there_is_none():
@@ -494,9 +505,9 @@ def test_the_request_counts_the_disagreements_of_each_section_and_gives_one_exam
     assert "initial 3 of 54, cycled 1 of 54" in text
     # the widest gap is the initial section's in-grain area (limit 0.5 against at least 2)
     assert (
-        "in the initial section, blur, in-grain area: its own limit is 0.5 against at least 2"
-        in text
-    )
+        "in the initial section, blur (pixels of extra blur), in-grain area: its own limit is 0.5 "
+        "against at least 2 for the two together, and at 2 its ratio is 1.30"
+    ) in text
 
 
 def test_the_request_gives_the_pixels_across_a_typical_crack_by_the_stated_function():

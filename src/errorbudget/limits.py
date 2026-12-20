@@ -273,6 +273,9 @@ def disagreements(together: dict, single: dict[str, dict]) -> dict:
                                 "together": both._asdict(),
                                 "strength": together["strengths"][kind][both.index],
                                 "ratio": table["cells"][kind][crack][m]["ratios"][both.index],
+                                "holds": coarse_reading._holds(
+                                    table["cells"][kind][crack][m]["ratios"][both.index]
+                                ),
                             }
                         )
     return {"rows": rows, "counts": counts, "compared": compared}
@@ -536,7 +539,7 @@ def disagreements_markdown(found: dict) -> str:
                 MEASURE_WORDS[row["measure"]],
                 words(Limit(**row["single"]), strengths[kind]),
                 words(Limit(**row["together"]), strengths[kind]),
-                f"{two(row['ratio'])} at {row['strength']:g}",
+                f"{two(row['ratio'])}{'' if row['holds'] else '*'} at {row['strength']:g}",
             ]
         )
     if not rows:
@@ -574,13 +577,16 @@ def printed(found: dict) -> str:
         strengths = entry["strengths"]
         mine = Limit(**entry["asked"])
         both = Limit(**entry["together"])
-        sets = "; ".join(
-            f"{s['section']} {TYPE_NAMES[s['crack']]} {MEASURE_WORDS[s['measure']]}"
-            for s in entry["set_by"]
+        sets = entry["set_by"]
+        first = (
+            f", first {sets[0]['section']} {TYPE_NAMES[sets[0]['crack']]} "
+            f"{MEASURE_WORDS[sets[0]['measure']]}"
+            if sets
+            else ""
         )
         lines.append(
-            f"  {LABELS[kind]:<32} asked {words(mine, strengths):<14} together "
-            f"{words(both, strengths):<14} set by {sets or 'nothing'}"
+            f"  {LABELS[kind]:<30} asked {words(mine, strengths):<14} together "
+            f"{words(both, strengths):<14} set by {len(sets)} cells{first}"
         )
     lines += ["", *(f"{name}\n{text}\n" for name, text in tables(found).items())]
     return "\n".join(lines)
@@ -630,7 +636,7 @@ def _example(facts: dict, strengths: dict) -> str | None:
     row = best[1]
     kind = row["kind"]
     return (
-        f"in the {row['section']} section, {kind.replace('_', ' ')}, "
+        f"in the {row['section']} section, {LABELS[kind].lower()}, "
         f"{TYPE_NAMES[row['crack']]} {MEASURE_WORDS[row['measure']]}: its own limit is "
         f"{words(Limit(**row['single']), strengths[kind])} against "
         f"{words(Limit(**row['together']), strengths[kind])} for the two together, and at "
@@ -686,7 +692,9 @@ def request_text(found: dict) -> str:
         lines += [
             "",
             "**Not seen to fail.** "
-            + ", ".join(never).capitalize()
+            + " and ".join(
+                [", ".join(never[:-1]), never[-1]] if len(never) > 1 else never
+            ).capitalize()
             + " did not fail at any strength read. That is not evidence that they never matter.",
         ]
     lines += ["", "**Two faults at once**, both sections together:"]
