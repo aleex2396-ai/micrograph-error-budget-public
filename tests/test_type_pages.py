@@ -86,7 +86,7 @@ def test_the_look_alikes_are_said_to_be_sorted_by_a_rule_not_checked_by_a_person
     assert f"**{look_alikes.RULE_WORDS}**" in TYPES
 
 
-def test_the_three_choices_of_the_project_are_named_as_its_own_with_their_alternatives():
+def test_the_choices_of_the_project_are_named_as_its_own_with_their_alternatives():
     assert "(proposed, the project's own choice; none is a ruling)" in TYPES
     assert "*Rows from the model's own marks.*" in TYPES
     assert "*The rule for look-alikes.*" in TYPES

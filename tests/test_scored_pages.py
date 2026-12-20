@@ -598,6 +598,11 @@ def test_the_six_budget_runs_are_the_ones_the_page_names():
     assert record("budget-initial.json")["set_aside"] == "budget-initial.20261220T140752+0800.json"
     assert record("budget-cycled.json")["set_aside"] == "budget-cycled.20261220T141612+0800.json"
     assert record("budget-stored.json")["set_aside"] == "budget-stored.20261220T141826+0800.json"
+    for section, stamp in (("initial", "230000"), ("cycled", "230413"), ("stored", "230838")):
+        assert (
+            record(f"budget-{section}-length-2026-12-20.json")["set_aside"]
+            == f"budget-{section}-length-2026-12-20.20261220T{stamp}+0800.json"
+        )
     for first in (
         "budget-initial.20261220T103449+0800.json",
         "budget-cycled.20261220T103725+0800.json",
