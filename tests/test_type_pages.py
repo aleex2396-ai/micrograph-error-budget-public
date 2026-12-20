@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from errorbudget import degrade, look_alikes
+from errorbudget import degrade, look_alikes, paths
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "docs" / "image-quality.md").read_text(encoding="utf-8")
@@ -57,7 +57,7 @@ def test_the_commit_and_the_exit_codes_the_section_gives_are_those_of_the_run_re
     import json
 
     steps = ("look-alikes-20261220", "read-transitions-20261220")
-    runs = ROOT / "results" / "runs"
+    runs = paths.RESULTS / "runs"
     if not all((runs / f"{name}.run.json").is_file() for name in steps):
         pytest.skip("the two run records are not here")
     for name in steps:
