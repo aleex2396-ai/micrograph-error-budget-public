@@ -734,25 +734,16 @@ def test_no_page_says_that_a_scored_prediction_or_a_computed_budget_is_not(page)
         assert phrase not in text, (page, phrase)
 
 
-def test_the_readme_gives_one_line_to_each_scored_prediction_with_the_figure_that_says_why():
+def test_the_readme_gives_one_row_to_each_scored_prediction_with_the_figure_that_says_why():
     text = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
-    for sentence in (
-        "Prediction 1 (the corrected range holds the true total in 92% to 98% of repeats and "
-        "the uncorrected one in "
-        "less than 80%) has been scored and is not met: at the share 0.0005 the uncorrected "
-        "range held it in 88.8% "
-        "of repeats (7101 of 8000)",
-        "Prediction 3 (choosing crops where the model sees cracks gives a narrower range) has "
-        "been scored and is "
-        "not met: the guided choice gave the narrower range for open cracks in 1 of 3 sections, "
-        "and 2 were needed",
-        "Prediction 4 (whether one added resistance explains the stored cell depends on how it "
-        "was charged) has been "
-        "scored and is not met: it holds for 0 of 20 cells under each of the two ways of "
-        "charging, and 15 were "
-        "needed under each",
+    for figure in (
+        "at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats "
+        "(7101 of 8000)",
+        "| not met | 0 of 3 crack types passed |",
+        "| not met | 1 of 3 sections narrower |",
+        "| not met | 0 of 20 cells under own-rate and 0 of 20 cells under fixed-c3 |",
     ):
-        assert sentence in text, sentence
+        assert figure in text, figure
 
 
 def test_the_checks_page_and_the_plan_name_the_file_and_the_recorded_step_of_each_score():

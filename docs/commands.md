@@ -1,0 +1,67 @@
+# Commands
+
+The long list of commands, moved here unchanged from the front page. The front page is [`README.md`](../README.md).
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run pytest
+uv run errorbudget fetch    # 1.2 GB from Figshare and Zenodo, into data/, never committed
+uv run errorbudget check    # every number in docs/data.md
+uv run errorbudget coarsen initial    # published labels at coarser pixels, against themselves; no card
+uv run errorbudget length-check initial cycled stored    # how far the length of the published labels moves between the two ways of measuring it, 2026-12-18 and 2026-12-20, so it takes no `--length`; labels only, no card
+uv run errorbudget coarsen-read initial cycled stored    # score Prediction 2: each section's held-out model reads coarsened images
+uv run errorbudget coarsen-read initial cycled stored --length 2026-12-20    # the same reading with the alternative way of measuring length, written to its own file; with no `--length` the length is 2026-12-18, which every earlier result used (limits of 2026-12-20 in docs/checks.md)
+uv run errorbudget coarsen-read initial cycled stored --retrained    # the same, and beside it (not scoring) each section's models retrained at 45 and 90 nm, those that exist, read the coarse image itself; written to `coarsen-read-retrained.json`, or with `--length 2026-12-20` to `coarsen-read-length-2026-12-20-retrained.json`
+uv run errorbudget read-conditions initial cycled stored --seed 0    # each held-out model reads its section under the fixed list of image conditions (blur, noise, low contrast, streaks, stripes, pairs); ratios to full sharpness, no limit; seed has no default
+uv run errorbudget detect-conditions initial cycled --layout-only    # how many real cracks stand alone, per width, and how long the reading of how often real and drawn cracks are still found under every condition would take, and the share of the cracks read if that passes two hours; loads no model, writes nothing; the stored section is refused; the reading itself is `detect-conditions initial cycled --seed 0` (see docs/image-quality.md, "Real and drawn cracks under the same conditions"; recorded once on 20 December from commit `7d37068`)
+uv run errorbudget budget initial --width W --top T --bottom B --share S --seeds 0 1 2    # one error budget per measurement (area imaged, segmentation, label edges, image quality) in one table; every flag is required, there is no default layout; see docs/error-budget.md
+uv run errorbudget result-tables --out tables.md    # the tables of docs/image-quality.md as Markdown, from the results files; reads them and writes nothing into results/ (`--out` must lie outside it; `--only <name>` for one table)
+uv run errorbudget surface --out surface.md    # the recorded crack lengths turned into exposed crack surface (stereology, assumption stated), as a table; reads four results files and writes nothing into results/ (`--out` must lie outside it; `--record` would write `surface.json`, and is run once, later); see docs/failed-cell.md
+uv run errorbudget limits    # the limits for imaging from results/conditions-read.json and results/coarsen-read.json by the rule in docs/image-quality.md ("Limits for imaging"); no model, no image; writes nothing (`--record` writes limits.json through the recorder, once, from a clean commit)
+uv run errorbudget imaging-request --out request.md    # the one-page imaging request in Markdown from the same two files (`--out` must lie outside results/); docs/imaging-request.md is its output, see docs/imaging-request.md
+uv run errorbudget look-alikes initial cycled    # the dark features that are not labelled cracks (gaps between particles, pores), sorted by a rule, not checked by a person, from images and labels only: no model, no card, on one dark/bright split for each section; each kind is recorded as a total with four size bands beside it; the stored section is refused (`--layout-only` prints tile counts, the size of the whole picture and, on the error output, the seconds the one split takes; the run is made once, from a clean commit, and writes look-alikes.json)
+uv run errorbudget read-transitions initial cycled --seed 0    # how the crack types a model marks turn into each other under each condition and pixel size, and the share of its marks on look-alikes; needs the graphics card; the stored section is refused; writes transitions.json (recorded once on 20 December from commit `cecb2e0`)
+uv run errorbudget accept tile.tif --nm-per-px 22.28    # accept or return one incoming image, with every reason, from properties measured on the image alone (no label, no model) against the limits file; exit code 0 accepted, 2 returned, 1 error (also when limits.json is there without accept-baseline.json); writes nothing unless `--record`; see docs/image-quality.md ("Accepting or returning an image")
+uv run errorbudget accept-baseline initial cycled    # measure the non-overlapping tiles of the named sections (images only) and write accept-baseline.json through the recorder, once, from a clean commit; refuses the stored section
+uv run errorbudget nmc811 --layout-only    # the second, unfamiliar electrode image (public NMC811 cathode of another laboratory, in data/raw/nmc811): what its three files are (shape, type, MD5, the segmentation's colours, the pixel size or "not given") and nothing else, writing nothing; `errorbudget nmc811 --seed 0` is the one recorded reading (accept or return against the crack limits, pore area under the 18 image conditions; no crack model, no card; writes nmc811.json; recorded once on 20 December from commit `c6024e4`); see docs/image-quality.md ("A second, unfamiliar image")
+uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
+uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
+uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md
+uv run errorbudget coverage <population file> --crops 60 --k 1 --method t --repeats 2000 --seed 0 --cuts 0.7 0.9 --allocation neyman    # how often that range holds the true total, on a population where it is known; see docs/blind-labels.md
+uv run errorbudget prediction-1    # pool the twelve recorded counts of Prediction 1 (`coverage`'s files) and apply its pass test; written once, refuses a second run; `prediction-1-tables` makes its tables; see docs/blind-labels.md
+uv run errorbudget label-draws initial --crops 10 --k 0 --method log-t --repeats 2000 --seed 1    # guided against random choice of crops on the published labels, per crack class; `--layout-only` prints counts only; see docs/blind-labels.md
+```
+
+Tests that read the images are skipped until they are downloaded.
+
+Training needs an NVIDIA card with 4 GB of free memory. One run took 86 minutes on a laptop RTX 4060
+that was also doing other work.
+
+```bash
+uv sync --all-groups
+uv run errorbudget realism stored    # can drawn cracks be told from real ones?
+uv run errorbudget train stored      # train with the stored section held out
+uv run errorbudget train initial --pixel-nm 45    # train on images and labels made coarser to 45 or 90 nm; only the initial and the cycled section held out, seed 0: four models in all
+uv run errorbudget detect stored     # does that model find drawn and real cracks alike?
+uv run errorbudget map initial       # how much of every crop of a section a trained model marks
+uv run errorbudget draw-map initial --share 0.01 --seed 0    # draw cracks to a share of the area; truth and reading per crop
+uv run errorbudget cell-timing       # time a cell model at two discharge rates
+uv run errorbudget cell-score        # every simulation of Prediction 4's rule, and its score (--loadings, --resistances: a trial)
+```
+
+### Added since the move
+
+```bash
+uv run errorbudget verify            # check the downloaded files against the published MD5s
+uv run errorbudget section-verdicts <label-draws files> --cost-wrong-accept A --cost-wrong-reject R --cost-more-imaging M    # verdicts between sections, and Prediction 3 when its three files are given; the costs have no default (see docs/blind-labels.md)
+uv run errorbudget label-tables <section-verdicts file> --out tables.md    # the tables of a section-verdicts file as Markdown; writes nothing into results/
+uv run errorbudget budget-tables <budget file> --section initial --out budget.md    # the table of one recorded error budget between markers; refused when the file is of another section or another length (`--length`); writes nothing into results/
+uv run errorbudget cell-tables --out cells.md    # the tables of Prediction 4 from cell-score.json; runs no simulation and refuses a trial; writes nothing into results/
+uv run errorbudget prediction-1-tables --out prediction-1.md    # the tables of Prediction 1 from its recorded file; writes nothing into results/
+uv run errorbudget readout-tables <section-verdicts file, --k 0> --beside <the --k 1 file> --out readout.md    # the tables of docs/readout.md between markers; refuses a --k 1 file as the headline and a run that did not finish; writes nothing into results/
+uv run errorbudget shifted-verdicts initial cycled --layout-only    # how much the reading with every label edge moved would read, and how long; reads no label; the reading itself needs --k, --method, --repeats and --seed (no defaults), is recorded once and compares its rows as published with the recorded section-verdicts file (see docs/error-budget.md)
+uv run errorbudget shifted-tables <shifted-verdicts file> --out shifted.md    # the tables of a shifted-verdicts file as Markdown; writes nothing into results/
+uv run errorbudget front-page-text --out front.md    # the blocks of the front page; use `--out` for a byte-for-byte copy (on Windows the screen copy has other line ends)
+```

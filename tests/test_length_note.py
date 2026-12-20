@@ -63,7 +63,7 @@ def test_the_areas_the_limits_and_the_verdict_are_the_same():
 
 def test_the_pages_that_report_a_length_carry_the_note_with_these_figures():
     figures = "1.001 times this one in each of the three sections' labels"
-    for page in ("README.md", "docs/image-quality.md", "docs/checks.md"):
+    for page in ("docs/image-quality.md", "docs/checks.md"):
         text = " ".join((PAGES / page).read_text(encoding="utf-8").split())
         assert figures in text, page
         assert "every ratio within 0.002 of" in text, page
@@ -71,3 +71,8 @@ def test_the_pages_that_report_a_length_carry_the_note_with_these_figures():
     for page in ("docs/label-record.md",):
         text = " ".join((PAGES / page).read_text(encoding="utf-8").split())
         assert "a corrected length is 1.001 times as large in total" in text, page
+    # the front page reports no length result; its limits still name the loss and where it is shown
+    front = (PAGES / "README.md").read_text(encoding="utf-8")
+    limits = front.split("## Limits", 1)[1].split("\n## ", 1)[0]
+    assert "The length measurement loses some diagonal cracks" in limits
+    assert "(docs/checks.md)" in limits

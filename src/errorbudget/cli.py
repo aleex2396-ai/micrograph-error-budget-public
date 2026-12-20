@@ -557,6 +557,22 @@ def main(argv: list[str] | None = None) -> int:
     cell_tables.add_argument(
         "--out", help="write to this file, which must lie outside the results folder, not print"
     )
+    for name, what in (
+        ("front-page-text", "the blocks of the front page as Markdown"),
+        ("front-page-figure", "the figure of the front page as SVG"),
+    ):
+        front = commands.add_parser(
+            name,
+            help=f"write {what}, from four recorded results files (coarsen-read.json, "
+            "prediction-1.json, cell-score.json and the k 0 file of section-verdicts); runs no "
+            "model and no simulation; writes nothing into the results folder",
+        )
+        front.add_argument(
+            "--out",
+            required=name == "front-page-figure",
+            help="write to this file, which must lie outside the results folder"
+            + ("" if name == "front-page-figure" else ", not print"),
+        )
     budget_tables = commands.add_parser(
         "budget-tables",
         help="write the table of a recorded error budget between markers; the file is named, and "
@@ -1285,6 +1301,38 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(shown)
         else:
             out.write_text(shown, encoding="utf-8", newline="\n")
+    elif args.command in ("front-page-text", "front-page-figure"):
+        from pathlib import Path
+
+        from errorbudget import front, paths
+
+        out = None if args.out is None else Path(args.out).resolve()
+        if out is not None and out.is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:
+            files = front.read_files()
+            if args.command == "front-page-text":
+                shown = front.front_page_text(files)
+            else:
+                shown = front.front_page_figure(files["verdicts"])
+        except (OSError, ValueError, KeyError) as refused:
+            print(
+                f"{refused}"
+                if not isinstance(refused, KeyError)
+                else f"a field is missing: {refused}",
+                file=sys.stderr,
+            )
+            return 1
+        if args.command == "front-page-text":
+            if out is None:
+                sys.stdout.write(shown)
+            else:
+                out.write_text(shown, encoding="utf-8", newline="\n")
+        else:
+            out.write_bytes(shown)
     elif args.command == "cell-timing":
         from errorbudget.cell import timing
         from errorbudget.record import recorded
