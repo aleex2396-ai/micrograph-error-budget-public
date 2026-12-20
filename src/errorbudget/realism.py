@@ -32,10 +32,9 @@ from dataclasses import replace
 import numpy as np
 from scipy import ndimage
 
-from errorbudget import cracks
+from errorbudget import cracks, paths
 from errorbudget.appearance import Blur, Look, Trace, traces
 from errorbudget.implant import implant
-from errorbudget.paths import RESULTS
 from errorbudget.place import (
     CLEAR,
     PLAIN,
@@ -233,7 +232,8 @@ def classify(real: dict, drawn: dict, seeds: int = 3) -> np.ndarray:
 
 def run(sections: list[str], seed: int = 0) -> dict:
     """The whole test; writes results/realism-<section>.json and the squares."""
-    RESULTS.mkdir(parents=True, exist_ok=True)
+    folder = paths.RESULTS  # looked up now, when the files are written
+    folder.mkdir(parents=True, exist_ok=True)
     report = {}
     for section in sections:
         sets, about = collect(section, seed)
@@ -260,9 +260,9 @@ def run(sections: list[str], seed: int = 0) -> dict:
             print(section, name, json.dumps(about["told_apart"][name]), flush=True)
         report[section] = about
         text = json.dumps(about, indent=2)
-        (RESULTS / f"realism-{section}.json").write_text(text, encoding="utf-8")
+        (folder / f"realism-{section}.json").write_text(text, encoding="utf-8")
         np.savez_compressed(
-            RESULTS / f"realism-{section}.npz",
+            folder / f"realism-{section}.npz",
             **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()},
         )
     return report

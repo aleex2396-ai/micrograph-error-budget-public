@@ -294,7 +294,6 @@ class Clock:
 @pytest.fixture
 def trained_on_the_processor(monkeypatch, tiles, tmp_path):
     """`train.run` with the card, the clock and the network replaced; its files go to tmp_path."""
-    monkeypatch.setattr(train, "RESULTS", tmp_path)
     monkeypatch.setattr(paths, "RESULTS", tmp_path)
     monkeypatch.setattr(train, "UNet", OneConvolution)
     monkeypatch.setattr(train, "time", types.SimpleNamespace(perf_counter=Clock().perf_counter))
@@ -415,6 +414,19 @@ def test_training_at_full_sharpness_writes_the_description_it_wrote_before(
     assert json.loads(text) == about
     assert text == PINNED_DESCRIPTION
     assert "pixel_nm" not in about and "labelled_pixels" not in about
+
+
+def test_training_writes_where_the_package_results_folder_points_when_it_writes(
+    trained_on_the_processor,
+):
+    """`train` holds no copy of the results folder taken when it was imported: the fixture points
+    only the package's folder at a temporary one, and that is where the files go."""
+    assert not hasattr(train, "RESULTS")
+    train.run("initial", steps=1, batch=2, seed=0)
+    assert sorted(p.name for p in trained_on_the_processor.iterdir()) == [
+        "initial-seed0.json",
+        "initial-seed0.pt",
+    ]
 
 
 @pytest.mark.parametrize(("size", "factor", "side"), [(45, 2, 512), (90, 4, 256)])
