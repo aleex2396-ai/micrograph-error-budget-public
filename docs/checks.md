@@ -13,6 +13,7 @@ The last line of the output counts the tests (`N passed in Xs`, or `N passed, M 
 Tests that read the images are skipped until the data are downloaded, so a run that reports any skipped test has not checked the data.
 The automatic run on GitHub does not download the images or install torch: its data tests and the classifier test are skipped, and that run does not check the data.
 How long the command takes depends on the machine and on whether the graphics card is busy.
+The guards on time in the tests (every test of `test_prediction1` before one took under 5 seconds together; one real tile read in under 120 seconds in `test_conditions_reading`; the timings that `test_blocks` prints) count the test thread's own processor time, so that other work on the machine cannot fail them. They no longer count time spent waiting (for a disk, for another thread) or work a numerical library hands to other threads, and their limits are unchanged. The length of the whole suite is reported with each check and is not guarded by a test.
 
 ## What each check proves
 

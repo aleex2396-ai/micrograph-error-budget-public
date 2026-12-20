@@ -602,10 +602,10 @@ def test_the_command_records_the_length_it_used_and_names_the_file_for_any_but_t
     )
     assert named["command"] == "errorbudget coarsen-read initial cycled stored --length 2026-12-20"
     assert named["result"]["length"] == "2026-12-20"
-    assert [p.name for p in tmp_path.iterdir()] == [
-        "coarsen-read-length-2026-12-20.json",
-        "coarsen-read.json",
-    ]
+    # the folder gives its files in no fixed order (it differs between systems): compare the names
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        ["coarsen-read-length-2026-12-20.json", "coarsen-read.json"]
+    )
 
 
 def test_the_table_says_which_way_scores_and_when_the_prediction_is_not_met():
