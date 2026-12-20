@@ -258,6 +258,23 @@ def test_1_prediction_3_says_met_in_how_many_sections_and_marks_the_narrower_tha
     assert all(WORDS in line for line in got[1:])
 
 
+def test_1_every_share_from_a_corrected_range_says_it_is_corrected_towards_the_labels(tmp_path):
+    # Issue 85, A.1: beside every corrected number. The lines that give a share of repeats (or of
+    # cases) from corrected ranges: all of "crops that would settle it" (five on the real file:
+    # its first line and one for each tolerance), the first two of "verdicts between sections"
+    # and the first of "prediction 3".
+    folder = with_verdicts(tmp_path)
+    for name, count in (
+        ("crops that would settle it", None),
+        ("verdicts between sections", 2),
+        ("prediction 3", 1),
+    ):
+        got = lines(text_of(folder, name))
+        assert len(got) >= 2 or count == 1, name
+        for line in got if count is None else got[:count]:
+            assert f"({WORDS}) (`results/" in line, (name, line)
+
+
 def test_1_prediction_3_not_met_is_written_as_a_result_and_not_scored_as_not_scored(tmp_path):
     got = lines(text_of(with_verdicts(tmp_path, verdicts_file(met=False)), "prediction 3"))
     assert got[0].startswith(
@@ -429,18 +446,25 @@ def test_1_prediction_4_says_the_verdict_and_the_cells_and_prints_a_set_sentence
 
 
 def test_1_the_two_sentences_of_the_plan_are_worked_from_the_rows_and_the_band(tmp_path):
+    # Counted by hand from the rows of the built file (tests/test_scored_tables.py: a pair lands
+    # at 69 to 79 and 0 to 9). Landings: own-rate, 0.2 and 0.4 ohm in cell 0 without a hold, 0.8
+    # in cell 1 without a hold, 0.1 in cell 1 with a hold; fixed-c3, 0.4 in cell 0 with a hold
+    # and 0.1 in cell 1 without one: 6. Of them two delivered nothing at C/3 (0.4 ohm in cell 0
+    # of each way). Lowest 0.1 and highest 0.8 ohm; over the maker's 0.06 ohm: 1.67 and 13.3.
     folder = folder_with(tmp_path, **{"cell-score.json": cell_score_file()})
     first, second = lines(text_of(folder, "prediction 4, said whatever the score"))
-    assert first.startswith(
+    assert first == (
         "The band for the discharge at C/3 runs from 0% to 9% of the same cell with no added "
-        "resistance, so it reaches down to nothing, and a cell that delivers nothing at C/3 lands:"
+        "resistance, so it reaches down to nothing, and a cell that delivers nothing at C/3 "
+        "lands: 2 of the 6 resistances that landed, over both ways of charging and both holds, "
+        "delivered nothing at C/3 (`results/cell-score.json`, `rows`)."
     )
-    assert re.search(r"lands: \d+ of the \d+ resistances that landed, over both ways", first)
-    assert second.startswith(
+    assert second == (
         "A resistance between 0.5 and 1 ohm is 8 to 17 times the 60 milliohm that the maker gives "
         "as an upper limit of the impedance at 1 kHz (as the paper quotes it, not checked against "
-        "the paper), a different measure from a steady "
-        "resistance; the resistances that landed in this run ran from"
+        "the paper), a different measure from a steady resistance; the resistances that landed "
+        "in this run ran from 0.100 to 0.800 ohm, which is 2 to 13 times it "
+        "(`results/cell-score.json`, `rows; the plan, section 6, point 7`)."
     )
 
 

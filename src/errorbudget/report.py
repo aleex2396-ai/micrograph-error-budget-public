@@ -585,7 +585,7 @@ def shifted(f: dict) -> str:
                 f"{len(moved)} rows with moved edges; over the {base['over_repeats']['repeats']} "
                 f'repeats, "{modal}" is the answer at {_percent(choose.TOLERANCES[1] - 1, 0)} '
                 f"in {_percent(shares[modal])} of the repeats of the zero-shift row, and "
-                f"in {_spread(over)} of the repeats across all {len(rows)} rows",
+                f"in {_spread(over)} of the repeats across all {len(rows)} rows ({choose.WORDS})",
                 SHIFTED_FILE,
                 "result.verdicts",
             )
@@ -751,7 +751,8 @@ def prediction_3(f: dict) -> str:
             f"for {CRACK_WORDS[score['class']]} cracks in {len(score['sections_narrower'])} of "
             f"{len(per)} sections ({', '.join(score['sections_narrower']) or 'none'}); "
             f"{score['needed']} were needed. Narrower means a smaller median width of the 95% "
-            f"range over the {found['repeats']} repeats, for the same number of crops",
+            f"range over the {found['repeats']} repeats, for the same number of crops "
+            f"({choose.WORDS})",
             VERDICTS,
             "prediction_3",
         )
@@ -849,7 +850,7 @@ def between_sections(f: dict) -> str:
         cite(
             f"At the sections' own numbers of crops there are {len(entries)} cases (a pair of "
             "sections and a crack class). The answers of the first draw, counted over the cases, "
-            "were " + "; ".join(by_tolerance) + " (each case is one draw)",
+            "were " + "; ".join(by_tolerance) + f" (each case is one draw) ({choose.WORDS})",
             VERDICTS,
             "verdicts[].first_repeat.answers",
         ),
@@ -857,7 +858,7 @@ def between_sections(f: dict) -> str:
             f"Over the {found['repeats']} repeated draws, the most common answer at "
             f'{tables._tolerance_name(key)} was "{said}" in {modal.count(said)} of '
             f"{len(entries)} cases, and the share of the repeats that gave it ran from "
-            f"{_percent(min(cannot))} to {_percent(max(cannot))}",
+            f"{_percent(min(cannot))} to {_percent(max(cannot))} ({choose.WORDS})",
             VERDICTS,
             "verdicts[].over_repeats.shares",
         ),
@@ -901,7 +902,7 @@ def crops_to_settle(f: dict) -> str:
             "A case is settled when one decided answer (a real difference with one section "
             f"higher, or no difference that matters) is given in at least {SETTLED_AT}% of the "
             f'{repeats} repeats, as on the readout; "cannot tell" settles nothing. The numbers of '
-            "crops tried are " + ", ".join(str(n) for n in _tried(found)),
+            "crops tried are " + ", ".join(str(n) for n in _tried(found)) + f" ({choose.WORDS})",
             VERDICTS,
             "verdicts[].crops, verdicts[].over_repeats.shares",
         )
@@ -926,7 +927,8 @@ def crops_to_settle(f: dict) -> str:
             cite(
                 f"At {tables._tolerance_name(key)}, {len(settled)} of {len(groups)} cases were "
                 f"settled within {_tried(found)[-1]} crops: "
-                + ("; ".join(settled) if settled else "none"),
+                + ("; ".join(settled) if settled else "none")
+                + f" ({choose.WORDS})",
                 VERDICTS,
                 "verdicts[].over_repeats.shares",
             )
