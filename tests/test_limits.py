@@ -417,12 +417,12 @@ def test_the_three_tables_carry_the_names_the_page_and_the_command_use():
         "limits, each section's own",
         "limits, disagreements",
     )
-    assert coarse_reading.TABLE_NAMES[-3:] == (
+    assert coarse_reading.TABLE_NAMES[-5:-2] == (
         limits.TABLE_LIMITS,
         limits.TABLE_OWN,
         limits.TABLE_DISAGREE,
     )
-    assert list(limits.tables(built.readings())) == list(coarse_reading.TABLE_NAMES[-3:])
+    assert list(limits.tables(built.readings())) == list(coarse_reading.TABLE_NAMES[-5:-2])
 
 
 # ---------------------------------------------------------------- the imaging request
