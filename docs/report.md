@@ -478,7 +478,7 @@ Not measured: labelling, a new reader against the published labels (no new label
 
 ## Study 3: correct it with a few labels, then decide
 
-A model reads the whole of a section. A few crops of it are labelled, and they correct the section's total ([`analysis-plan.md`](analysis-plan.md), section 3). Everything here rests on the dataset's published labels, so every corrected number on this page is **corrected towards the dataset's published labels, not towards the truth**: each sentence and table that holds one says so. The detail is on [`blind-labels.md`](blind-labels.md), [`verdict.md`](verdict.md) and [`readout.md`](readout.md).
+A model reads the whole of a section. A few crops of it are labelled, and they correct the section's total ([`analysis-plan.md`](analysis-plan.md), section 2; [`analysis-plan.md`](analysis-plan.md), section 7). Everything here rests on the dataset's published labels, so every corrected number on this page is **corrected towards the dataset's published labels, not towards the truth**: each sentence and table that holds one says so. The detail is on [`blind-labels.md`](blind-labels.md), [`verdict.md`](verdict.md) and [`readout.md`](readout.md).
 
 **A rule that decides many labels.** The page that holds the corrected totals says: "Where two labelled tiles hold the same crop, the first tile in the dataset's order is read." It adds that "so this rule decides labels; no figure of that check is given here because none is recorded" ([`blind-labels.md`](blind-labels.md#result-of-prediction-3-and-the-corrected-totals)). The corrected numbers below are read with that rule in mind.
 
@@ -746,7 +746,7 @@ Every corrected number is corrected towards the dataset's published labels, not 
 
 ### The cost of acting on the verdict now
 
-The cost table weighs a wrong accept, a wrong reject and more imaging. The costs are examples, marked as assumptions, and are the reader's to set.
+The cost table weighs a wrong accept, a wrong reject and more imaging. The costs are examples, marked as assumptions, and are the reader's to set. The table is from the first draw; for the initial and the cycled section, all classes together, that draw is unusually narrow ([`verdict.md`](verdict.md)).
 
 <!-- text: cost of acting now -->
 - The example costs are assumptions, not measurements: a wrong accept costs 20, a wrong reject 5 and one more day of imaging 1, in units of one more day of imaging (the file says: "example costs given on the command line: assumptions, not measured; they have no default") (`results/section-verdicts-k0-log-t-initial-cycled-stored.json`, `costs`).
@@ -872,7 +872,7 @@ Every corrected number is corrected towards the dataset's published labels, not 
 
 ## Part B: the cell that looked fine
 
-A stored cell delivered almost nothing at a moderate rate while its section shows almost no large cracks. This part holds a simulation of one added resistance, the list of explanations and the order of tests, and the surface the cracks expose. **It states no cause of the stored cell's failure and ranks none of the explanations. It is one cell.** The page that holds the detail is [`failed-cell.md`](failed-cell.md).
+A stored cell delivered almost nothing at a moderate rate while, by the dataset's paper, its section shows no robust difference in late grain-boundary cracking from the initial one. This part holds a simulation of one added resistance, the list of explanations and the order of tests, and the surface the cracks expose. **It states no cause of the stored cell's failure and ranks none of the explanations. It is one cell.** The page that holds the detail is [`failed-cell.md`](failed-cell.md).
 
 ### What is not known
 
@@ -928,7 +928,7 @@ The plan asks for two things to be said whatever the score ([`analysis-plan.md`]
 
 <!-- text: prediction 4, said whatever the score -->
 - The band for the discharge at C/3 runs from 0% to 9% of the same cell with no added resistance, so it reaches down to nothing, and a cell that delivers nothing at C/3 lands: 120 of the 136 resistances that landed, over both ways of charging and both holds, delivered nothing at C/3 (`results/cell-score.json`, `rows`).
-- A resistance between 0.5 and 1 ohm is 8 to 17 times the 60 milliohm that the maker gives as an upper limit of the impedance at 1 kHz, a different measure from a steady resistance; the resistances that landed in this run ran from 0.721 to 1.306 ohm, which is 12 to 22 times it (`results/cell-score.json`, `rows`).
+- A resistance between 0.5 and 1 ohm is 8 to 17 times the 60 milliohm that the maker gives as an upper limit of the impedance at 1 kHz (as the paper quotes it, not checked against the paper), a different measure from a steady resistance; the resistances that landed in this run ran from 0.721 to 1.306 ohm, which is 12 to 22 times it (`results/cell-score.json`, `rows; the plan, section 6, point 7`).
 <!-- end text -->
 
 ### The six explanations and the order of tests

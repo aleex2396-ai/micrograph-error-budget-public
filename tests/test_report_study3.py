@@ -438,7 +438,8 @@ def test_1_the_two_sentences_of_the_plan_are_worked_from_the_rows_and_the_band(t
     assert re.search(r"lands: \d+ of the \d+ resistances that landed, over both ways", first)
     assert second.startswith(
         "A resistance between 0.5 and 1 ohm is 8 to 17 times the 60 milliohm that the maker gives "
-        "as an upper limit of the impedance at 1 kHz, a different measure from a steady "
+        "as an upper limit of the impedance at 1 kHz (as the paper quotes it, not checked against "
+        "the paper), a different measure from a steady "
         "resistance; the resistances that landed in this run ran from"
     )
 

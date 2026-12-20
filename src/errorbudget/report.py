@@ -1094,13 +1094,14 @@ def cell_said_whatever(f: dict) -> str:
             cite(
                 f"A resistance between {PLAN_RESISTANCES[0]:g} and {PLAN_RESISTANCES[1]:g} ohm is "
                 f"{times[0]:.0f} to {times[1]:.0f} times the {MAKER_IMPEDANCE_OHM * 1000:.0f} "
-                "milliohm that the maker gives as an upper limit of the impedance at 1 kHz, a "
+                "milliohm that the maker gives as an upper limit of the impedance at 1 kHz (as the "
+                "paper quotes it, not checked against the paper), a "
                 "different measure from a steady resistance; the resistances that landed in this "
                 f"run ran from {_rounded(min(ends), 3)} to {_rounded(max(ends), 3)} ohm, which is "
                 f"{min(ends) / MAKER_IMPEDANCE_OHM:.0f} to {max(ends) / MAKER_IMPEDANCE_OHM:.0f} "
                 "times it",
                 CELL_SCORE,
-                "rows",
+                "rows; the plan, section 6, point 7",
             ),
         ]
     )
