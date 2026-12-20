@@ -497,6 +497,41 @@ def test_4_two_hashes_for_one_population_are_refused(tmp_path):
     assert "draw-map-initial-0.0005-seed1" in str(refused.value)
 
 
+def test_4_one_population_under_two_names_is_refused(tmp_path):
+    def same_hash_as_the_first(result):
+        return count_result(
+            "cycled",
+            0.01,
+            2,
+            result["corrected"],
+            result["uncorrected"],
+            population_sha256="initial-0.0005-1".ljust(64, "0"),
+        )
+
+    # the population of (cycled, 0.01, 2) has the hash of the population of (initial, 0.0005, 1)
+    files = twelve(tmp_path, change=only("cycled", 0.01, 2)(same_hash_as_the_first))
+    with pytest.raises(ValueError, match="under two names") as refused:
+        prediction1.score(files)
+    assert "draw-map-initial-0.0005-seed1" in str(refused.value)
+    assert "draw-map-cycled-0.01-seed2" in str(refused.value)
+
+
+def test_4_a_missing_combination_is_refused_even_when_none_is_given_twice(tmp_path, monkeypatch):
+    def another_share(result):
+        return count_result("initial", 0.005, 1, result["corrected"], result["uncorrected"])
+
+    # the check of one population is let through, so that what is left is the check of the set:
+    # twelve distinct combinations, one of them not wanted, so one wanted one is missing
+    monkeypatch.setattr(prediction1, "check_population", lambda loaded: None)
+    files = twelve(tmp_path, change=only("initial", 0.0005, 1)(another_share))
+    with pytest.raises(ValueError, match="missing") as refused:
+        prediction1.score(files)
+    sentence = str(refused.value)
+    assert "twice" not in sentence
+    assert "initial, share 0.0005, population seed 1" in sentence  # the one that is missing
+    assert "initial, share 0.005, population seed 1 is not one of the twelve" in sentence
+
+
 def test_4_counts_that_record_different_coatings_are_refused_naming_file_and_field(tmp_path):
     def top(result):
         return {**result, "source": {**result["source"], "coating": "top"}}

@@ -325,8 +325,10 @@ def check_scoring(loaded: dict) -> None:
 
 
 def check_hashes(loaded: Sequence[dict]) -> None:
-    """Refuse two files that name one population but give it two hashes."""
+    """Refuse two files that name one population but give it two hashes, and two populations
+    that have one hash (one population under two names)."""
     seen: dict[str, tuple[str, str]] = {}
+    named: dict[str, tuple[str, str]] = {}
     for one in loaded:
         file, digest = one["population_file"], one["population_sha256"]
         if file in seen and seen[file][0] != digest:
@@ -335,7 +337,13 @@ def check_hashes(loaded: Sequence[dict]) -> None:
                 f"{seen[file][1]} and {digest} in {one['name']}; the counts are not of one "
                 "population"
             )
+        if digest in named and named[digest][0] != file:
+            raise ValueError(
+                f"the populations {named[digest][0]} and {file} have one hash (sha256), {digest}, "
+                f"in {named[digest][1]} and {one['name']}; one population is under two names"
+            )
         seen.setdefault(file, (digest, one["name"]))
+        named.setdefault(digest, (file, one["name"]))
 
 
 def check_coating(loaded: Sequence[dict]) -> None:
@@ -428,16 +436,17 @@ def score(files: Sequence) -> dict:
         given.setdefault(_combination(one), []).append(one["name"])
     wanted = [(sec, sh, sd) for sec in SECTIONS for sh in SHARES for sd in SEEDS]
     doubled = [c for c, names in given.items() if len(names) > 1]
-    if doubled:
+    if doubled or set(given) != set(wanted):
         missing = [_says_combination(c) for c in wanted if c not in given]
-        raise ValueError(
-            "the count of "
-            + "; ".join(
-                f"{_says_combination(c)} is given twice ({', '.join(given[c])})" for c in doubled
-            )
-            + "; missing: "
-            + "; ".join(missing)
-        )
+        said = [
+            f"the count of {_says_combination(c)} is given twice ({', '.join(given[c])})"
+            for c in doubled
+        ] + [
+            f"the count of {_says_combination(c)} is not one of the twelve"
+            for c in given
+            if c not in wanted
+        ]
+        raise ValueError("; ".join(said + [f"missing: {'; '.join(missing)}"]))
     shares = []
     for share in SHARES:
         mine = _order([one for one in loaded if one["population"]["share"] == share])
