@@ -1062,6 +1062,7 @@ TABLE_NAMES = (
     "conditions, corrected length compared",
     "detection, share found under each condition",
     "detection, limits for being found",
+    "second image, pore area under each condition",
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
@@ -1412,7 +1413,8 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
     the error names each one that is, except `detect-conditions.json` (`detection.FILE`), whose two
     tables say "not yet read" until it exists.
     """
-    from errorbudget import across, detection, limits  # here, not above: each imports this module
+    # here, not above: each imports this module
+    from errorbudget import across, detection, limits, nmc811
 
     folder = paths.RESULTS if results is None else Path(results)
     missing = [name for name in result_files() if not (folder / name).is_file()]
@@ -1442,6 +1444,7 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
             _results_file(folder, RETRAINED_FILE)
         ),
         **detection.tables(folder),
+        **nmc811.tables(folder),
         **limits.tables({"conditions": conditions, "pixel": scored_file}),
         # the labels of the initial and cycled sections only: the stored section's are not read here
         **across.tables(
