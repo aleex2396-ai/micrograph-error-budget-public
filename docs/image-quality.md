@@ -221,7 +221,7 @@ Note (20 December 2026): the length measurement used for this result loses the l
 (see the row on crack length in [`checks.md`](checks.md)). Its size was measured on these sections on 20 December: a
 corrected length gives a total crack length 1.001 times this one in each of the three sections' labels
 (`results/length-check.json`), and the same reading made with the corrected length gives every ratio within 0.002
-of those below, the same limits and the same verdict (`results/coarsen-read-length-2026-12-20.json`, run record
+of those in the two tables of the model's reading below, the same limits and the same verdict (`results/coarsen-read-length-2026-12-20.json`, run record
 `results/runs/coarsen-read-length-20261220.run.json`). The result of 19 December stands as scored.
 
 **Prediction 2 is not met: no crack type passes, and two of the three were needed.** Scored on averaging, on
