@@ -96,16 +96,61 @@ same crack class and measurement. **That ratio is over the three sections togeth
 the line says so in its text. If the file is absent the line is `not measured` ("no coarsening result").
 Other image conditions (blur, noise and the rest of `conditions-read.json`) are not added here.
 
+**Labelling, the dataset's own repeat** (`random` for the spread, `bias` for the ratio of totals; **shown and
+not combined**). How far two labellings of one area differ, from the places where the dataset itself drew the same
+pixels twice: neighbouring tiles share half their pixels, and the 79 tiles of the cycled section's first hand
+labels were drawn one by one, which gives 123 overlaps, each of 512 by 1,024 pixels (about 11 by 23 micrometres;
+[`data.md`](data.md), "One area, labelled twice by hand"). The analysis plan ([`analysis-plan.md`](analysis-plan.md),
+section 8, point 4) names it the dataset's own repeat. For each overlap and each of its two drawings (the left or
+upper tile's is the first, its neighbour's the second) the three measurements are made exactly as a block is
+measured (`blocks.measure_blocks` over a block that is the whole overlap: the same counting, the length named by
+`--length`, the same area). Two figures come from them, for count, length and area of each class:
+
+- *The spread* (`random`): the root of half the mean squared difference between the two totals of an overlap, over
+  the mean of all the totals, both drawings alike. For area it is the `scatter` that `checks.double_labels` gives,
+  and for count and length the same formula (`budget.repeat_figures`).
+- *The ratio of the totals* (`bias`): the total of the first drawings over that of the second, minus one, with its
+  sign. It is never added in.
+
+The number of overlaps is the line's number of samples, and the text under each table says how many overlaps hold no
+crack of the class in either drawing. A class with no crack in any overlap gives `not measured` ("no labelled crack of
+this class"), not a 0; so does a ratio whose second drawings hold none of the measurement.
+
+**It is not combined into the combined row.** That is the project's own choice, made for two reasons: it is measured on
+overlaps of about 11 by 23 micrometres, while the other random lines are per block (of about 46 micrometres in the
+layout fixed for the budgets), and the dataset does not say whether a second person drew the second drawing, so it
+may be one person's repeat. The alternative, to scale it to a block by one over the square root of the ratio of the
+areas and combine it, assumes that the errors in different overlaps are independent, which nothing here tests. The
+table says so in the line's own words ("not combined", and the paragraph under each table).
+
+**It is measured on the cycled section's first hand labels only**, whatever the section of the budget. Those are the
+only labels drawn twice by hand before any model. In the budgets of the initial and the stored section the line is
+shown with the words "measured on the cycled section's first hand labels", and is not presented as that section's own;
+the cycled budget carries the same words, because its own labels are the corrected ones. No label of the budget's own
+section is read for this line, and the stored section's labels are not read for it at all. `budget.run` asks
+`checks.repeat_pairs` for the overlaps (the first hand labels of the cycled section), and the results file holds the
+figures (`repeat`) and where they come from (`repeat_over`).
+
+**What it is not.** It is not the error of a label against the truth, and not the difference between two experts: two
+drawings of one area say how well a drawing repeats itself, whoever made it. The overlaps are small, and the drawings
+were made by hand on tiles that were then corrected, so it may not be the repeat of the published labels the other
+sections' budgets are made from. **Not yet read on the recorded budgets**: the three recorded budgets were run before this
+line existed and hold no figure of it; they are run again once, as a recorded step, and this page then shows it.
+
 ## Not measured, and why
 
-Four sources are named in every table and have no figure:
+Three sources are named in every table that the code now makes, and have no figure:
 
 | Source | Why it has none |
 | --- | --- |
-| Labelling, person against person | There is no second reader of the labels. |
-| Labelling, a new reader against the published labels | It waits for the blind labels, which a second reader makes. |
+| Labelling, a new reader against the published labels | No new labels were made; the labelling kit in this repository was not used for any result. |
 | Settings (cut-off and smallest object) | A later piece of work. |
 | Section to section and cell to cell | There is one section per condition, so no spread between them. |
+
+The fourth, "labelling, person against person", is no longer in that list: the line "labelling, the dataset's own
+repeat" (above) takes its place and has figures. The recorded budgets still carry it as `not measured` with the
+reason "no second reader of the labels", and the other reason "waits for the blind labels, which a second reader
+makes" (see "What the tables leave out").
 
 A source with no figure is not a small source. The table cannot say it is small, only that it was not
 measured.
@@ -118,7 +163,10 @@ spreads, and spreads that do not depend on each other add in squares. **A bias i
 bias is a signed shift for one choice, not a spread: how far the label edge should be moved is not
 known, and adding "+25%" to a spread would claim that the true edge is half a pixel out. The biases are
 shown beside the combined row, each with its sign and its setting, for the reader to judge against it.
-The combination assumes the random lines are independent of each other; that is not shown here.
+The combination assumes the random lines are independent of each other; that is not shown here. The spread of
+"labelling, the dataset's own repeat" is a `random` line that is **not** among them: `combine` leaves out the lines
+named in `budget.NOT_COMBINED`, so the combined row of a budget is the same with and without it, and the ratio of its
+totals, a bias, is not in the list of biases beside the combined row either (it has its own rows in the table).
 
 A measurement and class with no random line gives the words "no random line measured", never 0. A
 random line that was measured and is zero is a zero.
@@ -140,7 +188,10 @@ commands. The command reads each seed's trained model where `paths.model_file` p
 loader the other readings use, and writes `results/budget-<section>.json` through the recorded run, with
 the layout, the seeds, the models' hashes and the length in the file.
 
-The section name is only a name: no section is treated differently by the code.
+The section name is only a name: no section is treated differently by the code. The line "labelling, the dataset's
+own repeat" is the one thing read from another section: the places the cycled section's first hand labels drew
+twice, for whatever section the budget is of (see its paragraph above). The results file holds its figures
+(`repeat`) and their source (`repeat_over`), and the length it was measured with is `--length`.
 
 The tests run the command with stand-in readers and a temporary results folder. The recorded runs on the
 three real sections are described in the next section; `errorbudget budget-tables <file> --section <section>
@@ -779,10 +830,12 @@ Not measured:
 
 ### What the tables leave out
 
-The line "labelling, person against person" is `not measured` in every recorded budget, with the reason "no second
-reader of the labels". The analysis plan ([`analysis-plan.md`](analysis-plan.md), section 8, point 4) says it is to
-be filled from the 123 places where the dataset's hand labels were drawn twice, named "the dataset's own repeat";
-the recorded budgets do not fill it.
+The three recorded budgets were run before the line "labelling, the dataset's own repeat" existed, and the tables
+above are those files' own text. They hold "labelling, person against person" as `not measured` ("no second reader of
+the labels"), "labelling, a new reader against the published labels" with the reason "waits for the blind labels, which
+a second reader makes", and no row for the dataset's own repeat. **The new line is not yet read on the recorded
+budgets**: the budgets are run again once, as a recorded step (with the earlier files set aside by the recorder), and
+this page and its tables then change together. No figure of a real section is given for the line here.
 
 ## An invented example
 
