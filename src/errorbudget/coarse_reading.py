@@ -497,7 +497,8 @@ labels may be read only for its error budget, Prediction 3 and the corrected tot
 
 Kinds = Callable[[cracks.Tile, np.ndarray], dict[str, np.ndarray]]
 """For a tile and its image, the pixels of each kind of look-alike, as boolean arrays of the
-image's shape, by name (`look_alikes.tile_kinds`)."""
+image's shape, by name (`look_alikes.tile_kinds`). The dict may carry `bands`, for each kind the
+pixels of each size band."""
 
 
 def pixel_reading_name(size: float) -> str:
@@ -567,9 +568,28 @@ def look_alike_shares(entry: dict) -> dict[str, dict[str, float] | None]:
     }
 
 
-def _look_alike_start(kinds: Sequence[str], readings: Sequence[str]) -> dict:
-    zero = {k: 0 for k in kinds}
+def look_alike_band_shares(entry: dict) -> dict[str, dict[str, dict[str, float]] | None]:
+    """As `look_alike_shares`, for each size band of each kind: the share of the pixels the reader
+    marks as a type that lie on the features of that kind and that band. A type with nothing
+    marked has no share (None). The bands of a kind add to the kind's share."""
     return {
+        crack: (
+            {
+                kind: {band: n / entry["marked"][crack] for band, n in bands.items()}
+                for kind, bands in entry["on_by_band"][crack].items()
+            }
+            if entry["marked"][crack]
+            else None
+        )
+        for crack in entry["marked"]
+    }
+
+
+def _look_alike_start(
+    kinds: Sequence[str], readings: Sequence[str], bands: Sequence[str] | None = None
+) -> dict:
+    zero = {k: 0 for k in kinds}
+    start = {
         "kinds": list(kinds),
         "area_px": dict(zero),
         "readings": {
@@ -580,18 +600,42 @@ def _look_alike_start(kinds: Sequence[str], readings: Sequence[str]) -> dict:
             for name in readings
         },
     }
+    if bands is not None:  # the size bands of each kind, counted beside the totals
+        in_bands = {k: {b: 0 for b in bands} for k in kinds}
+        start["bands"] = list(bands)
+        start["area_px_by_band"] = {k: dict(v) for k, v in in_bands.items()}
+        for entry in start["readings"].values():
+            entry["on_by_band"] = {
+                c: {k: dict(v) for k, v in in_bands.items()} for c in cracks.CLASSES
+            }
+    return start
 
 
-def _look_alike_note(into: dict, found: np.ndarray, masks: dict[str, np.ndarray]) -> None:
+def _look_alike_note(
+    into: dict,
+    found: np.ndarray,
+    masks: dict[str, np.ndarray],
+    by_band: dict[str, dict[str, np.ndarray]] | None = None,
+    present: dict[str, list[str]] | None = None,
+) -> None:
+    """Add what a reading marks on each kind (and, with `by_band`, on each band of each kind).
+    `present` names, for each kind, the bands that have a pixel in this tile: the others hold none
+    of the marks and are left alone."""
     for crack, plane in zip(cracks.CLASSES, found, strict=True):
         into["marked"][crack] += int(np.count_nonzero(plane))
         for kind, mask in masks.items():
             into["on"][crack][kind] += int(np.count_nonzero(plane & mask))
+        if by_band is not None and present is not None:
+            for kind, names in present.items():
+                for band in names:
+                    into["on_by_band"][crack][kind][band] += int(
+                        np.count_nonzero(plane & by_band[kind][band])
+                    )
 
 
 def _sum_look_alikes(parts: Sequence[dict]) -> dict:
     first = parts[0]
-    return {
+    out = {
         "kinds": first["kinds"],
         "area_px": {k: sum(p["area_px"][k] for p in parts) for k in first["kinds"]},
         "readings": {
@@ -604,6 +648,24 @@ def _sum_look_alikes(parts: Sequence[dict]) -> dict:
             for name in first["readings"]
         },
     }  # fmt: skip
+    if "bands" in first:
+        out["bands"] = first["bands"]
+        out["area_px_by_band"] = {
+            k: {b: sum(p["area_px_by_band"][k][b] for p in parts) for b in first["bands"]}
+            for k in first["kinds"]
+        }
+        for name, entry in out["readings"].items():
+            entry["on_by_band"] = {
+                c: {
+                    k: {
+                        b: sum(p["readings"][name]["on_by_band"][c][k][b] for p in parts)
+                        for b in first["bands"]
+                    }
+                    for k in first["kinds"]
+                }
+                for c in cracks.CLASSES
+            }
+    return out
 
 
 def transitions(
@@ -625,8 +687,11 @@ def transitions(
 
     With `kinds` (a function of a tile and its image giving the pixels of each kind of look-alike),
     the result also holds, for full sharpness and each reading, the pixels the reader marks as each
-    type and how many of them lie on each kind (`look_alike_shares`), and each kind's own area. The
-    labels are read inside `kinds`, never here.
+    type and how many of them lie on each kind (`look_alike_shares`), and each kind's own area. If
+    what `kinds` gives also has `bands` (for each kind, the masks of its size bands, as
+    `look_alikes.tile_kinds` gives), the same is counted for each band of each kind
+    (`look_alike_band_shares`). Nothing else changes: the tables of moves are the same with or
+    without. The labels are read inside `kinds`, never here.
     """
     listed = list(conditions)
     sizes = [float(p) for p in pixel_nm]
@@ -648,25 +713,41 @@ def transitions(
         read = _checked(mark, image.shape)
         sharp = read(image)
         masks = None if kinds is None else kinds(tile, image)
+        by_band = getattr(masks, "bands", None)  # the masks of each size band, if it gives them
+        present: dict[str, list[str]] | None = None
         if masks is not None:
-            if any(np.shape(m) != image.shape for m in masks.values()):
+            if any(np.shape(m) != image.shape for m in masks.values()) or any(
+                np.shape(m) != image.shape for b in (by_band or {}).values() for m in b.values()
+            ):
                 raise ValueError("a look-alike mask is not of the tile's shape")
             if look is None:
-                look = _look_alike_start(list(masks), [GRID_FIRST, *names])
+                bands = None if by_band is None else list(next(iter(by_band.values()), {}))
+                look = _look_alike_start(list(masks), [GRID_FIRST, *names], bands)
             for kind, mask in masks.items():
                 look["area_px"][kind] += int(np.count_nonzero(mask))
-            _look_alike_note(look["readings"][GRID_FIRST], sharp, masks)
+            if by_band is not None:
+                present = {}
+                for kind, parts in by_band.items():
+                    present[kind] = []
+                    for band, mask in parts.items():
+                        here = int(np.count_nonzero(mask))
+                        look["area_px_by_band"][kind][band] += here
+                        if here:
+                            present[kind].append(band)
+            _look_alike_note(look["readings"][GRID_FIRST], sharp, masks, by_band, present)
         for condition in listed:
             handed, _ = _under(image, condition, tile_seed(seed, tile), native)
             found = read(handed)
             counts[condition.name] += move_counts(sharp, found)
             if masks is not None:
-                _look_alike_note(look["readings"][condition.name], found, masks)
+                _look_alike_note(look["readings"][condition.name], found, masks, by_band, present)
         for size in sizes:
             found = read(at_pixel_size(image, size / native, "average"))
             counts[pixel_reading_name(size)] += move_counts(sharp, found)
             if masks is not None:
-                _look_alike_note(look["readings"][pixel_reading_name(size)], found, masks)
+                _look_alike_note(
+                    look["readings"][pixel_reading_name(size)], found, masks, by_band, present
+                )
     steps = {c.name: [{"function": s.function, "strength": s.strength} for s in c.steps]
              for c in listed}  # fmt: skip
     steps |= {pixel_reading_name(size): [{"function": degrade.COARSEN, "strength": size}]
