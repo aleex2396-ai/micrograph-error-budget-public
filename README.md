@@ -21,6 +21,8 @@ within 0.002 of the scored ones, the same limits and the same verdict
 (`results/coarsen-read-length-2026-12-20.json`, run record `results/runs/coarsen-read-length-20261220.run.json`).
 The result of 19 December stands as scored. The tables are in
 [`docs/image-quality.md`](docs/image-quality.md#result-of-prediction-2).
+The reading of the three sections under the other image conditions (simulated blur, noise, low contrast, streaks and stripes, and three pairs) is reported in
+[`docs/image-quality.md`](docs/image-quality.md#result-under-the-other-conditions); the tables of both results are written by `errorbudget result-tables`.
 
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
 - [`docs/label-record.md`](docs/label-record.md): who made each label, and what they had already seen.
@@ -50,6 +52,7 @@ uv run errorbudget coarsen-read initial cycled stored --length 2026-12-20    # t
 uv run errorbudget coarsen-read initial cycled stored --retrained    # the same, and beside it (not scoring) each section's models retrained at 45 and 90 nm, those that exist, read the coarse image itself; written to `coarsen-read-retrained.json`, or with `--length 2026-12-20` to `coarsen-read-length-2026-12-20-retrained.json`
 uv run errorbudget read-conditions initial cycled stored --seed 0    # each held-out model reads its section under the fixed list of image conditions (blur, noise, low contrast, streaks, stripes, pairs); ratios to full sharpness, no limit; seed has no default
 uv run errorbudget budget initial --width W --top T --bottom B --share S --seeds 0 1 2    # one error budget per measurement (area imaged, segmentation, label edges, image quality) in one table; every flag is required, there is no default layout; see docs/error-budget.md
+uv run errorbudget result-tables --out tables.md    # the tables of docs/image-quality.md as Markdown, from the results files; reads them and writes nothing into results/ (`--out` must lie outside it; `--only <name>` for one table)
 uv run errorbudget plan --crops 60 --coatings top bottom --sections initial cycled stored    # cut points and crops per group, by a fixed rule
 uv run errorbudget pick --plan plan.json --out results/blind    # crops for blind labelling; see docs/blind-labels.md
 uv run errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json    # corrected crack area and a range (--method t, log-t or rescaled-bootstrap; no default); see docs/blind-labels.md
