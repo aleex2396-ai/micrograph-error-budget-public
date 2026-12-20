@@ -546,8 +546,9 @@ def test_8_a_cost_that_is_not_a_number_from_zero_up_is_refused_and_none_has_a_de
 
 # ---- 9. the layout of a built section, counts only ---------------------------------------------
 
-import built_published as world  # noqa: E402
 from pathlib import Path  # noqa: E402
+
+import built_published as world  # noqa: E402
 
 from errorbudget import cli, cracks, paths, published, tables  # noqa: E402
 
@@ -565,7 +566,8 @@ def test_9_the_layout_holds_counts_and_a_yes_or_no_and_no_value(tmp_path, monkey
     assert found["takes"][20] is None  # 20 crops from a set of 18 cannot be taken
     for n in (6, 10):
         assert sum(found["takes"][n]) == n and len(found["takes"][n]) == len(found["groups"])
-    assert choose.layout("initial")["takes"].keys() == {10, 20, 40, 80}  # the section's own, then more
+    # the section's own number of crops, then 20, 40 and 80
+    assert choose.layout("initial")["takes"].keys() == {10, 20, 40, 80}
     assert choose.layout("cycled")["takes"].keys() == {11, 20, 40, 80}
 
 
@@ -586,9 +588,7 @@ def numbers_in(text):
     return {int(n) for n in re.findall(r"\d+", text)}
 
 
-def test_9_layout_only_prints_counts_and_writes_and_changes_nothing(
-    tmp_path, monkeypatch, capsys
-):
+def test_9_layout_only_prints_counts_and_writes_and_changes_nothing(tmp_path, monkeypatch, capsys):
     world.build(tmp_path, monkeypatch)
     before = files_under(tmp_path)
     assert cli.main(["label-draws", "initial", "--layout-only"]) == 0
@@ -642,8 +642,18 @@ def read_file(path):
     return json.loads(path.read_text(encoding="utf-8"), parse_constant=refuse_constants)
 
 
+VERDICTS = "section-verdicts-k0-log-t-initial-cycled-stored.json"
+
+
+def scored_files(built):
+    return [
+        str(built.results / f"label-draws-{s}-n{n}-k0-log-t.json")
+        for s, n in choose.SCORED_CROPS.items()
+    ]
+
+
 def draw_all(tmp_path, monkeypatch, k="0", method="log-t", repeats="30"):
-    """`label-draws` on the three built sections, each at its own number of crops (small repeats)."""
+    """`label-draws` on the three built sections, each at its own number of crops."""
     built = world.build(tmp_path, monkeypatch)
     for section, crops in choose.SCORED_CROPS.items():
         args = ["label-draws", section, "--crops", str(crops), "--k", k, "--method", method]
@@ -679,7 +689,7 @@ def test_the_label_draws_command_writes_one_recorded_file_that_names_what_it_is(
             assert key in one[way]
     assert len(one["guided"]["per_repeat"]["estimate"]) == 20
     assert "per_repeat" not in one["random"]
-    assert classes["any"]["published_total"] == 656.0  # the hand worked crop's 556 and the crop's 100
+    assert classes["any"]["published_total"] == 656.0  # the hand worked crop's 556, and 100
     assert sum(g["drawn"] for g in found["runs"]["10"]["groups"]) == 10
 
 
@@ -723,13 +733,13 @@ def test_the_section_verdicts_command_reads_the_files_and_scores_nothing_it_cann
 ):
     built = draw_all(tmp_path, monkeypatch)
     capsys.readouterr()
-    files = [str(built.results / f"label-draws-{s}-n{n}-k0-log-t.json") for s, n in choose.SCORED_CROPS.items()]
+    files = scored_files(built)
     costs = ["--cost-wrong-accept", "5", "--cost-wrong-reject", "2", "--cost-more-imaging", "0.5"]
     assert cli.main(["section-verdicts", *files, *costs]) == 0
     shown = capsys.readouterr().out
     assert "Prediction 3 is not scored from these files" in shown  # 30 repeats, not 2,000
     assert "2,000 repeats" in shown
-    found = read_file(built.results / "section-verdicts-k0-log-t-initial-cycled-stored.json")["result"]
+    found = read_file(built.results / VERDICTS)["result"]
     assert found["prediction_3"]["scored"] is False
     assert found["sections"] == ["initial", "cycled", "stored"]
     assert len(found["verdicts"]) == 3 * 4  # three pairs, four classes, the one level that exists
@@ -769,11 +779,11 @@ def test_label_tables_writes_every_table_with_the_words_after_the_corrected_numb
     tmp_path, monkeypatch, capsys
 ):
     built = draw_all(tmp_path, monkeypatch)
-    files = [str(built.results / f"label-draws-{s}-n{n}-k0-log-t.json") for s, n in choose.SCORED_CROPS.items()]
+    files = scored_files(built)
     costs = ["--cost-wrong-accept", "5", "--cost-wrong-reject", "2", "--cost-more-imaging", "0.5"]
     assert cli.main(["section-verdicts", *files, *costs]) == 0
     capsys.readouterr()
-    source = built.results / "section-verdicts-k0-log-t-initial-cycled-stored.json"
+    source = built.results / VERDICTS
     before = files_under(built.results)
     out = tmp_path / "tables.md"
     assert cli.main(["label-tables", str(source), "--out", str(out)]) == 0
@@ -812,7 +822,7 @@ def test_10_the_built_section_cannot_reach_a_real_label_map_or_model(tmp_path, m
     world.build(tmp_path, monkeypatch)
     monkeypatch.setattr(cracks, "root", refuse)
     monkeypatch.setattr(published.cracks, "root", refuse)
-    assert paths.RESULTS == tmp_path / "results"
+    assert tmp_path / "results" == paths.RESULTS
     result = choose.run_section("initial", 0.0, "log-t", 6, 1, crops=8)
     assert result["population"]["crops_in_set"] == 18
 
