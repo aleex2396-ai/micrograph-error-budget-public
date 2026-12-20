@@ -401,9 +401,16 @@ def _check_bare(bare: dict, plan: Plan) -> None:
         and used.get("cutoff_rate") == plan.cutoff_rate
         and used.get("rest_hours") == plan.rest_hours
         and used.get("loading_mAh_per_cm2") == _facts(plan.cell)["loading_mAh_per_cm2"]
+        and used.get("parameter_set") == plan.cell.parameter_set
+        and used.get("rtol") == plan.rtol
+        and used.get("atol") == plan.atol
+        and used.get("hold_limit_hours") == plan.hold_limit_hours
     )
     if not same:
-        raise ValueError("`bare` must be the same cell and protocol: rates, hold and limits")
+        raise ValueError(
+            "`bare` must be the same cell and protocol: rates, hold, limits, "
+            "parameter set and tolerances"
+        )
 
 
 def delivered(
@@ -442,7 +449,9 @@ def delivered(
     each comes from (`sources`).
     """
     _positive("rate", rate)
-    if not (isinstance(resistance, int | float) and math.isfinite(resistance) and resistance >= 0):
+    if isinstance(resistance, bool) or not (
+        isinstance(resistance, int | float) and math.isfinite(resistance) and resistance >= 0
+    ):
         raise ValueError(f"resistance must be a number of ohms, zero or more, not {resistance!r}")
     charge = rate if charge_rate is None else charge_rate
     _positive("charge_rate", charge)
@@ -748,6 +757,12 @@ def score(tables: dict[str, list[dict]]) -> dict:
             raise ValueError(
                 f"the rule is for twenty cells under each way of charging; {name} has {len(cells)}"
             )
+        if [t.get("loading") for t in cells] != loadings() or any(
+            list(t["resistances"]) != resistances() for t in cells
+        ):
+            raise ValueError(
+                f"{name}: the tables are not the rule's twenty loadings and 49 resistances"
+            )
         per_cell = []
         for table in cells:
             without, with_hold = landing(table, NO_HOLD), landing(table, HOLD)
@@ -885,10 +900,15 @@ def grid(
         _facts.cache_clear()
 
     failed = state["failed"]
+    too_many = bool(rows) and failed / len(rows) > FAILED_LIMIT
     result = {
         "this_file": "a trial and not the score"
         if trial
-        else f"the table of Prediction 4 and its score ({RULE})",
+        else (
+            "more than 5% of the runs failed; the command exited 1; not to be reported as the score"
+            if too_many
+            else f"the table of Prediction 4 and its score ({RULE})"
+        ),
         "rule": RULE,
         "loadings": cell_loadings,
         "resistances": added,
@@ -906,7 +926,7 @@ def grid(
             "failed_rows": failed,
             "failed_share": failed / len(rows) if rows else 0.0,
         },
-        "too_many_failed": bool(rows) and failed / len(rows) > FAILED_LIMIT,
+        "too_many_failed": too_many,
         "seconds_per_cell": seconds,
         "rows": rows,
         "used_by_group": used_by_group,

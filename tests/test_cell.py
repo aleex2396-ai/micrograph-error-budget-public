@@ -443,6 +443,38 @@ def test_L_a_percentage_can_be_taken_of_a_run_already_made(monkeypatch):
         cellmodel.delivered(FAST, 0.5, True, bare=again)  # not run with no added resistance
 
 
+@needs_pybamm
+@pytest.mark.parametrize("bad", [True, False])
+def test_L_a_boolean_is_not_a_resistance(monkeypatch, bad):
+    calls: list = []
+    stand_in_run(monkeypatch, calls)
+    with pytest.raises(ValueError, match="resistance"):
+        cellmodel.delivered(FAST, bad, False)
+    assert calls == []  # refused before anything ran
+
+
+@needs_pybamm
+@pytest.mark.parametrize(
+    ("name", "other"),
+    [
+        ("parameter_set", "Marquis2019"),
+        ("rtol", 1e-6),
+        ("atol", 1e-9),
+        ("hold_limit_hours", 5.0),
+    ],
+)
+def test_L_a_run_made_with_another_parameter_set_tolerance_or_hold_limit_is_not_reused(
+    monkeypatch, name, other
+):
+    stand_in_run(monkeypatch)
+    bare = cellmodel.delivered(FAST, 0.0, True)
+    assert cellmodel.delivered(FAST, 0.5, True, bare=bare)["complete"]  # its own: taken
+    assert bare["used"][name] != other
+    changed = {**bare, "used": {**bare["used"], name: other}}
+    with pytest.raises(ValueError, match="same"):
+        cellmodel.delivered(FAST, 0.5, True, bare=changed)
+
+
 # ---- Two refusals carried from the check of the cell model ------------------------------------
 
 
