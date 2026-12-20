@@ -122,6 +122,47 @@ to the label as drawn.
   always comes out slightly too small, whichever way it is moved (its outline is smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
   outwards is about 2% under the area with rounded corners that an exact shift gives.
 
+## Blocks of a section, not tiles
+
+How much a count, a length or an area depends on which part of a section was imaged is asked of
+separate blocks of the section's labels, not of tiles. `src/errorbudget/blocks.py` builds the
+picture and measures it; this page says what it means. It holds no figure of any real section:
+the layout for each real section is not fixed in that piece of code, and the tests of it
+(`tests/test_blocks.py`) use built pictures.
+
+- **What a block is.** A rectangle of the section's own pixels, of one stated width (about 46
+  micrometres is 2,048 pixels), laid side by side between two stated rows, starting at the left
+  edge of the labelled area. A block is kept only if at least a stated share of its pixels is
+  labelled, and the number of blocks kept is stated every time a spread over blocks is given.
+  The columns left over at the right, too few for another block, are reported and not used.
+- **Why tiles are not used as samples.** The labelled tiles are 1,024 pixels square and 512
+  apart, so each pixel lies under up to four of them and neighbouring tiles share half their
+  pixels. Tile by tile, one crack is counted in several tiles and the tiles are alike
+  because they share pixels, which is not variation between areas of the section. Blocks share
+  no pixel. That does not make them independent of one another: neighbouring parts of one section
+  are alike, so a spread over blocks says how much a number moves between parts of the labelled
+  area, and does not say how the number would move between sections.
+- **One picture of the labels.** The labelled tiles are put together in the section's own pixel
+  grid. Where two or more tiles cover a pixel, the label of the tile that comes first in the
+  section's order is used, and the picture says how many pixels were covered more than once and on
+  how many of those the labels differ. A pixel that no tile covers is "not labelled", kept in its
+  own picture: it is not "no crack", and a block's share of labelled pixels is reported so that it
+  is not taken for one. The same picture can be made from what a model marks on each tile, with the
+  same rule.
+- **A crack on a block edge.** A crack is a group of crack pixels that touch (side by side or at a
+  corner), as `measure.py` counts. It is counted once, in the block that holds the larger part of
+  its pixels; if two blocks hold equal parts, in the left one (the smaller column), then the
+  upper. Its area is split exactly by pixels. Its length is the sum of the direction-weighted
+  steps of its centre line, which is found on the whole picture so that it does not depend on
+  where the blocks are cut; each step between two centre-line pixels belongs to the block that
+  holds its upper end (its left end if it runs along a row). So the counts of blocks that tile the
+  picture add up to the count of the whole, their areas add up exactly, and their lengths to
+  that of the whole up to the rounding of the sum. A crack with no pixel in any block belongs to
+  no block, so blocks that do not tile the picture add up to less than the whole.
+- **What this does not settle.** Which width, rows and share suit each section, and how many
+  blocks are enough for a spread to mean anything. The layout takes all three as
+  arguments with no default.
+
 ## Version 1 against version 2
 
 | | Version 1, matches the public data | Version 2, used here |

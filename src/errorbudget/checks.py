@@ -12,7 +12,7 @@ import pandas as pd
 from scipy import ndimage
 from skimage.filters import threshold_otsu
 
-from errorbudget import cracks, paths
+from errorbudget import blocks, cracks, paths
 from errorbudget.cli import file_name
 from errorbudget.cracks import CLASSES, COLUMNS, SECTIONS, STRIDE, TILE, Tile
 from errorbudget.measure import DEFAULT_LENGTH, distance_width
@@ -242,12 +242,8 @@ def depth() -> dict:
     shared = max(t.row for t in cracks.tiles("stored") if t.col == COLUMNS - 1) * STRIDE + TILE
     for section, about in SECTIONS.items():
         whole = cracks.panorama(section)
-        label = np.zeros((3, *whole.shape), dtype=bool)
-        seen = np.zeros(whole.shape, dtype=bool)
-        for tile in cracks.tiles(section):
-            place = (slice(None), *tile.box)
-            label[place] |= cracks.tile_mask(tile) & ~seen[tile.box]
-            seen[tile.box] = True
+        picture = blocks.label_picture(cracks.tiles(section), shape=whole.shape)
+        label, seen = picture.classes, picture.labelled
         solid, _ = solid_and_thin(whole)
         top, bottom = about.coatings[0]
         result[section] = {}
