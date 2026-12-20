@@ -1048,6 +1048,7 @@ def test_the_names_of_the_two_tables_are_in_the_command_and_before_the_limits_ta
         "limits, each section's own",
         "limits, disagreements",
     )
+    assert names.index(detection.TABLE_NAMES[-1]) < names.index("limits, initial and cycled")
 
 
 def test_the_table_command_prints_the_two_tables_and_writes_nothing(monkeypatch, tmp_path, capsys):
