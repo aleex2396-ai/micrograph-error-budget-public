@@ -19,6 +19,8 @@ TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test hold
     "conditions, cycled",
     "conditions, stored",
     "conditions, corrected length compared",
+    "detection, share found under each condition",
+    "detection, limits for being found",
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
@@ -168,6 +170,25 @@ def main(argv: list[str] | None = None) -> int:
         help="seeds the noise and the stripes; the same seed gives the same result (no default)",
     )
     _add_length(conditions)
+    found = commands.add_parser(
+        "detect-conditions",
+        help="how often each section's held-out model still finds real and drawn cracks under "
+        "every fixed image condition and pixel size; the stored section is refused",
+    )
+    found.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    found.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="seeds the drawing of the cracks, the noise and the stripes and the choice of the "
+        "cracks read if only a share is; the models are those of seed 0 (default 0)",
+    )
+    found.add_argument(
+        "--layout-only",
+        action="store_true",
+        help="print, for each section, the tiles and the cracks that stand alone by width, the "
+        "estimated time and the share the rule then orders; loads no model and writes nothing",
+    )
     transition = commands.add_parser(
         "read-transitions",
         help="how the crack types a model marks turn into each other as image quality falls, and "
@@ -600,6 +621,26 @@ def main(argv: list[str] | None = None) -> int:
             },
         )
         print(conditions_table(done["result"]))
+    elif args.command == "detect-conditions":
+        from errorbudget import detection
+
+        try:
+            detection.check_request(args.sections, args.seed)  # before anything is read or recorded
+            if args.layout_only:
+                found = detection.run_detection(args.sections, args.seed, layout_only=True)
+                print(detection.layout_text(found["layout"], found["plan"], args.seed))
+                return 0
+        except ValueError as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        from errorbudget.record import recorded
+
+        done = recorded(
+            detection.FILE,
+            ["errorbudget", "detect-conditions", *args.sections, "--seed", str(args.seed)],
+            lambda: detection.run_detection(args.sections, args.seed),
+        )
+        print(detection.table_text(done["result"]))
     elif args.command == "read-transitions":
         from errorbudget import coarse_reading, look_alikes
         from errorbudget.record import recorded

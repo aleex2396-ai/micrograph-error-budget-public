@@ -1060,6 +1060,8 @@ TABLE_NAMES = (
     "conditions, cycled",
     "conditions, stored",
     "conditions, corrected length compared",
+    "detection, share found under each condition",
+    "detection, limits for being found",
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
@@ -1407,9 +1409,10 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
     """Every table of the results pages, by name (`TABLE_NAMES`), made from the results files.
 
     Reads the files and nothing else, and writes nothing. If a file is missing none is made and
-    the error names each one that is.
+    the error names each one that is, except `detect-conditions.json` (`detection.FILE`), whose two
+    tables say "not yet read" until it exists.
     """
-    from errorbudget import across, limits  # here, not above: both import this module
+    from errorbudget import across, detection, limits  # here, not above: each imports this module
 
     folder = paths.RESULTS if results is None else Path(results)
     missing = [name for name in result_files() if not (folder / name).is_file()]
@@ -1438,6 +1441,7 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
         "retrained, beside the scored reading": retrained_markdown(
             _results_file(folder, RETRAINED_FILE)
         ),
+        **detection.tables(folder),
         **limits.tables({"conditions": conditions, "pixel": scored_file}),
         # the labels of the initial and cycled sections only: the stored section's are not read here
         **across.tables(
