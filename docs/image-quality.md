@@ -585,9 +585,10 @@ limits for imaging are derived below, in "Limits for imaging", and the one-page 
 
 ## Real and drawn cracks under the same conditions
 
-**Not yet read.** The reading this section describes has not been made: `results/detect-conditions.json` does not exist, and the two tables
-below say so until it does. What follows is the code and the rules fixed before any reading; it states no result, scores no prediction and
-sets no limit that anything else depends on. The numbers of cracks, and the time the one reading is estimated to take, are printed by
+**Read once; what it shows is not yet written here.** The reading was made once on 20 December 2026 (`errorbudget detect-conditions initial cycled
+--seed 0`, at commit `7d37068`): 400 of the 812 cracks that stand alone (160 of the initial section's 324 and 240 of the cycled section's 488), the
+share the rule below fixed before the reading. The two tables below are the command's output from `results/detect-conditions.json`. What follows is
+the code and the rules fixed before the reading; it scores no prediction and sets no limit that anything else depends on. The numbers of cracks, and the time the one reading is estimated to take, are printed by
 `errorbudget detect-conditions initial cycled --layout-only`, which loads no model and writes nothing.
 
 **The question.** Prediction 2 and the reading under the fixed conditions count what a model marks, as totals of count, length and area. They do
@@ -653,13 +654,46 @@ full sharpness lies outside the band or does not exist; the second sets the limi
 ### The share found, under every condition and size
 
 <!-- table: detection, share found under each condition -->
-Not yet read: `results/detect-conditions.json` does not exist.
+| Condition | All widths: real | All widths: new path | All widths: copied | Below 1.5 px: real | Below 1.5 px: new path | Below 1.5 px: copied |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cracks | 400 | 400 | 400 | 131 | 131 | 131 |
+| Full sharpness | 0.83 | 0.73 | 0.88 | 0.80 | 0.53 | 0.71 |
+| `blur-0.5` | 0.82 | 0.73 | 0.87 | 0.82 | 0.52 | 0.66 |
+| `blur-1` | 0.69 | 0.58 | 0.77 | 0.55* | 0.32* | 0.47* |
+| `blur-2` | 0.16* | 0.12* | 0.27* | 0.05* | 0.04* | 0.15* |
+| `noise-5` | 0.84 | 0.71 | 0.87 | 0.79 | 0.49 | 0.67 |
+| `noise-10` | 0.82 | 0.66 | 0.84 | 0.73 | 0.39* | 0.59 |
+| `noise-20` | 0.75 | 0.55 | 0.76 | 0.64 | 0.29* | 0.47* |
+| `low-contrast-0.25` | 0.82 | 0.71 | 0.87 | 0.76 | 0.51 | 0.65 |
+| `low-contrast-0.5` | 0.39* | 0.31* | 0.35* | 0.32* | 0.23* | 0.25* |
+| `low-contrast-0.75` | 0.04* | 0.04* | 0.03* | 0.00* | 0.01* | 0.00* |
+| `streaks-10` | 0.82 | 0.73 | 0.88 | 0.80 | 0.54 | 0.70 |
+| `streaks-20` | 0.81 | 0.72 | 0.88 | 0.80 | 0.53 | 0.71 |
+| `streaks-40` | 0.80 | 0.71 | 0.87 | 0.79 | 0.53 | 0.70 |
+| `stripes-5` | 0.82 | 0.72 | 0.88 | 0.80 | 0.54 | 0.70 |
+| `stripes-10` | 0.82 | 0.72 | 0.87 | 0.79 | 0.54 | 0.68 |
+| `stripes-20` | 0.79 | 0.71 | 0.86 | 0.75 | 0.53 | 0.64 |
+| `coarsen-45+noise-10` | 0.68 | 0.48* | 0.73 | 0.54* | 0.18* | 0.37* |
+| `coarsen-45+blur-1` | 0.11* | 0.10* | 0.20* | 0.02* | 0.02* | 0.10* |
+| `streaks-20+noise-10` | 0.80 | 0.67 | 0.83 | 0.73 | 0.44 | 0.60 |
+| 32 nm | 0.77 | 0.66 | 0.83 | 0.71 | 0.44 | 0.58 |
+| 45 nm | 0.66 | 0.56 | 0.76 | 0.54* | 0.29* | 0.44* |
+| 64 nm | 0.41* | 0.36* | 0.62* | 0.21* | 0.12* | 0.26* |
+| 90 nm | 0.14* | 0.11* | 0.25* | 0.02* | 0.02* | 0.10* |
+| 128 nm | 0.06* | 0.06* | 0.10* | 0.01* | 0.02* | 0.02* |
+| 180 nm | 0.02* | 0.01* | 0.03* | 0.00* | 0.00* | 0.00* |
 <!-- end table -->
 
 ### The limits for being found
 
 <!-- table: detection, limits for being found -->
-Not yet read: `results/detect-conditions.json` does not exist.
+| Width | Cracks (real / new path / copied) | real | new path | copied |
+| --- | --- | --- | --- | --- |
+| All widths | 400 / 400 / 400 | 45 | 45 | 45 |
+| Below 1.5 px | 131 / 131 / 131 | 32 | 32 | 32 |
+| 1.5 to 2.5 px | 134 / 134 / 134 | 45 | 45 | 64 |
+| 2.5 to 4 px | 93 / 93 / 93 | 45 | 45 | 64 |
+| 4 px or wider | 42 / 42 / 42 | 64 | 45 | 64 |
 <!-- end table -->
 
 ## A second, unfamiliar image
