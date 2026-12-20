@@ -21,6 +21,7 @@ TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test hold
     "conditions, corrected length compared",
     "detection, share found under each condition",
     "detection, limits for being found",
+    "second image, pore area under each condition",
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
@@ -275,6 +276,26 @@ def main(argv: list[str] | None = None) -> int:
         "--record",
         action="store_true",
         help="also write accept-<name>.json into the results folder, through the recorder",
+    )
+    second = commands.add_parser(
+        "nmc811",
+        help="the second, unfamiliar electrode image (public NMC811 cathode of another laboratory) "
+        "in data/raw/nmc811: accept or return it against the crack limits and read its pore area "
+        "under the 18 image conditions, against the dataset's own segmentation; no crack model is "
+        "used; writes nmc811.json through the recorder; with --layout-only it only prints what the "
+        "three files are and writes nothing",
+    )
+    second.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="seeds the random image conditions (noise and stripes)",
+    )
+    second.add_argument(
+        "--layout-only",
+        action="store_true",
+        help="print the shape, type and MD5 check of each of the three files, the colours of the "
+        "segmentation and the pixel size found (or not given), and nothing else; writes nothing",
     )
     base = commands.add_parser(
         "accept-baseline",
@@ -782,6 +803,28 @@ def main(argv: list[str] | None = None) -> int:
                 lambda: made,
             )
         return 0 if made["verdict"] == "accepted" else 2
+    elif args.command == "nmc811":
+        from errorbudget import nmc811
+
+        try:
+            if args.layout_only:
+                print("\n".join(nmc811.layout_lines(nmc811.layout())))
+                return 0
+            if args.seed < 0:
+                raise ValueError(f"the seed must be 0 or more, not {args.seed}")
+            loaded = nmc811.load()  # refused here, before anything is recorded
+        except (OSError, ValueError, KeyError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        from errorbudget.record import recorded
+
+        done = recorded(
+            nmc811.FILE,
+            ["errorbudget", "nmc811", "--seed", str(args.seed)],
+            lambda: nmc811.run(loaded, args.seed),
+        )
+        print(nmc811.accept_text(done["result"]["accept"]))
+        print(nmc811.printed(done["result"]))
     elif args.command == "accept-baseline":
         from errorbudget import accept as arrival_
         from errorbudget.record import recorded
