@@ -761,7 +761,7 @@ def command(monkeypatch, tmp_path):
     monkeypatch.setattr(
         coarse_reading,
         "run",
-        lambda sections, length: real_run(sections, load=lambda s, f: stand_in, length=length),
+        lambda sections, **kwargs: real_run(sections, load=lambda s, f: stand_in, **kwargs),
     )
     return tmp_path
 
@@ -773,17 +773,19 @@ def retrained_command(command, monkeypatch):
     monkeypatch.setattr(
         coarse_reading,
         "run_retrained",
-        lambda sections, scored, length: real_retrained(
-            sections, scored, load=lambda s, f: stand_in, length=length
+        lambda sections, scored, **kwargs: real_retrained(
+            sections, scored, load=lambda s, f: stand_in, **kwargs
         ),
     )
     return command
 
 
-PINNED_COMMAND_RESULT_HASH = {
-    "2026-12-18": "b08f17969048e1c8e4f4711d6d460b6981f6f0e260eb419a96d5a12f9180485e",
-    "2026-12-20": "f6db9d7c199346f6d34f675061a8651d22a4a6339a4f32aa170d2ae00b85cf66",
-}
+PINNED_COMMAND_RESULT_HASH = "b08f17969048e1c8e4f4711d6d460b6981f6f0e260eb419a96d5a12f9180485e"
+
+READINGS = (  # (words after the sections, the length, the results file's name)
+    ([], "2026-12-18", "coarsen-read"),
+    (["--length", "2026-12-20"], "2026-12-20", "coarsen-read-length-2026-12-20"),
+)
 
 
 def written(folder, name):
@@ -791,20 +793,16 @@ def written(folder, name):
 
 
 def test_the_command_without_retrained_gives_the_result_it_gave_before(command, capsys):
-    """Pinned: the hash of the result of the whole command on built tiles, computed before the
-    change; the command line recorded is as it was."""
-    for length, name in (
-        ("2026-12-18", "coarsen-read"),
-        ("2026-12-20", "coarsen-read-length-2026-12-20"),
-    ):
-        assert cli.main(["coarsen-read", *SECTIONS, "--length", length]) == 0
+    """Pinned: the hash of the result of the whole command on built tiles with no `--length`,
+    computed before the change; the command line recorded is as it was."""
+    for words, length, name in READINGS:
+        assert cli.main(["coarsen-read", *SECTIONS, *words]) == 0
         record = written(command, name)
-        assert (
-            record["command"] == f"errorbudget coarsen-read {' '.join(SECTIONS)} --length {length}"
-        )
-        assert "retrained" not in record["result"]
+        assert record["command"] == " ".join(["errorbudget coarsen-read", *SECTIONS, *words])
+        assert "retrained" not in record["result"] and record["result"]["length"] == length
         assert record["output_sha256"] == output_hash(record["result"])
-        assert record["output_sha256"] == PINNED_COMMAND_RESULT_HASH[length]
+        if not words:
+            assert record["output_sha256"] == PINNED_COMMAND_RESULT_HASH
     assert "Prediction 2" in capsys.readouterr().out
 
 
@@ -812,12 +810,11 @@ def test_with_retrained_the_scored_part_is_the_same_and_the_retrained_part_is_be
     retrained_command, capsys
 ):
     command = retrained_command
-    for length in ("2026-12-18", "2026-12-20"):
-        base = "coarsen-read" if length == "2026-12-18" else "coarsen-read-length-2026-12-20"
-        assert cli.main(["coarsen-read", *SECTIONS, "--length", length]) == 0
+    for words, _length, base in READINGS:
+        assert cli.main(["coarsen-read", *SECTIONS, *words]) == 0
         plain = written(command, base)
         capsys.readouterr()
-        assert cli.main(["coarsen-read", *SECTIONS, "--length", length, "--retrained"]) == 0
+        assert cli.main(["coarsen-read", *SECTIONS, *words, "--retrained"]) == 0
         more = written(command, f"{base}-retrained")
         shown = capsys.readouterr().out
         assert more["command"] == plain["command"] + " --retrained"
@@ -836,16 +833,39 @@ def test_with_retrained_the_scored_part_is_the_same_and_the_retrained_part_is_be
 
 
 def test_a_run_with_retrained_never_takes_the_name_of_a_run_without(retrained_command):
+    """With no `--length` the names are the ones `main` uses and the same with `-retrained`; with
+    `--length 2026-12-20` the length is in the name, and so again `-retrained` after it."""
     command = retrained_command
-    cli.main(["coarsen-read", *SECTIONS, "--length", "2026-12-18"])
-    cli.main(["coarsen-read", *SECTIONS, "--length", "2026-12-18", "--retrained"])
     cli.main(["coarsen-read", *SECTIONS])
     cli.main(["coarsen-read", *SECTIONS, "--retrained"])
+    cli.main(["coarsen-read", *SECTIONS, "--length", "2026-12-20"])
+    cli.main(["coarsen-read", *SECTIONS, "--length", "2026-12-20", "--retrained"])
     assert sorted(p.name for p in command.glob("coarsen-read*.json")) == [
         "coarsen-read-length-2026-12-20-retrained.json",
         "coarsen-read-length-2026-12-20.json",
         "coarsen-read-retrained.json",
         "coarsen-read.json",
+    ]
+
+
+def test_with_no_length_none_is_handed_on_and_with_one_it_is_handed_to_both_readings(
+    retrained_command, monkeypatch
+):
+    asked = []
+    for name in ("run", "run_retrained"):
+        real = getattr(coarse_reading, name)
+        monkeypatch.setattr(
+            coarse_reading,
+            name,
+            lambda *a, real=real, name=name, **kw: asked.append((name, kw)) or real(*a, **kw),
+        )
+    cli.main(["coarsen-read", *SECTIONS, "--retrained"])
+    cli.main(["coarsen-read", *SECTIONS, "--retrained", "--length", "2026-12-20"])
+    assert asked == [
+        ("run", {}),
+        ("run_retrained", {}),
+        ("run", {"length": "2026-12-20"}),
+        ("run_retrained", {"length": "2026-12-20"}),
     ]
 
 
