@@ -137,8 +137,7 @@ figures (`repeat`) and where they come from (`repeat_over`).
 **What it is not.** It is not the error of a label against the truth, and not the difference between two experts: two
 drawings of one area say how well a drawing repeats itself, whoever made it. The overlaps are small, and the drawings
 were made by hand on tiles that were then corrected, so it may not be the repeat of the published labels the other
-sections' budgets are made from. **Not yet read on the recorded budgets**: the three recorded budgets were run before this
-line existed and hold no figure of it; they are run again once, as a recorded step, and this page then shows it.
+sections' budgets are made from. The recorded budgets were run again on 21 December with this line, and the tables below hold its figures (see "The budgets of the three sections").
 
 ## Not measured, and why
 
@@ -151,9 +150,7 @@ Three sources are named in every table that the code now makes, and have no figu
 | Section to section and cell to cell | There is one section per condition, so no spread between them. |
 
 The fourth, "labelling, person against person", is no longer in that list: the line "labelling, the dataset's own
-repeat" (above) takes its place and has figures. The recorded budgets still carry it as `not measured` with the
-reason "no second reader of the labels", and the other reason "waits for the blind labels, which a second reader
-makes" (see "What the tables leave out").
+repeat" (above) takes its place and has figures. The recorded budgets hold its figures (see "What the tables leave out").
 
 A source with no figure is not a small source. The table cannot say it is small, only that it was not
 measured.
@@ -207,19 +204,23 @@ results folder.
 
 **Where they come from.** Six recorded runs of `errorbudget budget <section> --width 2048 --top 320
 --bottom 1536 --share 0.9 --seeds 0 1 2`, the layout fixed in [`analysis-plan.md`](analysis-plan.md), section 8,
-three with the default length (`2026-12-18`) and three with `--length 2026-12-20`, all at commit `9850874`, each
-with exit code 0 and a working tree clean at the start and at the end, on 20 December 2026 (laptop time). Each
-budget has 8 blocks of 2,048 columns and 3 seeds. The runs with the default length ran from 14:05:21 to 14:07:53
-(initial), 14:13:58 to 14:16:13 (cycled) and 14:16:45 to 14:18:27 (stored), and wrote `results/budget-initial.json`,
-`results/budget-cycled.json` and `results/budget-stored.json`; run records
-`results/runs/budget-<section>-redrawn-20261220.run.json`. The runs with the length of 2026-12-20 ran from 14:19:55 to
-14:22:37 (initial), 14:23:54 to 14:26:54 (cycled) and 14:37:31 to 14:39:54 (stored) and wrote
+three with the default length (`2026-12-18`) and three with `--length 2026-12-20`, all at commit `999b755`, after the
+line of the dataset's own repeat was added, each with exit code 0 and a working tree clean at the start and at the
+end, on 21 December 2026 (laptop time). Each budget has 8 blocks of 2,048 columns and 3 seeds. The runs with the
+default length ran from 00:11:16 to 00:14:01 (initial), 00:14:03 to 00:16:28 (cycled) and 00:16:29 to 00:18:19
+(stored), and wrote `results/budget-initial.json`, `results/budget-cycled.json` and `results/budget-stored.json`;
+run records `results/runs/budget-<section>-repeat-20261221.run.json`. The runs with the length of 2026-12-20 ran from
+00:18:20 to 00:22:09 (initial), 00:22:11 to 00:26:00 (cycled) and 00:26:01 to 00:29:13 (stored) and wrote
 `results/budget-<section>-length-2026-12-20.json`; run records
-`results/runs/budget-<section>-length-20261220.run.json`. All are outside Git, like all results.
+`results/runs/budget-<section>-length-repeat-20261221.run.json`. The runs of 20 December, before the line existed
+(with the default length at commit `9850874`, run records `results/runs/budget-<section>-redrawn-20261220.run.json`;
+with the length of 2026-12-20 at commits `9850874` and `c6024e4`, run records
+`results/runs/budget-<section>-length-20261220.run.json` and `budget-<section>-length-edge-20261220.run.json`), are
+kept under time-stamped names, and nothing on this page is made from them. All are outside Git, like all results.
 
 **A first run was set aside.** A first run of the three budgets on 20 December 2026 was read before the
 label-edge line was corrected ([`analysis-plan.md`](analysis-plan.md), section 8, point 5, and section 9). The
-runs above set its files aside under their time-stamped names (`budget-initial.20261220T103449+0800.json`,
+runs of 20 December set its files aside under their time-stamped names (`budget-initial.20261220T103449+0800.json`,
 `budget-cycled.20261220T103725+0800.json`, `budget-stored.20261220T105344+0800.json`); this page is made from the
 files named above and reports nothing from those.
 
@@ -267,19 +268,22 @@ all nine). The re-drawing alone changes the count by 0.0% in all nine.
 | label edges, +1 px (bias) | -9.6% | -21.7% | -8.1% |
 | label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 27.4% | 36.6% | 52.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | +6.2% | -3.1% | -3.9% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 27.6% | 18.4% | 31.2% |
+| combined random lines | 38.9% | 41.0% | 61.0% |
+| combined random lines, without the dataset's own repeat | 27.6% | 18.4% | 31.2% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -298,19 +302,22 @@ Not measured:
 | label edges, +1 px (bias) | -15.1% | -8.9% | -10.5% |
 | label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.5% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.3% | -26.2% | +10.7% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.6% | 28.3% | 53.1% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.7% | -4.3% | +19.2% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 22.8% | 10.6% | 47.9% |
+| combined random lines | 39.8% | 30.2% | 71.5% |
+| combined random lines, without the dataset's own repeat | 22.8% | 10.6% | 47.9% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -329,19 +336,22 @@ Not measured:
 | label edges, +1 px (bias) | +48.4% | +52.5% | +33.0% |
 | label edges, re-drawing at zero shift (bias) | -0.5% | -0.5% | -0.1% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 30.0% | 60.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.1% | -2.4% | +18.4% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 22.7% | 10.8% | 50.1% |
+| combined random lines | 39.7% | 31.9% | 78.4% |
+| combined random lines, without the dataset's own repeat | 22.7% | 10.8% | 50.1% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -365,19 +375,22 @@ Not measured:
 | label edges, +1 px (bias) | -10.2% | -11.8% | -10.3% |
 | label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 27.4% | 36.6% | 52.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | +6.2% | -3.1% | -3.9% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 7.8% | 13.5% | 22.2% |
+| combined random lines | 28.5% | 39.0% | 56.9% |
+| combined random lines, without the dataset's own repeat | 7.8% | 13.5% | 22.2% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -396,19 +409,22 @@ Not measured:
 | label edges, +1 px (bias) | -13.3% | -8.9% | -11.3% |
 | label edges, re-drawing at zero shift (bias) | -2.5% | -1.7% | -1.2% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.3% | -26.2% | +10.7% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.6% | 28.3% | 53.1% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.7% | -4.3% | +19.2% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 10.2% | 15.0% | 21.5% |
+| combined random lines | 34.2% | 32.0% | 57.2% |
+| combined random lines, without the dataset's own repeat | 10.2% | 15.0% | 21.5% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -427,19 +443,22 @@ Not measured:
 | label edges, +1 px (bias) | +47.2% | +44.6% | +27.3% |
 | label edges, re-drawing at zero shift (bias) | -0.5% | -0.2% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 30.0% | 60.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.1% | -2.4% | +18.4% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 12.7% | 15.3% | 21.7% |
+| combined random lines | 34.9% | 33.6% | 64.2% |
+| combined random lines, without the dataset's own repeat | 12.7% | 15.3% | 21.7% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -463,19 +482,22 @@ Not measured:
 | label edges, +1 px (bias) | -12.7% | -11.2% | -8.3% |
 | label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 27.4% | 36.6% | 52.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | +6.2% | -3.1% | -3.9% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 9.6% | 10.3% | 32.6% |
+| combined random lines | 29.0% | 38.0% | 61.7% |
+| combined random lines, without the dataset's own repeat | 9.6% | 10.3% | 32.6% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -494,19 +516,22 @@ Not measured:
 | label edges, +1 px (bias) | -12.1% | -10.1% | -11.9% |
 | label edges, re-drawing at zero shift (bias) | -1.8% | -1.8% | -1.4% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.3% | -26.2% | +10.7% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.6% | 28.3% | 53.1% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.7% | -4.3% | +19.2% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 10.5% | 8.1% | 30.8% |
+| combined random lines | 34.2% | 29.4% | 61.4% |
+| combined random lines, without the dataset's own repeat | 10.5% | 8.1% | 30.8% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -525,19 +550,22 @@ Not measured:
 | label edges, +1 px (bias) | +48.3% | +49.2% | +31.2% |
 | label edges, re-drawing at zero shift (bias) | -0.5% | -0.4% | -0.1% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 30.0% | 60.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.1% | -2.4% | +18.4% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 11.7% | 8.4% | 29.2% |
+| combined random lines | 34.6% | 31.1% | 67.1% |
+| combined random lines, without the dataset's own repeat | 11.7% | 8.4% | 29.2% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -547,11 +575,8 @@ Not measured:
 
 In each pair of files the count and area tables are the same. In the length tables the lines of area imaged,
 segmentation (model against labels and between seeds), image quality and the combined line differ, each by 0.2
-percentage points or less, and the label-edge lines, which follow the named length since 20 December, by 0.1
-percentage points or less. The three tables below were made by `errorbudget budget <section> --width 2048 --top 320
---bottom 1536 --share 0.9 --seeds 0 1 2 --length 2026-12-20`, recorded once more on 20 December from commit `c6024e4`
-after the label-edge line was made to follow the named length; the files of the first run with that length are kept
-under time-stamped names.
+percentage points or less, and the label-edge lines, which follow the named length since 20 December, and the two lines of the dataset's own repeat, by 0.1 percentage points or less. The three tables below were made by `errorbudget budget <section> --width 2048 --top 320
+--bottom 1536 --share 0.9 --seeds 0 1 2 --length 2026-12-20`, recorded on 21 December from commit `999b755` with the six runs named above; the files of the earlier runs with that length are kept under time-stamped names.
 
 <!-- table: budget, initial, length 2026-12-20 -->
 ### Count
@@ -569,19 +594,22 @@ under time-stamped names.
 | label edges, +1 px (bias) | -9.6% | -21.7% | -8.1% |
 | label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 27.4% | 36.6% | 52.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | +6.2% | -3.1% | -3.9% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 27.6% | 18.4% | 31.2% |
+| combined random lines | 38.9% | 41.0% | 61.0% |
+| combined random lines, without the dataset's own repeat | 27.6% | 18.4% | 31.2% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -600,19 +628,22 @@ Not measured:
 | label edges, +1 px (bias) | -15.1% | -8.9% | -10.5% |
 | label edges, re-drawing at zero shift (bias) | -2.5% | -1.6% | -1.5% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 28.3% | 53.1% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.7% | -4.2% | +19.1% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 22.7% | 10.7% | 47.9% |
+| combined random lines | 39.6% | 30.2% | 71.5% |
+| combined random lines, without the dataset's own repeat | 22.7% | 10.7% | 47.9% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -631,19 +662,22 @@ Not measured:
 | label edges, +1 px (bias) | +48.4% | +52.5% | +33.0% |
 | label edges, re-drawing at zero shift (bias) | -0.5% | -0.5% | -0.1% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 30.0% | 60.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.1% | -2.4% | +18.4% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 22.7% | 10.8% | 50.1% |
+| combined random lines | 39.7% | 31.9% | 78.4% |
+| combined random lines, without the dataset's own repeat | 22.7% | 10.8% | 50.1% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -665,19 +699,22 @@ Not measured:
 | label edges, +1 px (bias) | -10.2% | -11.8% | -10.3% |
 | label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 27.4% | 36.6% | 52.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | +6.2% | -3.1% | -3.9% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 7.8% | 13.5% | 22.2% |
+| combined random lines | 28.5% | 39.0% | 56.9% |
+| combined random lines, without the dataset's own repeat | 7.8% | 13.5% | 22.2% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -696,19 +733,22 @@ Not measured:
 | label edges, +1 px (bias) | -13.4% | -9.0% | -11.3% |
 | label edges, re-drawing at zero shift (bias) | -2.4% | -1.7% | -1.1% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 28.3% | 53.1% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.7% | -4.2% | +19.1% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 10.2% | 15.0% | 21.5% |
+| combined random lines | 34.1% | 32.0% | 57.2% |
+| combined random lines, without the dataset's own repeat | 10.2% | 15.0% | 21.5% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -727,19 +767,22 @@ Not measured:
 | label edges, +1 px (bias) | +47.2% | +44.6% | +27.3% |
 | label edges, re-drawing at zero shift (bias) | -0.5% | -0.2% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 30.0% | 60.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.1% | -2.4% | +18.4% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 12.7% | 15.3% | 21.7% |
+| combined random lines | 34.9% | 33.6% | 64.2% |
+| combined random lines, without the dataset's own repeat | 12.7% | 15.3% | 21.7% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -761,19 +804,22 @@ Not measured:
 | label edges, +1 px (bias) | -12.7% | -11.2% | -8.3% |
 | label edges, re-drawing at zero shift (bias) | 0.0% | 0.0% | 0.0% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -18.4% | -24.8% | +17.6% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 27.4% | 36.6% | 52.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | +6.2% | -3.1% | -3.9% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 9.6% | 10.3% | 32.6% |
+| combined random lines | 29.0% | 38.0% | 61.7% |
+| combined random lines, without the dataset's own repeat | 9.6% | 10.3% | 32.6% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -792,19 +838,22 @@ Not measured:
 | label edges, +1 px (bias) | -12.1% | -10.2% | -11.9% |
 | label edges, re-drawing at zero shift (bias) | -1.8% | -1.7% | -1.3% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -20.4% | -26.3% | +10.8% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 28.3% | 53.1% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.7% | -4.2% | +19.1% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 10.5% | 8.1% | 30.8% |
+| combined random lines | 34.1% | 29.4% | 61.4% |
+| combined random lines, without the dataset's own repeat | 10.5% | 8.1% | 30.8% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -823,19 +872,22 @@ Not measured:
 | label edges, +1 px (bias) | +48.3% | +49.2% | +31.2% |
 | label edges, re-drawing at zero shift (bias) | -0.5% | -0.4% | -0.1% |
 | image quality, one step coarser, to 32 nm pixels (average), three sections together (bias) | -12.0% | -21.0% | +12.9% |
-| labelling, person against person (not measured) | not measured | not measured | not measured |
+| labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels (random) | 32.5% | 30.0% | 60.4% |
+| labelling, the dataset's own repeat, first labelling's total over the second's, measured on the cycled section's first hand labels (bias) | -2.1% | -2.4% | +18.4% |
 | labelling, a new reader against the published labels (not measured) | not measured | not measured | not measured |
 | settings (cut-off and smallest object) (not measured) | not measured | not measured | not measured |
 | section to section and cell to cell (not measured) | not measured | not measured | not measured |
-| combined random lines | 11.7% | 8.4% | 29.2% |
+| combined random lines | 34.6% | 31.1% | 67.1% |
+| combined random lines, without the dataset's own repeat | 11.7% | 8.4% | 29.2% |
 
-Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds. hairline: area imaged; segmentation, between seeds. open: area imaged; segmentation, between seeds. A bias is shown with its sign and is never added in.
+Combined: the root of the sum of squares of the random lines only. in_grain: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. hairline: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. open: area imaged; segmentation, between seeds; labelling, the dataset's own repeat, spread of two labellings of one area, measured on the cycled section's first hand labels. A bias is shown with its sign and is never added in.
 
 Label edges: each shifted line is the measurement of the label moved by that many pixels over the same label re-drawn with no shift, minus one, so it is the effect of the move alone. The re-drawing line is that re-drawn label over the label's own pixels, minus one: what the re-drawing alone does, a bias that is shown and never added in.
 
+Labelling, the dataset's own repeat: measured on the cycled section's first hand labels, on 123 overlaps, the places where neighbouring tiles share half their pixels and the same pixels were drawn twice, each of 512 by 1,024 pixels (about 11 by 23 micrometres); no label of this section is read for it. The spread is the root of half the mean squared difference between the two drawings of an overlap, over their mean. It is combined into the combined row like every other random line, as the analysis plan says, and the total without it is also shown in the row below, because it is measured on overlaps of about 11 by 23 micrometres while the other random lines are per block, and because the dataset does not say whether a second person drew the second drawing. The other row is the total of the first drawings (the left or upper tile) over that of the second drawings, minus one: a bias, never added in. Overlaps with no crack of the class in either drawing: in_grain 1, hairline 7, open 23.
+
 Not measured:
-- labelling, person against person, in_grain, hairline and open: no second reader of the labels
-- labelling, a new reader against the published labels, in_grain, hairline and open: waits for the blind labels, which a second reader makes
+- labelling, a new reader against the published labels, in_grain, hairline and open: no new labels were made; the labelling kit in this repository was not used for any result
 - settings (cut-off and smallest object), in_grain, hairline and open: a later piece of work
 - section to section and cell to cell, in_grain, hairline and open: one section per condition, so no spread between them
 
@@ -843,12 +895,11 @@ Not measured:
 
 ### What the tables leave out
 
-The three recorded budgets were run before the line "labelling, the dataset's own repeat" existed, and the tables
-above are those files' own text. They hold "labelling, person against person" as `not measured` ("no second reader of
-the labels"), "labelling, a new reader against the published labels" with the reason "waits for the blind labels, which
-a second reader makes", and no row for the dataset's own repeat. **The new line is not yet read on the recorded
-budgets**: the budgets are run again once, as a recorded step (with the earlier files set aside by the recorder), and
-this page and its tables then change together. No figure of a real section is given for the line here.
+The six recorded budgets were run again on 21 December, after the line "labelling, the dataset's own repeat" was
+added, and the tables above are those files' own text. They hold the line's spread and its ratio of totals, measured on
+the cycled section's first hand labels, the combined row with it and the row without it, and "labelling, a new reader
+against the published labels" as `not measured` ("no new labels were made; the labelling kit in this repository was not
+used for any result"). What the line's figures show is not yet written here.
 
 ## Does the verdict change when label edges move?
 

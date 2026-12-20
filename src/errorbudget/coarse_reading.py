@@ -1149,8 +1149,17 @@ TABLE_NAMES = (
     "limits, disagreements",
     "limits in pixels across the crack",
     "typical crack width, each section",
+    "look-alikes, each kind and size band",
+    "crack types under each reading",
 )
 """The tables the command makes, in the order of the page; each is marked with its name there."""
+
+LOOK_ALIKES_TABLE = "look-alikes, each kind and size band"
+TRANSITIONS_TABLE = "crack types under each reading"
+LOOK_ALIKES_FILE = "look-alikes.json"
+TRANSITIONS_FILE = "transitions.json"
+"""The two tables made from the recorded `look-alikes` and `read-transitions` runs, and the files of
+the runs. Like `detection.FILE`, neither file is required: until it exists its table says so."""
 
 CONDITIONS_FILE = "conditions-read.json"
 CONDITIONS_CORRECTED_FILE = "conditions-read-length-2026-12-20.json"
@@ -1487,6 +1496,33 @@ def result_files() -> list[str]:
     ]
 
 
+def _recorded_result(folder: Path, file: str) -> dict | str:
+    """The result of a recorded run in the folder, or the sentence that says it is not yet read."""
+    path = folder / file
+    if not path.is_file():
+        return f"Not yet read: `results/{file}` does not exist."
+    result = json.loads(path.read_text(encoding="utf-8")).get("result")
+    if not isinstance(result, dict):
+        return f"Not yet read: `results/{file}` records a run that did not finish."
+    return result
+
+
+def _type_tables(folder: Path) -> dict[str, str]:
+    """The look-alike table and the crack-type table, each made by the function the command that
+    records it prints with, from its file; until the file exists, or if its run did not finish,
+    each says not yet read."""
+    from errorbudget import look_alikes
+
+    made = {}
+    for name, file, function in (
+        (LOOK_ALIKES_TABLE, LOOK_ALIKES_FILE, look_alikes.table),
+        (TRANSITIONS_TABLE, TRANSITIONS_FILE, transitions_table),
+    ):
+        result = _recorded_result(folder, file)
+        made[name] = result if isinstance(result, str) else function(result)
+    return made
+
+
 def result_tables(results: Path | None = None) -> dict[str, str]:
     """Every table of the results pages, by name (`TABLE_NAMES`), made from the results files.
 
@@ -1527,6 +1563,7 @@ def result_tables(results: Path | None = None) -> dict[str, str]:
         **detection.tables(folder),
         **nmc811.tables(folder),
         **limits.tables({"conditions": conditions, "pixel": scored_file}),
+        **_type_tables(folder),
         # the labels of the initial and cycled sections only: the stored section's are not read here
         **across.tables(
             {"conditions": conditions, "pixel": scored_file},

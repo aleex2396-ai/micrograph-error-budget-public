@@ -27,6 +27,8 @@ TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test hold
     "limits, disagreements",
     "limits in pixels across the crack",
     "typical crack width, each section",
+    "look-alikes, each kind and size band",
+    "crack types under each reading",
 )
 
 
