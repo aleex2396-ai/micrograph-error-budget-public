@@ -1,5 +1,7 @@
 # Label record
 
+Note (20 December 2026): lengths on this page use the earlier length measurement, which loses the length of some diagonal cracks; on these labels a corrected length is 1.001 times as large in total (`results/length-check.json`).
+
 Who made each label, in what order, and what they had already seen. Every reference used in
 this project is listed before any score is taken against it, because a score only measures
 agreement with the labels it is taken against.
@@ -112,12 +114,12 @@ to the label as drawn.
   | strip 4 px | 2% | 23% |
   | strip 6 px | 1% | 10% |
   | disc, radius 3 px | 9.5%, low | 25% |
-  | disc, radius 5 px | 2.5%, low | 10% |
+  | disc, radius 5 px | 2.6%, low | 10% |
   | disc, radius 10 px | 1%, low | 2.5% |
   | disc, radius 20 px | 0.3%, low | 1% |
 
   A strip errs either way; under -1 a 3 px strip is about 1% low on average. A small round label
-  is always moved too little (its outline is smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
+  always comes out slightly too small, whichever way it is moved (its outline is smoothed, which rounds it). A corner is cut a little too: a rectangle 6 by 12 pixels moved
   outwards is about 2% under the area with rounded corners that an exact shift gives.
 
 ## Version 1 against version 2
