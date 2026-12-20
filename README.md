@@ -32,6 +32,7 @@ The result of 19 December stands as scored. The tables are in
 - [`docs/verdict.md`](docs/verdict.md): how two sections are given one of the three answers, the tolerance, and the cost of acting now; built numbers only.
 - [`docs/failed-cell.md`](docs/failed-cell.md): a cell model with a charge, a rest and one added resistance, its assumed values, and what is not known about the stored cell.
 - [`docs/related-work.md`](docs/related-work.md): the nearest work, and what is and is not claimed here.
+- [`docs/analysis-plan.md`](docs/analysis-plan.md): every rule by which the final run will be scored and reported, fixed on 20 December 2026 before it. The final run has not been made.
 - [`docs/checks.md`](docs/checks.md): how the work is checked, and the numbers fixed before the results.
 
 ## How to run

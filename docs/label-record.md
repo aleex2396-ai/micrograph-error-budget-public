@@ -127,7 +127,8 @@ to the label as drawn.
 How much a count, a length or an area depends on which part of a section was imaged is asked of
 separate blocks of the section's labels, not of tiles. `src/errorbudget/blocks.py` builds the
 picture and measures it; this page says what it means. It holds no figure of any real section:
-the layout for each real section is not fixed in that piece of code, and the tests of it
+the layout for each real section is not fixed in that piece of code (the layout of the final run is fixed in
+[`analysis-plan.md`](analysis-plan.md), section 8), and the tests of it
 (`tests/test_blocks.py`) use built pictures.
 
 - **What a block is.** A rectangle of the section's own pixels, of one stated width (about 46

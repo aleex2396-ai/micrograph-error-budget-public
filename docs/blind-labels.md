@@ -139,7 +139,7 @@ cut points. `pick` also accepts the results file `plan.json` itself as the plan.
 
 `errorbudget correct initial --k 1 --method t --labels results/blind/crops --key results/blind/key.json`
 reads the labels, the key and `results/map-initial.json`, and writes `results/correct-initial.json`.
-Nothing here says which `k` or which range method the final run uses: both have to be given
+Nothing here says which `k` or which range method the final run uses (the analysis plan, [`analysis-plan.md`](analysis-plan.md), does): both have to be given
 (`--method` is `t`, `log-t` or `rescaled-bootstrap`; `--seed` and `--draws` matter to the last only),
 and both 0 and 1 work for `k`. The command has not been run on the real labels; it is tested on
 built populations and built label folders only (`tests/test_correct.py`).
@@ -173,7 +173,7 @@ together is not supported, and such a key is normally refused by this test.
 
 **The range.** It is made by one of three methods, named with `--method`, which has no default. This
 page describes them and recommends none: which one the analysis uses is fixed in the analysis plan
-before Prediction 1 (see [`checks.md`](checks.md)) is scored, and the count under "How often a range
+before Prediction 1 (see [`analysis-plan.md`](analysis-plan.md), section 3, and [`checks.md`](checks.md)) is scored, and the count under "How often a range
 holds the truth" is what it is scored with. The estimate, the variance and the groups are the same
 under all three; only the range around the estimate differs.
 
