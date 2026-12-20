@@ -513,7 +513,7 @@ def test_8_repeat_i_of_one_section_goes_with_repeat_i_of_the_other():
     found = choose.pair_verdicts(totals(100, 5, 20), totals(100, 5, 20), ra, rb, 1000, 1000)
     shares = found["over_repeats"]["shares"]["1.2"]
     # paired as they are: ratios 100/100 = 1 and 400/200 = 2 (the second is real, A higher); paired
-    # the other way round (100/200 = 0.5 and 400/100 = 4) both are real, one for each section
+    # in reverse order (100/200 = 0.5 and 400/100 = 4) both are real, one for each section
     assert shares[verdict.NO_MATTER] == 0.5 and shares["real_higher_A"] == 0.5
     assert shares[verdict.REAL] == 0.5 and shares["real_higher_B"] == 0
 
