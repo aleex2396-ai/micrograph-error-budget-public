@@ -5,6 +5,7 @@ import sys
 
 METHODS = ("t", "log-t", "rescaled-bootstrap")  # `ranges.METHODS`, spelt out to start fast
 BOOTSTRAP_DRAWS = 2000  # `ranges.DRAWS`
+CELL_LOADINGS, CELL_RESISTANCES = 20, 49  # `cell.LOADING_COUNT`, `cell.RESISTANCE_COUNT`
 ALLOCATIONS = ("proportional", "equal", "neyman")  # `plan.ALLOCATIONS`
 LENGTHS = ("2026-12-18", "2026-12-20")  # `measure.LENGTHS`; the first is the default
 TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test holds the two equal
@@ -69,6 +70,43 @@ def file_name(base: str, length: str, retrained: bool = False) -> str:
     the retrained models adds `-retrained`, so it never takes the name of one that did not."""
     name = base if length == LENGTHS[0] else f"{base}-length-{length}"
     return f"{name}-retrained" if retrained else name
+
+
+def _count_to(text: str, most: int) -> int:
+    """A whole number from 1 to `most`, for a command-line count."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if not 1 <= number <= most:
+        raise argparse.ArgumentTypeError(f"must be from 1 to {most}, not {number}")
+    return number
+
+
+def _cell_score_report(result: dict) -> int:
+    """Say what a `cell-score` run did (counts and statuses only) and give its exit code."""
+    counts = result["counts"]
+    print(result["this_file"])
+    print(
+        f"{counts['rows']} simulations: {counts['simulations_with_resistance']} with an added "
+        f"resistance and {counts['simulations_without_resistance']} without; "
+        f"{counts['failed_rows']} failed"
+    )
+    if "score" in result:
+        score = result["score"]
+        held = ", ".join(f"{name} {n} of {score['cells']}" for name, n in score["counts"].items())
+        print(f"cells where it holds (at least {score['needed']} needed): {held}")
+        print(
+            f"verdict: {score['verdict']}" + (f"; {score['sentence']}" if score["sentence"] else "")
+        )
+    if result["too_many_failed"]:
+        print(
+            f"more than 5% of the simulations failed ({counts['failed_rows']} of "
+            f"{counts['rows']}); the file was written; exit code 1",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -316,6 +354,23 @@ def main(argv: list[str] | None = None) -> int:
         "--out", help="write to this file, which must lie outside the results folder, not print"
     )
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
+    score = commands.add_parser(
+        "cell-score",
+        help="run every simulation of Prediction 4's rule (twenty cells, two ways of charging) and "
+        "score it (docs/analysis-plan.md, section 6); fewer cells or resistances than the "
+        "rule's make a trial, which is not the score",
+    )
+    for flag, most, what in (
+        ("--loadings", CELL_LOADINGS, "cells"),
+        ("--resistances", CELL_RESISTANCES, "added resistances"),
+    ):
+        score.add_argument(
+            flag,
+            type=lambda text, most=most: _count_to(text, most),
+            default=most,
+            help=f"how many {what}, from 1 to {most}; the default is the rule's, and a smaller "
+            "number makes a trial that is not the score and is written to cell-score-trial.json",
+        )
     args = parser.parse_args(argv)
 
     if args.command == "fetch":
@@ -699,6 +754,22 @@ def main(argv: list[str] | None = None) -> int:
         done = recorded("cell-timing", ["errorbudget", "cell-timing"], timing)
         for line in done["result"]["runs"]:
             print(line)
+    elif args.command == "cell-score":
+        from errorbudget import cell
+        from errorbudget.record import recorded
+
+        trial = (args.loadings, args.resistances) != (CELL_LOADINGS, CELL_RESISTANCES)
+        words = ["errorbudget", "cell-score"]
+        if args.loadings != CELL_LOADINGS:
+            words += ["--loadings", str(args.loadings)]
+        if args.resistances != CELL_RESISTANCES:
+            words += ["--resistances", str(args.resistances)]
+        done = recorded(
+            "cell-score-trial" if trial else "cell-score",
+            words,
+            lambda: cell.grid(args.loadings, args.resistances),
+        )
+        return _cell_score_report(done["result"])
     return 0
 
 
