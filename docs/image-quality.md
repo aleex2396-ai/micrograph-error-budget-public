@@ -966,7 +966,7 @@ sections' labels.
 **Not yet read.** The code and its tests are here, and no real section has been read with them: no number, share or count of this section comes from a results file. Two
 recorded runs make the readings, later and from a clean commit: `uv run errorbudget read-transitions initial cycled --seed 0` (the two held-out models, seed 0, and the
 graphics card; an estimate of 9 minutes, not a measurement: two of the three sections that `read-conditions` read in 7 minutes, with 25 readings of each tile instead of 19,
-and the look-alikes sorted once on each tile) writes `transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute) writes `look-alikes.json`.
+and the look-alikes sorted once on each section) writes `transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute or two, not a measurement) writes `look-alikes.json`.
 `uv run errorbudget look-alikes initial --layout-only` prints only the number of tiles it would read, how many of their images and labels load and the size of the section's whole
 picture, and makes the one dark/bright split of that picture once to time it (the seconds go to the error output). Both commands refuse the stored section: it sets no limit
 (docs/analysis-plan.md, section 2), and nothing in this part reads its labels.
@@ -1002,7 +1002,7 @@ the recorded run); the tests do not repeat it, and they say nothing about a real
 picture, as `checks.depth` and `checks.evenness` make it elsewhere in the project, and each tile's own box is cut out of it. The features are found and sorted on that picture,
 over the tiles that do not overlap: a feature that crosses the edge between two such tiles is sorted by its whole shape, counted once, and put in the band of its whole size;
 a tile that is solid from edge to edge gets the section's threshold, not one of its own. A feature that reaches a part of the section no such tile covers, or the edge of the
-picture, is sorted by the part inside it. A tile's masks of each kind and band (`look_alikes.tile_kinds`) are cut from the same sorting, which `read-transitions` uses, so the
+picture, is sorted by the part inside it. The split counts the 4 pixels along the picture's own edge as wide dark, so a feature within 4 pixels of that edge touches the solid's edge there once more than the rule's words say; only the left edge of the part read lies in the coating. A tile's masks of each kind and band (`look_alikes.tile_kinds`) are cut from the same sorting, which `read-transitions` uses, so the
 marks of the model are counted on the same features and in the same bands. If the whole picture of a section could not be held in memory at once, the piece would have stopped
 there and not chosen another split.
 
@@ -1015,6 +1015,7 @@ there and not chosen another split.
   dark features as one group.
 - *Size bands, not a smallest size.* Four bands of a feature's size (under 5; 5 to 19; 20 to 99; 100 and more) beside the total, so that a reader can set specks aside without a
   second recorded run and without a size chosen after the result. One smallest size would be the other way, and nothing in the code or the labels suggests one.
+- *A feature that runs past the part read.* It is sorted by the part inside the tiles that do not overlap. The alternative is to sort it by its whole shape on the whole picture and count it if any of it lies inside.
 - *Widths from the labels.* The headline width of a crack in the limits as pixels across a crack is the labels' (see above). The alternative is the gap from summed darkness, which needs a recorded run of `appearance.traces`.
 
 **What the rule does not do.** The look-alikes are **sorted by a rule, not checked by a person**: nobody has looked at a feature and said what it is. The rule has no smallest

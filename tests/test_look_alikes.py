@@ -525,9 +525,23 @@ def drawn_split(kind: str, size: int) -> tuple[np.ndarray, np.ndarray]:
 
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize(
-    ("size", "band"), [(3, "under_5"), (10, "5_to_19"), (50, "20_to_99"), (200, "100_and_more")]
+    ("size", "band"),
+    [
+        (3, "under_5"),
+        (4, "under_5"),
+        (5, "5_to_19"),
+        (10, "5_to_19"),
+        (19, "5_to_19"),
+        (20, "20_to_99"),
+        (50, "20_to_99"),
+        (99, "20_to_99"),
+        (100, "100_and_more"),
+        (200, "100_and_more"),
+    ],
 )
 def test_a_feature_of_3_10_50_or_200_pixels_lands_in_its_band_for_every_kind(kind, size, band):
+    """The sizes at each edge of a band (4 and 5, 19 and 20, 99 and 100) are here as well, for every
+    kind, wide holes included: the count is what is tested, not the helper beside it."""
     closed, thin = drawn_split(kind, size)
     found = look_alikes.look_alikes(
         np.zeros(closed.shape, np.uint8), nothing_of(closed), split=(closed, thin)
@@ -861,3 +875,178 @@ def test_a_wide_hole_that_reaches_a_part_no_tile_covers_is_not_counted_as_enclos
     alone = look_alikes.read_section("initial")
     assert alone["tiles_used"] == 1
     assert alone["kinds"][WIDE]["count"] == 0
+
+
+# ---------------------------------------------------------------- the count itself, over sections
+# and at the edge of the part read. Each picture is a split drawn directly (the closed solid and its
+# narrow dark places), so a feature has the size said and the kind said, and what is tested is the
+# count of `look_alikes`, not a helper beside it.
+
+SIZES_A = (3, 10, 50, 200)
+SIZES_B = (4, 19, 99, 100)  # the sizes either side of the edges of the bands, 4 and 5 apart
+THREE_KINDS_OF_PIECE = (ENCLOSED, DEAD_END, GAP)
+
+
+def one_of_each_kind_and_band(sizes: tuple[int, ...]) -> tuple[np.ndarray, np.ndarray]:
+    """A split with one feature of each kind in each band: for each of the four `sizes` (one for
+    each band, in order), an enclosed piece, a dead end touching the dark on its left, a gap
+    touching it on both sides, and a wide hole inside the solid. Features are drawn as strips of at
+    most 20 pixels across, one blank row between, in 30 columns."""
+    closed = np.ones((200, 30), bool)
+    thin = np.zeros((200, 30), bool)
+    row = 1
+    for kind in THREE_KINDS_OF_PIECE:
+        for size in sizes:
+            width = min(size, 20)
+            rows = -(-size // width)
+            for place in range(size):
+                thin[row + place // width, 3 + place % width] = True
+            if kind != ENCLOSED:
+                closed[row : row + rows, :3] = False  # dark that reaches the edge of the picture
+            if kind == GAP:
+                closed[row : row + rows, 3 + width :] = False  # and on the other side too
+            row += rows + 1
+    for size in sizes:
+        width = min(size, 20)
+        closed[row : row + size // width, 3 : 3 + width] = False
+        closed[row + size // width, 3 : 3 + size % width] = False
+        row += -(-size // width) + 1
+    return closed[: row + 1], thin[: row + 1]
+
+
+def sections_with_drawn_splits(monkeypatch, splits: dict, labels: dict | None = None) -> None:
+    """Sections whose one picture is all dark grey and whose dark/bright split is the drawn one
+    (each section its own), with no label, or the labels given (three planes each)."""
+    images = {s: np.zeros(closed.shape, np.uint8) for s, (closed, _) in splits.items()}
+    labelled_tiles(
+        monkeypatch,
+        images,
+        labels or {s: nothing_of(image) for s, image in images.items()},
+    )
+    monkeypatch.setattr(
+        checks,
+        "solid_and_thin",
+        lambda image: next(splits[s] for s, shown in images.items() if shown is image),
+    )
+
+
+def test_the_bands_over_two_sections_are_the_sums_of_each_sections_bands_for_every_kind(
+    monkeypatch,
+):
+    at_native(monkeypatch, 20.0)
+    sections_with_drawn_splits(
+        monkeypatch,
+        {
+            "initial": one_of_each_kind_and_band(SIZES_A),
+            "cycled": one_of_each_kind_and_band(SIZES_B),
+        },
+    )
+    found = look_alikes.run(["initial", "cycled"])
+    over = found["over_sections"]
+    for section, sizes in (("initial", SIZES_A), ("cycled", SIZES_B)):
+        for kind in KINDS:  # the drawing: one feature of each kind in each band, of that size
+            for band, size in zip(BANDS, sizes, strict=True):
+                cell = found["sections"][section]["bands"][kind][band]
+                assert (cell["count"], cell["area_px"]) == (1, size), (section, kind, band)
+    for kind in KINDS:
+        for band, size_a, size_b in zip(BANDS, SIZES_A, SIZES_B, strict=True):
+            for key in ("count", "area_px", "area_nm2"):
+                each = [found["sections"][s]["bands"][kind][band][key] for s in found["sections"]]
+                assert over["bands"][kind][band][key] == sum(each), (kind, band, key)
+            assert over["bands"][kind][band]["count"] == 2
+            assert over["bands"][kind][band]["area_px"] == size_a + size_b
+            assert over["bands"][kind][band]["area_nm2"] == (size_a + size_b) * 20.0**2
+        assert over["kinds"][kind]["count"] == 8
+        assert over["kinds"][kind]["area_px"] == sum(SIZES_A) + sum(SIZES_B)
+
+
+MARGIN_ROWS, MARGIN_COLUMNS = 60, 110
+
+
+def beyond_the_part_read(side: str) -> tuple[np.ndarray, np.ndarray]:
+    """With tiles 48 pixels across (`two_tile_section`, numbers 0, 1 and 2) the part read is rows 0
+    to 47 and columns 0 to 95. A piece of 4 pixels lies on the last row (`below`), or the last
+    column (`right`), of it; the wide dark begins on the very next row, or column: outside the part
+    read, one pixel beyond it."""
+    closed = np.ones((MARGIN_ROWS, MARGIN_COLUMNS), bool)
+    thin = np.zeros_like(closed)
+    if side == "below":
+        thin[47, 10:14] = True
+        closed[48:, :] = False
+    else:
+        thin[20:24, 95] = True
+        closed[:, 96:] = False
+    return closed, thin
+
+
+@pytest.mark.parametrize("side", ["below", "right"])
+def test_a_thin_piece_on_the_last_row_or_column_of_the_part_read_touches_wide_dark_beyond_it(
+    monkeypatch, side
+):
+    at_native(monkeypatch, 20.0)
+    closed, thin = beyond_the_part_read(side)
+    two_tile_section(monkeypatch, np.zeros(closed.shape, np.uint8), numbers=(0, 1, 2))
+    monkeypatch.setattr(checks, "solid_and_thin", lambda image: (closed, thin))
+    found = look_alikes.read_section("initial")
+    assert found["tiles_used"] == 2
+    # it touches the dark in one place, so it is a dead end; read without that one pixel it would
+    # touch nothing, and be an enclosed pore
+    assert {k: found["kinds"][k]["count"] for k in KINDS} == only(dead_end=1)
+    assert found["kinds"][DEAD_END]["area_px"] == 4
+    assert found["bands"][DEAD_END]["under_5"]["count"] == 1
+
+
+def far_and_near_a_label() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A split with a wide hole of 400 pixels and an enclosed piece of 6, each 3 pixels from a
+    labelled pixel (one of the second class, one of the third), and a hole of 100 and a piece of 4
+    far from any."""
+    closed = np.ones((60, 80), bool)
+    thin = np.zeros_like(closed)
+    closed[10:30, 10:30] = False
+    thin[45, 10:16] = True
+    closed[10:20, 50:60] = False
+    thin[55, 40:44] = True
+    labels = np.zeros((3, *closed.shape), bool)
+    labels[1, 20, 32] = True  # 3 pixels from the hole's edge at column 29
+    labels[2, 45, 18] = True  # 3 pixels from the piece's end at column 15
+    return closed, thin, labels
+
+
+def test_a_wide_hole_near_a_labelled_crack_is_left_out_and_counted_as_left_out_like_a_piece():
+    closed, thin, labels = far_and_near_a_label()
+    found = look_alikes.look_alikes(np.zeros(closed.shape, np.uint8), labels, split=(closed, thin))
+    assert found.count == only(enclosed=1, wide_enclosed=1)  # the far ones only
+    assert found.area_px == {GAP: 0, ENCLOSED: 4, DEAD_END: 0, WIDE: 100}
+    assert found.near_a_label == {"count": 2, "area_px": 400 + 6}  # the hole and the piece
+
+
+def test_the_features_left_out_near_a_label_are_counted_for_a_section_too_holes_included(
+    monkeypatch,
+):
+    at_native(monkeypatch, 20.0)
+    closed, thin, labels = far_and_near_a_label()
+    sections_with_drawn_splits(monkeypatch, {"initial": (closed, thin)}, {"initial": labels})
+    found = look_alikes.read_section("initial")
+    assert {k: found["kinds"][k]["count"] for k in KINDS} == only(enclosed=1, wide_enclosed=1)
+    assert found["near_a_label"] == {"count": 2, "area_px": 400 + 6}
+
+
+def test_in_the_type_change_reading_a_band_of_one_pixel_of_a_tile_is_counted_on_a_drawn_split(
+    monkeypatch,
+):
+    # one enclosed feature of a single pixel and a wide hole of 6: the reader marks every pixel
+    # (all are dark), so the mark on each band is the band's own pixels, 1 and 6
+    at_native(monkeypatch, 20.0)
+    closed, thin = np.ones((30, 30), bool), np.zeros((30, 30), bool)
+    thin[12, 12] = True
+    closed[20, 5:11] = False
+    sections_with_drawn_splits(monkeypatch, {"initial": (closed, thin)})
+    found = coarse_reading.transitions(
+        "initial", marks_dark_pixels, [], 0, pixel_nm=(), kinds=look_alikes.tile_kinds
+    )
+    look = found["look_alikes"]
+    assert look["area_px_by_band"][ENCLOSED]["under_5"] == 1
+    assert look["area_px_by_band"][WIDE]["5_to_19"] == 6
+    on = look["readings"]["full sharpness"]["on_by_band"]["in_grain"]
+    assert on[ENCLOSED] == {"under_5": 1, "5_to_19": 0, "20_to_99": 0, "100_and_more": 0}
+    assert on[WIDE] == {"under_5": 0, "5_to_19": 6, "20_to_99": 0, "100_and_more": 0}

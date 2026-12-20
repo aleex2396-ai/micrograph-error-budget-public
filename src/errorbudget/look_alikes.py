@@ -81,9 +81,15 @@ _EIGHT = np.ones((3, 3), dtype=bool)
 _FOUR = ndimage.generate_binary_structure(2, 1)
 
 
+def _band_place(size: int | np.ndarray) -> int | np.ndarray:
+    """The place in `BANDS` of a feature of `size` pixels (or, of an array of sizes, of each): the
+    one way a band is found, by `band_of` and by the count (`_sort`)."""
+    return np.searchsorted(BAND_UPPER, size, side="right")
+
+
 def band_of(size: int) -> str:
     """The band of a feature of `size` pixels."""
-    return BANDS[int(np.searchsorted(BAND_UPPER, size, side="right"))]
+    return BANDS[int(_band_place(size))]
 
 
 class Found(NamedTuple):
@@ -190,9 +196,9 @@ def _sort(
         places >= 2, KINDS.index(GAP), np.where(places == 1, KINDS.index(DEAD_END), 0)
     )
     kind_of[places == 0] = KINDS.index(ENCLOSED)
-    in_piece = np.where(
-        near_piece, 0, 1 + len(BANDS) * kind_of + np.searchsorted(BAND_UPPER, size, side="right")
-    ).astype(np.uint8)
+    in_piece = np.where(near_piece, 0, 1 + len(BANDS) * kind_of + _band_place(size)).astype(
+        np.uint8
+    )
     in_piece[0] = 0
 
     holes, number_of_holes = ndimage.label(wide_here, structure=_EIGHT)
@@ -204,7 +210,7 @@ def _sort(
     near_hole[holes[close_to_a_label & wide_here]] = True
     in_hole = np.where(
         enclosed & ~near_hole,
-        1 + len(BANDS) * KINDS.index(WIDE) + np.searchsorted(BAND_UPPER, hole_size, side="right"),
+        1 + len(BANDS) * KINDS.index(WIDE) + _band_place(hole_size),
         0,
     ).astype(np.uint8)
 
