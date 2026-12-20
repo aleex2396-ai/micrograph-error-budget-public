@@ -1043,7 +1043,7 @@ def test_the_names_of_the_two_tables_are_in_the_command_and_before_the_limits_ta
     names = coarse_reading.TABLE_NAMES
     assert tuple(names[names.index(detection.TABLE_NAMES[0]) :][:2]) == detection.TABLE_NAMES
     assert set(detection.TABLE_NAMES) <= set(cli.TABLES) and names == cli.TABLES
-    assert names[-3:] == (
+    assert names[-5:-2] == (
         "limits, initial and cycled",
         "limits, each section's own",
         "limits, disagreements",

@@ -811,6 +811,103 @@ has a row for each section and kind of fault, from that section's totals alone.
 read, once, and the strengths between those read are not known to hold. Where a limit is "at least" the strongest strength read, no failure was seen; that is not evidence that the
 fault never matters. A limit that is "below" the weakest strength read says only that the first strength already failed.
 
+## Limits as pixels across a crack
+
+A limit in nanometres of pixel size is a limit on one microscope's pixels. Over the width of a typical crack it becomes a number of pixels across the crack,
+which another microscope can ask for. This needs no new reading by a model, no image and no graphics card. It is computed by `uv run errorbudget result-tables` from
+recorded files: `results/coarsen-initial.json` and `results/coarsen-cycled.json` (the published labels of the initial and the cycled section, `result.full_sharpness`),
+`results/coarsen-read.json` (the model's reading at full sharpness, `result.sections.<section>.full_sharpness`, and the pixel-size limits through "Limits for imaging")
+and `results/conditions-read.json` (the blur limits through the same). **The stored section's published labels are not read here**
+(docs/analysis-plan.md, section 2): its model's reading is shown beside, and nothing of its labels.
+
+**A typical width** is the area over the length of a crack type at full sharpness, in nanometres. The areas and the lengths of the initial and the cycled section are added
+first and the ratio is made on the sums, never as the mean of the two sections' widths (`across.typical_width_over`). A type with no length has no width, and its cells say n/a.
+
+**Pixels across at the limit** is the typical width over the pixel size of the limit. A limit that is "below" the weakest size read (32 nm) gives "more than" the
+value at 32 nm, because nothing finer was read; a limit that is "at least" the strongest size read (180 nm) gives "at most" the value at 180 nm, because nothing failed
+and nothing coarser was read. For blur, the limit in pixels of extra blur is also given over the typical width in pixels, "blur at the limit, as a share of the
+crack's width", with the same words ("below" and "at least"); a pixel is 22.285 nm, the mean of the two sections' (22.28 and 22.29 nm). Noise, low contrast, streaks and
+stripes are in grey levels and are not converted. Widths and pixels across are given to one decimal and the share to two, half away from zero.
+
+**Choice of the project** (proposed, the project's own choice; not a ruling): the headline width is the width of the published labels, area over length, with the model's
+width beside it. Summed darkness gives a narrower gap for hairline cracks, 1.3 to 1.8 pixels ([`drawn-cracks.md`](drawn-cracks.md)); it is named here and not used, because it
+rests on a fitted blur and is not in a results file. The alternative is to take that gap as the headline, which needs a recorded run of `appearance.traces` on the
+initial and the cycled section. Both widths are of the labelled crack, which is wider than the gap, so "pixels across" here is the labelled crack's width, not the gap's.
+
+<!-- table: limits in pixels across the crack -->
+| Crack type | Measure | Pixel-size limit (nm) | Typical width by labels (nm) | Typical width by model (nm) | Pixels across at the limit, by labels | Pixels across at the limit, by model | Blur limit (pixels of extra blur) | Blur at the limit, share of the width by labels | Blur at the limit, share of the width by model |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | count | 32 | 112.6 | 133.8 | 3.5 | 4.2 | 1 | 0.20 | 0.17 |
+| in-grain | length | 32 | 112.6 | 133.8 | 3.5 | 4.2 | 0.5 | 0.10 | 0.08 |
+| in-grain | area | 45 | 112.6 | 133.8 | 2.5 | 3.0 | 1 | 0.20 | 0.17 |
+| hairline | count | 32 | 104.5 | 121.3 | 3.3 | 3.8 | 0.5 | 0.11 | 0.09 |
+| hairline | length | 32 | 104.5 | 121.3 | 3.3 | 3.8 | 0.5 | 0.11 | 0.09 |
+| hairline | area | 32 | 104.5 | 121.3 | 3.3 | 3.8 | 0.5 | 0.11 | 0.09 |
+| open | count | 90 | 156.5 | 168.5 | 1.7 | 1.9 | 0.5 | 0.07 | 0.07 |
+| open | length | 45 | 156.5 | 168.5 | 3.5 | 3.7 | 1 | 0.14 | 0.13 |
+| open | area | 64 | 156.5 | 168.5 | 2.4 | 2.6 | 1 | 0.14 | 0.13 |
+<!-- end table -->
+
+By the labels, at the pixel-size limit a typical crack is 1.7 to 3.5 pixels across in each of the nine cells, and by the model 1.9 to 4.2; no cell is "more than" or "at most",
+because no pixel-size limit of the initial and cycled sections together is below 32 nm or at least 180 nm. Blur at its limit is 0.07 to 0.20 of the crack's width by the labels
+and 0.07 to 0.17 by the model.
+
+The widths of each section, by the labels and by the model, and the model's for the stored section beside them:
+
+<!-- table: typical crack width, each section -->
+| Crack type | Labels, initial (nm) | Labels, cycled (nm) | Labels, together (nm) | Model, initial (nm) | Model, cycled (nm) | Model, together (nm) | Model, stored (shown beside; its labels are not read) (nm) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| in-grain | 111.9 | 113.0 | 112.6 | 139.9 | 130.0 | 133.8 | 140.9 |
+| hairline | 100.9 | 111.0 | 104.5 | 124.9 | 113.8 | 121.3 | 117.4 |
+| open | 144.2 | 158.4 | 156.5 | 167.4 | 168.7 | 168.5 | 170.8 |
+<!-- end table -->
+
+**What this does not show.** The width of the labelled crack is not the width of the gap, and the model's width is of what the model marks, which is wider still. The limits
+it is applied to are provisional (see "Limits for imaging"); it carries a limit over to another microscope only as far as that microscope's cracks have the width of these
+sections' labels.
+
+## How crack types turn into each other, and look-alikes
+
+**Not yet read.** The code and its tests are here, and no real section has been read with them: no number, share or count of this section comes from a results file. Two
+recorded runs make the readings, later and from a clean commit: `uv run errorbudget read-transitions initial cycled --seed 0` (the two held-out models, seed 0, and the
+graphics card; about as long as `read-conditions` on two sections, which took 7 minutes for three, so an estimate of 9 minutes, not a measurement) writes
+`transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute) writes `look-alikes.json`.
+`uv run errorbudget look-alikes initial --layout-only` prints only the number of tiles it would read and how many of their images and labels load. Both commands refuse the
+stored section: it sets no limit (docs/analysis-plan.md, section 2), and nothing in this part reads its labels.
+
+**How types turn into each other** (`coarse_reading.transitions`). On the same tiles that do not overlap, with the same reader, the same enlarging and the same seed for each
+tile as `read_conditions`, each tile is read at full sharpness and again under each of the 18 conditions of the fixed list and at each of the six pixel sizes of Prediction 2
+(32 to 180 nm, by averaging, enlarged back as there). The result is a table of pixel counts for each reading: its rows are the type the model marks at full sharpness
+(in-grain, hairline, open, none), its columns the type it marks under the reading (the same four). A pixel the model marks as two classes counts in each row and each column it
+belongs to (0.26% of crack pixels carry two classes in the labels, [`data.md`](data.md)), so a row's total is the sum of its cells. The cell none to none is not counted: it
+is almost the whole image. The shares are of each row's total, and a row with nothing in it has no share. A sentence for each crack type names the largest move into another type
+(for example hairline to open) from the file, over every reading; none is not a type. The counts of the initial and cycled sections are added first and the shares made on the
+sums.
+
+**Look-alikes** (`look_alikes.look_alikes`). The dark features of `checks.solid_and_thin` are the dark places narrower than about nine pixels inside the solid, that is, those a
+disk nine pixels across does not fit in. Each connected piece is a candidate. It is **not** a look-alike if any pixel of it lies within 3 pixels of a labelled crack pixel of any
+class (a disk of radius 3, as `checks.double_labels` uses). Each piece left is sorted by where it touches the edge of the solid, which is where its pixels have a neighbour
+above, below, left or right in the dark that is wider than nine pixels: in two or more separate places, a **gap between particles**; in none, **enclosed: pore or pulled-out
+grain, not told apart**; once, a **dead end**. Dark regions wider than that, inside the solid (those that do not reach the edge of the picture), are counted as **wide
+enclosed dark region**, by the same 3-pixel rule. The run counts the features and their area of each kind for each section, and the features the 3-pixel rule left out.
+In `read-transitions` the share of the model's marks of each crack type that fall on each kind of look-alike is counted too, at full sharpness and under each reading, on the
+initial and cycled sections, whose labels may be read.
+
+**Choices of the project** (proposed, the project's own choice; none is a ruling):
+
+- *Rows from the model's own marks.* The rows of the table of moves are the model's marks at full sharpness, so the table says what the condition changes and says nothing
+  about the labels. The alternative is rows from the published labels (initial and cycled only), which mixes the model's error at full sharpness into every cell. **Only the
+  first is built;** the second, with the labels beside, is not.
+- *The rule for look-alikes.* The one above (edge touched in two or more places, none, or one; 3 pixels from a labelled crack). The alternative is to count the unlabelled thin
+  dark features as one group.
+- *Widths from the labels.* The headline width of a crack in the limits as pixels across a crack is the labels' (see above). The alternative is the gap from summed darkness, which needs a recorded run of `appearance.traces`.
+
+**What the rule does not do.** The look-alikes are **sorted by a rule, not checked by a person**: nobody has looked at a feature and said what it is. The rule has no smallest
+size, so a sliver a pixel wide at the corner of a wide dark region, or in a notch of a particle's edge, is counted as a dead end. The threshold between dark and bright is
+found on each tile, not on the whole section, and a feature cut by the edge of a tile is sorted by the part inside it. A pore and a grain pulled out in polishing are not told
+apart. The tests draw pictures (bright solid on a dark ground, with a dark line between two touching discs, a dot inside a disc, a cut from the edge) and read no real image,
+label or model.
+
 ## Accepting or returning an image
 
 `uv run errorbudget accept <image> [--nm-per-px X] [--limits <file>]` accepts or returns one incoming image, with every reason, from properties measured on the image
@@ -917,4 +1014,4 @@ factor 1 hands over the original array, totals in nanometres match a hand calcul
 only by its own model file. No trained weights are used in the tests. `tests/test_record.py` checks the results
 file. `tests/test_tables.py` checks the table command on built files with hand-made tables, that the total over the initial and cycled sections
 is a ratio of sums, and, where the results files are present, that each table on this page is the command's output byte for byte and that the sentences about
-the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. `tests/test_found_under.py` checks "Real and drawn cracks under the same conditions" on built tiles with a stand-in reader: strips of known width read at full sharpness and coarsened, the picture handed to the reader against that of `read_conditions`, the shares at full sharpness against the arithmetic of `detect.run`, the pooling, the limits, the stored section refused, the rule of the share, and the two tables against hand-made ones. See [`checks.md`](checks.md).
+the tables that give a figure are true of the files. `tests/test_limits.py` checks the limits and the request on built readings (see "Limits for imaging"), and, where the results files are present, that [`imaging-request.md`](imaging-request.md) is the command's output byte for byte. `tests/test_across.py` checks the limits as pixels across a crack (a width is area over length of the sums, "more than" and "at most" for the two limits that are bounds, the stored section's labels never asked for, and, where the results files are present, the table on this page and the figures its sentence gives); `tests/test_transitions.py` the table of moves on built tiles and a threshold reader; `tests/test_look_alikes.py` the sorting rule on pictures drawn there. `tests/test_found_under.py` checks "Real and drawn cracks under the same conditions" on built tiles with a stand-in reader: strips of known width read at full sharpness and coarsened, the picture handed to the reader against that of `read_conditions`, the shares at full sharpness against the arithmetic of `detect.run`, the pooling, the limits, the stored section refused, the rule of the share, and the two tables against hand-made ones. See [`checks.md`](checks.md).

@@ -24,6 +24,8 @@ TABLES = (  # `coarse_reading.TABLE_NAMES`, spelt out to start fast; a test hold
     "limits, initial and cycled",
     "limits, each section's own",
     "limits, disagreements",
+    "limits in pixels across the crack",
+    "typical crack width, each section",
 )
 
 
@@ -186,6 +188,32 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="print, for each section, the tiles and the cracks that stand alone by width, the "
         "estimated time and the share the rule then orders; loads no model and writes nothing",
+    )
+    transition = commands.add_parser(
+        "read-transitions",
+        help="how the crack types a model marks turn into each other as image quality falls, and "
+        "the share of its marks that lie on look-alikes: each section's held-out model reads it "
+        "under every fixed condition and pixel size; the stored section is refused",
+    )
+    transition.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    transition.add_argument(
+        "--seed",
+        type=int,
+        required=True,
+        help="seeds the noise and the stripes, as for `read-conditions` (no default)",
+    )
+    alike = commands.add_parser(
+        "look-alikes",
+        help="count the dark features that are not labelled cracks (gaps between particles, "
+        "pores, pulled-out grains), sorted by a rule, from images and labels only: no model; the "
+        "stored section is refused; --layout-only prints counts of tiles only",
+    )
+    alike.add_argument("sections", nargs="+", choices=["initial", "cycled", "stored"])
+    alike.add_argument(
+        "--layout-only",
+        action="store_true",
+        help="print only the number of tiles that would be read and how many images and labels "
+        "load; nothing is counted and nothing is recorded",
     )
     tables = commands.add_parser(
         "result-tables",
@@ -613,6 +641,59 @@ def main(argv: list[str] | None = None) -> int:
             lambda: detection.run_detection(args.sections, args.seed),
         )
         print(detection.table_text(done["result"]))
+    elif args.command == "read-transitions":
+        from errorbudget import coarse_reading, look_alikes
+        from errorbudget.record import recorded
+
+        if coarse_reading.REFUSED in args.sections:  # refused here, before anything is recorded
+            print(
+                f"the {coarse_reading.REFUSED} section is not read for how types turn into each "
+                "other: it sets no limit (docs/analysis-plan.md, section 2)",
+                file=sys.stderr,
+            )
+            return 1
+        if args.seed < 0:
+            print(f"the seed must be 0 or more, not {args.seed}", file=sys.stderr)
+            return 1
+        done = recorded(
+            "transitions",
+            ["errorbudget", "read-transitions", *args.sections, "--seed", str(args.seed)],
+            lambda: coarse_reading.run_transitions(
+                args.sections, args.seed, kinds=look_alikes.tile_kinds
+            ),
+        )
+        print(coarse_reading.transitions_table(done["result"]))
+    elif args.command == "look-alikes":
+        from errorbudget import look_alikes
+        from errorbudget.coarse_reading import REFUSED
+
+        if REFUSED in args.sections:  # refused here, before any tile is opened or recorded
+            print(
+                f"the {REFUSED} section is not read for look-alikes: it sets no limit "
+                "(docs/analysis-plan.md, section 2)",
+                file=sys.stderr,
+            )
+            return 1
+        if args.layout_only:
+            try:
+                lines = [
+                    line
+                    for section in args.sections
+                    for line in look_alikes.layout_lines(look_alikes.layout(section))
+                ]
+            except (ValueError, FileNotFoundError) as refusal:
+                print(refusal, file=sys.stderr)
+                return 1
+            print("\n".join(lines))
+            return 0
+        from errorbudget.record import recorded
+
+        done = recorded(
+            "look-alikes",
+            ["errorbudget", "look-alikes", *args.sections],
+            lambda: look_alikes.run(args.sections),
+        )
+        print(look_alikes.table(done["result"]))
     elif args.command == "result-tables":
         from pathlib import Path
 
