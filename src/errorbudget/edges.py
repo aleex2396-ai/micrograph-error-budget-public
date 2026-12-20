@@ -30,16 +30,17 @@ geometry (16 x 16 points in every pixel, cut at half coverage), against two refe
 width the label itself has (its area plus or minus the shift on both sides: the error of the
 shift alone) and the width that was drawn (which adds what cutting the drawing into pixels
 lost, up to 12% of a 4 px width at the worst angle, before any shift). Worst error of the area
-after a shift over the four shifts, strips at 0, 10, 20, 30 and 45 degrees and two positions:
+after a shift over the four shifts, strips at 0, 10, 20, 30 and 45 degrees, at 3 sub-pixel
+positions (strips) and 4 (discs):
 
     width     shift alone     against the drawn width
-    2 px      3%              16%
+    2 px      7%              56%
     3 px      4%              17%
     4 px      2%              23%
     6 px      1%              10%
 
-and discs: radius 3 px, 6% and 6%; radius 5, 2.5% and 3.5%; radius 10, 0.6% and 1%; radius
-20, 0.3%. The error of a disc is always on the low side. A strip two pixels wide or less is
+and discs: radius 3 px, 9.5% and 25%; radius 5, 2.6% and 10%; radius 10, 1% and 2.5%; radius
+20, 0.3% and 1%. The error of a disc is always on the low side. A strip two pixels wide or less is
 removed by a shift of -1, which is the measurement and not an error. Parts of a crack thinner
 than the shift are removed by a shift in, and are kept and widened by a shift out.
 

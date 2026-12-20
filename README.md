@@ -12,7 +12,14 @@ collect next.
 cracks of known geometry can be drawn into real images. Those drawn cracks can still be told from real
 ones, which limits what they may be used for. None of the three answers above has been given for any pair of
 sections yet. Prediction 2 (crack length stays usable at coarser pixels than crack area) has been scored and is not met:
-no crack type passed, and two of three were needed. The tables are in
+no crack type passed, and two of three were needed.
+Note (20 December 2026): the length measurement used for this result loses the length of some diagonal cracks
+(see the row on crack length in [`docs/checks.md`](docs/checks.md)). Its size was measured on these sections on
+20 December: a corrected length gives a total crack length 1.001 times this one in each of the three sections'
+labels (`results/length-check.json`), and the same reading made with the corrected length gives every ratio
+within 0.002 of the scored ones, the same limits and the same verdict
+(`results/coarsen-read-length-2026-12-20.json`, run record `results/runs/coarsen-read-length-20261220.run.json`).
+The result of 19 December stands as scored. The tables are in
 [`docs/image-quality.md`](docs/image-quality.md#result-of-prediction-2).
 
 - [`docs/data.md`](docs/data.md): where the images come from and what the checks found.
