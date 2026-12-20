@@ -111,6 +111,9 @@ the labelled crops alone, weighted back by their odds (`--k 0`), with the `log-t
 **Every corrected number below is corrected towards the dataset's published labels, not towards the truth.** A
 pair of sections is compared as two sections, never as two kinds of cell. "Cannot tell" is a result.
 
+Whether these verdicts change when the label edges move is answered in
+[`error-budget.md`](error-budget.md#does-the-verdict-change-when-label-edges-move), under "Does the verdict change when label edges move?".
+
 ### The verdicts, from the first draw
 
 A row is one pair of sections (A, B), one crack class and one number of crops for each section (the section's
@@ -182,6 +185,12 @@ gave no range, so the row has none. For the initial and the stored section, and 
 section, all classes together, the answer at the sections' own numbers of crops is "cannot tell" at all four
 tolerances (ratios 1.77 and 0.80, ranges 1.04 to 3.01 and 0.47 to 1.38); every one of these figures is corrected
 towards the dataset's published labels, not towards the truth.
+
+The figures in the paragraph above come from a single draw: the first of the 2,000 repeats of seed 1, as the analysis
+plan (section 7, point 1) fixes it. For the initial and the cycled section, all classes together, that draw's range is
+narrower than almost every other repeat's, so its answer is not what a reader should expect from a draw of that
+size; the shares over the repeats, in the next table, are the expected answer. The score of Prediction 3 does not
+change, because the plan fixed it on the first draw.
 
 ### How many crops would settle it
 
