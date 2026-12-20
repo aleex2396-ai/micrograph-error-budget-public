@@ -214,3 +214,7 @@ Each step is run once, recorded with its commit, from a clean commit of `main` a
 run first, straight after the tag, and the pooling and pass test of section 3, point 6, are computed
 afterwards from those recorded counts. Each later step (section 5, section 7, the simulations of section 6,
 the budgets of section 8) runs once its code is merged and checked. Predictions are scored once.
+
+## Notes after the tag
+
+20 December 2026, before any draw on the published labels was made: where two labelled tiles hold the same crop, the first tile in the dataset's order is read, for the crop's label and for the published total a range is compared with alike. The example costs of the cost table are 20 for a wrong accept, 5 for a wrong reject and 1 for more imaging, in units of one more day of imaging. Neither enters a score. For Prediction 1, the counts were made on populations of one coating each, as the development counts were.

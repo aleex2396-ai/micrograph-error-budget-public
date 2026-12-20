@@ -24,6 +24,7 @@ SECTIONS = [
     "8. The error budget",
     "9. What had been seen when these rules were fixed",
     "10. Order of the final run",
+    "Notes after the tag",  # added 20 December 2026: dated notes, after the ten sections
 ]
 
 PINNED = [
@@ -58,6 +59,13 @@ def test_the_page_holds_the_ten_sections_in_order():
     assert len(headings) == len(SECTIONS), headings
     for heading, start in zip(headings, SECTIONS, strict=True):
         assert heading.startswith(start), (heading, start)
+
+
+def test_the_note_after_the_tag_is_the_last_thing_on_the_page_and_changes_no_section():
+    last = text().split("\n## Notes after the tag\n\n")[1]
+    assert last.startswith("20 December 2026, before any draw on the published labels was made: ")
+    assert last.endswith("as the development counts were.\n")
+    assert "\n## " not in last and last.count("\n") == 1
 
 
 @pytest.mark.parametrize("pinned", PINNED)
