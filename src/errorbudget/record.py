@@ -83,8 +83,10 @@ def recorded(
     argv: list[str],
     work: Callable[[], dict],
     results: Path | None = None,
+    exit_code_of: Callable[[dict], int] | None = None,
 ) -> dict:
-    """Run `work()`, write `<results>/<name>.json`, and return what was written."""
+    """Run `work()`, write `<results>/<name>.json`, and return what was written. A run that did
+    not raise has exit code 0 unless `exit_code_of`, given its result, says otherwise."""
     folder = paths.RESULTS if results is None else Path(results)
     folder.mkdir(parents=True, exist_ok=True)
     kept = _set_aside(folder / f"{name}.json")
@@ -103,7 +105,9 @@ def recorded(
         result = None
         record["error"] = f"{type(error).__name__}: {error}"
     record["end"] = _now()
-    record["exit_code"] = 0 if failure is None else 1
+    record["exit_code"] = (
+        1 if failure is not None else (0 if exit_code_of is None else exit_code_of(result))
+    )
     record["output_sha256"] = output_hash(result)
     record["result"] = result
     (folder / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

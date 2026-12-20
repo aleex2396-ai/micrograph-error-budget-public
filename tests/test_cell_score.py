@@ -132,9 +132,10 @@ SENTENCE = (
 
 
 def tables(holding: int, cells: int = 20):
-    """`cells` tables, the first `holding` of which hold."""
+    """`cells` tables, the first `holding` of which hold. Their loadings are the rule's."""
+    loadings = cellmodel.loadings()
     return [
-        table(no_hold={5}, loading=2.5 + i) if i < holding else table(loading=2.5 + i)
+        table(no_hold={5}, loading=loadings[i]) if i < holding else table(loading=loadings[i])
         for i in range(cells)
     ]
 
@@ -192,6 +193,25 @@ def test_6_the_rule_is_for_twenty_cells_under_each_of_the_two_ways():
         cellmodel.score({"own-rate": tables(15)})
     with pytest.raises(ValueError, match="own-rate"):
         cellmodel.score({"own-rate": tables(15), "fixed-c3": tables(15), "third": tables(15)})
+
+
+def test_6_tables_that_are_not_the_rules_are_refused_by_score():
+    rules = cellmodel.loadings()
+    ok = {"own-rate": tables(15), "fixed-c3": tables(15)}
+    assert cellmodel.score(ok)["verdict"] == "met"  # the rule's own tables are taken
+    twice = tables(15)
+    twice[7] = {**twice[7], "loading": twice[3]["loading"]}  # a cell given twice, one left out
+    three = [{**t, "resistances": cellmodel.resistances(3)} for t in tables(15)]
+    for t in three:
+        for name in ("no_hold", "hold"):
+            t[name] = {rate: values[:3] for rate, values in t[name].items()}
+    strange = [table(no_hold={5}, loading=2.5 + i) for i in range(20)]
+    assert [t["loading"] for t in strange] != rules
+    for bad in (twice, three, strange):
+        with pytest.raises(ValueError, match="twenty loadings and 49 resistances"):
+            cellmodel.score({"own-rate": bad, "fixed-c3": tables(15)})
+        with pytest.raises(ValueError, match="twenty loadings and 49 resistances"):
+            cellmodel.score({"own-rate": tables(15), "fixed-c3": bad})
 
 
 # ---- 7. The command, on a stand-in for `delivered` ---------------------------------------------
@@ -354,6 +374,103 @@ def test_7_more_than_five_percent_failed_gives_a_code_other_than_zero_and_still_
     assert result["too_many_failed"] is (not code_is_zero)
     captured = capsys.readouterr()
     assert ("more than 5%" in captured.err) is (not code_is_zero)
+
+
+def test_7_a_full_grid_with_more_than_five_percent_failed_is_not_called_the_score(
+    home, monkeypatch, capsys
+):
+    # the full grid has 8000 rows; 5% of them is 400, so 401 failed rows is too many
+    monkeypatch.setattr(cellmodel, "delivered", StandIn(fail_calls=range(401)))
+    code = main(["cell-score"])
+    record = read(home, "cell-score.json")
+    result = record["result"]
+    assert result["counts"]["failed_rows"] == 401 and result["too_many_failed"] is True
+    assert next(iter(result)) == "this_file"  # the first field
+    assert result["this_file"] == (
+        "more than 5% of the runs failed; the command exited 1; not to be reported as the score"
+    )
+    assert "the table of Prediction 4 and its score" not in result["this_file"]
+    assert record["exit_code"] != 0  # the file records what the command did
+    assert code == 1
+    assert "exit code 1" in capsys.readouterr().err
+
+
+def test_7_a_full_grid_with_exactly_five_percent_failed_is_still_the_score(home, monkeypatch):
+    monkeypatch.setattr(cellmodel, "delivered", StandIn(fail_calls=range(400)))
+    code = main(["cell-score"])
+    record = read(home, "cell-score.json")
+    assert record["result"]["counts"]["failed_rows"] == 400
+    assert record["result"]["too_many_failed"] is False
+    assert record["result"]["this_file"] == (
+        f"the table of Prediction 4 and its score ({cellmodel.RULE})"
+    )
+    assert record["exit_code"] == 0 and code == 0
+
+
+class Dividing:
+    """A stand-in for `cell.delivered` that gives each cell, way of charging, hold and rate a
+    capacity of its own and takes every percentage of the run with no added resistance that it
+    is handed (`bare`): a percentage is right only when the run handed over is its own group's."""
+
+    def __init__(self):
+        self.calls = 0
+
+    @staticmethod
+    def capacity(rate, resistance, hold, cell, charge_rate):
+        group = 1.0 + cell.loading_mAh_per_cm2 + 0.37 * hold + 3 * rate + 0.11 * (charge_rate or 0)
+        return group / (1 + 5 * resistance)
+
+    def __call__(self, rate, resistance, hold, cell=cellmodel.DEFAULT_CELL, **kw):
+        self.calls += 1
+        charge = kw.get("charge_rate")
+        capacity = self.capacity(rate, resistance, hold, cell, charge)
+        bare = kw.get("bare")
+        reference = capacity if resistance == 0 else bare["capacity_delivered_Ah"]
+        return {
+            "status": "complete",
+            "converged": True,
+            "complete": True,
+            "capacity_charged_Ah": capacity,
+            "capacity_delivered_Ah": capacity,
+            "capacity_delivered_no_resistance_Ah": reference,
+            "delivered_percent_of_no_resistance": 100 * capacity / reference,
+            "used": {
+                "loading_mAh_per_cm2": cell.loading_mAh_per_cm2,
+                "rate": rate,
+                "charge_rate": rate if charge is None else charge,
+                "hold": hold,
+                "cutoff_rate": 1 / 20,
+                "rest_hours": 1.0,
+                "lower_limit_V": 2.5,
+                "upper_limit_V": 4.2,
+                "temperature_C": 25.0,
+                "resistance_ohm": resistance,
+            },
+            "sources": {"loading_mAh_per_cm2": "stand-in"},
+        }
+
+
+def test_7_every_percentage_is_of_the_run_with_no_added_resistance_of_its_own_group(
+    home, monkeypatch
+):
+    stand = Dividing()
+    monkeypatch.setattr(cellmodel, "delivered", stand)
+    assert main(["cell-score", "--loadings", "3", "--resistances", "4"]) == 0
+    result = read(home, "cell-score-trial.json")["result"]
+    rows = result["rows"]
+    assert len(rows) == stand.calls == 3 * 2 * 2 * 2 * (4 + 1)
+    charge = {name: way["charge_rate"] for name, way in cellmodel.WAYS.items()}
+    rates = dict(cellmodel.RATES)
+    capacities = set()
+    for row in rows:
+        cell = cellmodel.Cell(loading_mAh_per_cm2=row["loading_mAh_per_cm2"])
+        args = (rates[row["rate"]], row["resistance_ohm"], row["hold"], cell, charge[row["way"]])
+        own = Dividing.capacity(*args)
+        no_added = Dividing.capacity(args[0], 0.0, *args[2:])
+        assert row["capacity_delivered_Ah"] == pytest.approx(own, rel=1e-12)
+        assert row["percent"] == pytest.approx(100 * own / no_added, rel=1e-12)
+        capacities.add(round(no_added, 9))
+    assert len(capacities) == 3 * 2 * 2 * 2  # eight groups of its own cell, way, hold and rate
 
 
 def test_7_a_trial_is_named_as_a_trial_and_holds_no_score(home, monkeypatch, capsys):

@@ -1429,6 +1429,7 @@ def main(argv: list[str] | None = None) -> int:
             "cell-score-trial" if trial else "cell-score",
             words,
             lambda: cell.grid(args.loadings, args.resistances),
+            exit_code_of=lambda result: int(result["too_many_failed"]),
         )
         return _cell_score_report(done["result"])
     return 0
