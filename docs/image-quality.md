@@ -944,10 +944,11 @@ sections' labels.
 
 ## How crack types turn into each other, and look-alikes
 
-**Not yet read.** The code and its tests are here, and no real section has been read with them: no number, share or count of this section comes from a results file. Two
-recorded runs make the readings, later and from a clean commit: `uv run errorbudget read-transitions initial cycled --seed 0` (the two held-out models, seed 0, and the
-graphics card; an estimate of 9 minutes, not a measurement: two of the three sections that `read-conditions` read in 7 minutes, with 25 readings of each tile instead of 19,
-and the look-alikes sorted once on each tile) writes `transitions.json`; `uv run errorbudget look-alikes initial cycled` (images and labels only: no model, no graphics card; an estimate of a minute) writes `look-alikes.json`.
+**Run on 20 December 2026.** The two readings were run from a clean commit, `cecb2e0`, each ending with exit code 0: `uv run errorbudget read-transitions initial cycled --seed 0`
+(step `read-transitions-20261220`; the two held-out models, seed 0, and the graphics card; the time was put beforehand at an estimate of 9 minutes, not a measurement: two of the
+three sections that `read-conditions` read in 7 minutes, with 25 readings of each tile instead of 19,
+and the look-alikes sorted once on each tile) wrote `transitions.json`; `uv run errorbudget look-alikes initial cycled` (step `look-alikes-20261220`; images and labels only: no model, no graphics card; the time was put beforehand at an estimate of a minute) wrote `look-alikes.json`.
+The two tables below are made from those files by `uv run errorbudget result-tables`; what the tables show is not yet written.
 `uv run errorbudget look-alikes initial --layout-only` prints only the number of tiles it would read, how many of their images and labels load and the size of the section's whole
 picture, and makes the one dark/bright split of that picture once to time it (the seconds go to the error output). Both commands refuse the stored section: it sets no limit
 (docs/analysis-plan.md, section 2), and nothing in this part reads its labels.
@@ -977,7 +978,461 @@ the same sorting. **The figure quoted is the total of each kind, with its four b
 quotes a total with a band taken out or names one band as the count. A reader may set specks aside by reading the bands as given; the project does not do it for them. The
 reason for bands is a trial on built pictures (blurred discs on a dark ground, noise of 5 grey levels, no crack drawn, 1,024 pixels across): of 245 to 328 dead ends the rule
 found on a picture, 100 to 135 were under 5 pixels and 193 to 261 under 20. Those figures are from built pictures, from a trial made when the bands were settled, and are given as that trial gave them (the rule on what is quoted is for the counts of
-the recorded run); the tests do not repeat it, and they say nothing about a real section. Still **not yet read**: no count of a real section exists, and no figure of one is given here.
+the recorded run); the tests do not repeat it, and they say nothing about a real section. The counts of the recorded run are in the table below; what they show is not yet written.
+
+The look-alikes of the recorded run, each kind as its total with its four size bands beneath it, for each section and over the two together:
+
+<!-- table: look-alikes, each kind and size band -->
+Look-alikes: dark features that are not labelled cracks, sorted by a rule, not checked by a person.
+A feature within 3 pixels of a labelled crack is not one. Images and labels only.
+Each kind is the total, with the four size bands of a feature (in pixels) beneath it; the bands add to the total, and none is left out.
+
+all named
+  gap between particles                                   12356 features    1135561 pixels        563902699 nm2
+    under 5 pixels                                            9 features         34 pixels            16881 nm2
+    5 to 19 pixels                                          424 features       5648 pixels          2804420 nm2
+    20 to 99 pixels                                        8010 features     468986 pixels        232883503 nm2
+    100 pixels and more                                    3913 features     660893 pixels        328197895 nm2
+  enclosed: pore or pulled-out grain, not told apart       4376 features     101809 pixels         50560452 nm2
+    under 5 pixels                                         1518 features       3349 pixels          1663134 nm2
+    5 to 19 pixels                                         1486 features      15158 pixels          7527488 nm2
+    20 to 99 pixels                                        1189 features      51739 pixels         25693470 nm2
+    100 pixels and more                                     183 features      31563 pixels         15676360 nm2
+  dead end                                                49889 features     568275 pixels        282198870 nm2
+    under 5 pixels                                        30690 features      62525 pixels         31048796 nm2
+    5 to 19 pixels                                        11820 features     118294 pixels         58741459 nm2
+    20 to 99 pixels                                        6576 features     258644 pixels        128438060 nm2
+    100 pixels and more                                     803 features     128812 pixels         63970556 nm2
+  wide enclosed dark region                                4032 features    4951736 pixels       2458631728 nm2
+    under 5 pixels                                            0 features          0 pixels                0 nm2
+    5 to 19 pixels                                            0 features          0 pixels                0 nm2
+    20 to 99 pixels                                         521 features      41197 pixels         20456984 nm2
+    100 pixels and more                                    3511 features    4910539 pixels       2438174744 nm2
+  left out: within 3 pixels of a labelled crack            7502 features   10397550 pixels
+
+initial
+  gap between particles                                    7509 features     659826 pixels        327536571 nm2
+    under 5 pixels                                            7 features         27 pixels            13403 nm2
+    5 to 19 pixels                                          297 features       3939 pixels          1955313 nm2
+    20 to 99 pixels                                        5008 features     290383 pixels        144145657 nm2
+    100 pixels and more                                    2197 features     365477 pixels        181422198 nm2
+  enclosed: pore or pulled-out grain, not told apart       2392 features      51042 pixels         25337167 nm2
+    under 5 pixels                                          810 features       1789 pixels           888057 nm2
+    5 to 19 pixels                                          817 features       8245 pixels          4092805 nm2
+    20 to 99 pixels                                         679 features      28599 pixels         14196498 nm2
+    100 pixels and more                                      86 features      12409 pixels          6159808 nm2
+  dead end                                                29619 features     325804 pixels        161728584 nm2
+    under 5 pixels                                        18108 features      36755 pixels         18245123 nm2
+    5 to 19 pixels                                         7187 features      72285 pixels         35882158 nm2
+    20 to 99 pixels                                        3893 features     151863 pixels         75384550 nm2
+    100 pixels and more                                     431 features      64901 pixels         32216753 nm2
+  wide enclosed dark region                                2669 features    3610249 pixels       1792121827 nm2
+    under 5 pixels                                            0 features          0 pixels                0 nm2
+    5 to 19 pixels                                            0 features          0 pixels                0 nm2
+    20 to 99 pixels                                         325 features      25807 pixels         12810554 nm2
+    100 pixels and more                                    2344 features    3584442 pixels       1779311274 nm2
+  left out: within 3 pixels of a labelled crack            3726 features    6613236 pixels
+
+cycled
+  gap between particles                                    4847 features     475735 pixels        236366128 nm2
+    under 5 pixels                                            2 features          7 pixels             3478 nm2
+    5 to 19 pixels                                          127 features       1709 pixels           849107 nm2
+    20 to 99 pixels                                        3002 features     178603 pixels         88737847 nm2
+    100 pixels and more                                    1716 features     295416 pixels        146775697 nm2
+  enclosed: pore or pulled-out grain, not told apart       1984 features      50767 pixels         25223284 nm2
+    under 5 pixels                                          708 features       1560 pixels           775077 nm2
+    5 to 19 pixels                                          669 features       6913 pixels          3434683 nm2
+    20 to 99 pixels                                         510 features      23140 pixels         11496972 nm2
+    100 pixels and more                                      97 features      19154 pixels          9516552 nm2
+  dead end                                                20270 features     242471 pixels        120470286 nm2
+    under 5 pixels                                        12582 features      25770 pixels         12803672 nm2
+    5 to 19 pixels                                         4633 features      46009 pixels         22859300 nm2
+    20 to 99 pixels                                        2683 features     106781 pixels         53053510 nm2
+    100 pixels and more                                     372 features      63911 pixels         31753803 nm2
+  wide enclosed dark region                                1363 features    1341487 pixels        666509901 nm2
+    under 5 pixels                                            0 features          0 pixels                0 nm2
+    5 to 19 pixels                                            0 features          0 pixels                0 nm2
+    20 to 99 pixels                                         196 features      15390 pixels          7646431 nm2
+    100 pixels and more                                    1167 features    1326097 pixels        658863470 nm2
+  left out: within 3 pixels of a labelled crack            3776 features    3784314 pixels
+<!-- end table -->
+
+The share of each crack type's pixels marked as each type, or as none, under each reading of the recorded run, with a sentence for each type:
+
+<!-- table: crack types under each reading -->
+How the types a model marks turn into each other: for each type marked at full sharpness (row), the share of its pixels marked as each type, or as none, under the reading (column), seed 0.
+A pixel marked as two classes counts in each row and each column it belongs to; none to none is not counted; a row's total is the sum of its cells.
+
+all named
+  blur-0.5
+    in_grain  in_grain  84.3% | hairline   0.8% | open   0.2% | none  14.8%
+    hairline  in_grain   0.6% | hairline  87.5% | open   0.9% | none  11.0%
+    open      in_grain   0.0% | hairline   2.0% | open  91.7% | none   6.3%
+    none      in_grain  17.6% | hairline  61.0% | open  21.3% | none   0.0%
+  blur-1
+    in_grain  in_grain  54.5% | hairline   0.9% | open   0.5% | none  44.1%
+    hairline  in_grain   3.9% | hairline  46.3% | open   3.6% | none  46.2%
+    open      in_grain   0.1% | hairline   1.0% | open  85.3% | none  13.5%
+    none      in_grain  26.1% | hairline  26.6% | open  47.3% | none   0.0%
+  blur-2
+    in_grain  in_grain  11.7% | hairline   0.7% | open   0.6% | none  87.0%
+    hairline  in_grain   1.9% | hairline   3.0% | open   4.4% | none  90.7%
+    open      in_grain   0.1% | hairline   1.1% | open  11.5% | none  87.3%
+    none      in_grain   7.5% | hairline  11.5% | open  81.0% | none   0.0%
+  noise-5
+    in_grain  in_grain  87.3% | hairline   1.2% | open   0.4% | none  11.2%
+    hairline  in_grain   0.1% | hairline  89.5% | open   1.5% | none   9.0%
+    open      in_grain   0.1% | hairline   0.9% | open  96.0% | none   3.0%
+    none      in_grain  23.0% | hairline  39.2% | open  37.8% | none   0.0%
+  noise-10
+    in_grain  in_grain  76.3% | hairline   1.9% | open   0.5% | none  21.4%
+    hairline  in_grain   0.3% | hairline  75.9% | open   1.4% | none  22.5%
+    open      in_grain   0.1% | hairline   6.5% | open  86.2% | none   7.2%
+    none      in_grain  21.5% | hairline  44.1% | open  34.5% | none   0.0%
+  noise-20
+    in_grain  in_grain  51.6% | hairline   4.1% | open   0.0% | none  44.2%
+    hairline  in_grain   1.6% | hairline  51.1% | open   1.4% | none  45.9%
+    open      in_grain   0.0% | hairline  22.8% | open  54.1% | none  23.1%
+    none      in_grain  17.3% | hairline  59.5% | open  23.1% | none   0.0%
+  low-contrast-0.25
+    in_grain  in_grain  88.8% | hairline   0.2% | open   0.0% | none  11.0%
+    hairline  in_grain   1.1% | hairline  88.6% | open   0.1% | none  10.2%
+    open      in_grain   0.1% | hairline   3.9% | open  86.7% | none   9.3%
+    none      in_grain  32.6% | hairline  51.3% | open  16.2% | none   0.0%
+  low-contrast-0.5
+    in_grain  in_grain  35.4% | hairline   1.2% | open   0.1% | none  63.3%
+    hairline  in_grain  12.1% | hairline  20.6% | open   0.1% | none  67.2%
+    open      in_grain   3.7% | hairline   5.4% | open  15.3% | none  75.5%
+    none      in_grain  64.6% | hairline  28.9% | open   6.5% | none   0.0%
+  low-contrast-0.75
+    in_grain  in_grain   9.1% | hairline   0.0% | open   0.0% | none  90.9%
+    hairline  in_grain   2.2% | hairline   0.7% | open   0.0% | none  97.1%
+    open      in_grain   1.8% | hairline   0.0% | open   0.1% | none  98.1%
+    none      in_grain  89.0% | hairline   4.0% | open   7.0% | none   0.0%
+  streaks-10
+    in_grain  in_grain  96.7% | hairline   0.1% | open   0.0% | none   3.1%
+    hairline  in_grain   0.0% | hairline  96.3% | open   0.7% | none   2.9%
+    open      in_grain   0.0% | hairline   0.4% | open  96.5% | none   3.1%
+    none      in_grain  33.3% | hairline  42.2% | open  24.5% | none   0.0%
+  streaks-20
+    in_grain  in_grain  93.6% | hairline   0.4% | open   0.0% | none   5.9%
+    hairline  in_grain   0.0% | hairline  93.2% | open   1.0% | none   5.7%
+    open      in_grain   0.0% | hairline   0.4% | open  93.8% | none   5.8%
+    none      in_grain  35.2% | hairline  41.2% | open  23.6% | none   0.0%
+  streaks-40
+    in_grain  in_grain  88.1% | hairline   0.7% | open   0.0% | none  11.2%
+    hairline  in_grain   0.1% | hairline  87.2% | open   1.6% | none  11.0%
+    open      in_grain   0.1% | hairline   0.3% | open  89.2% | none  10.4%
+    none      in_grain  37.1% | hairline  39.4% | open  23.5% | none   0.0%
+  stripes-5
+    in_grain  in_grain  96.3% | hairline   0.2% | open   0.0% | none   3.5%
+    hairline  in_grain   0.1% | hairline  95.7% | open   0.6% | none   3.7%
+    open      in_grain   0.0% | hairline   0.7% | open  95.9% | none   3.4%
+    none      in_grain  28.3% | hairline  49.3% | open  22.4% | none   0.0%
+  stripes-10
+    in_grain  in_grain  93.5% | hairline   0.2% | open   0.0% | none   6.2%
+    hairline  in_grain   0.2% | hairline  91.4% | open   0.7% | none   7.7%
+    open      in_grain   0.1% | hairline   0.9% | open  92.3% | none   6.7%
+    none      in_grain  30.3% | hairline  48.2% | open  21.5% | none   0.0%
+  stripes-20
+    in_grain  in_grain  87.7% | hairline   0.5% | open   0.0% | none  11.8%
+    hairline  in_grain   1.5% | hairline  80.0% | open   1.0% | none  17.6%
+    open      in_grain   0.2% | hairline   1.4% | open  85.2% | none  13.2%
+    none      in_grain  36.1% | hairline  44.1% | open  19.8% | none   0.0%
+  coarsen-45+noise-10
+    in_grain  in_grain  39.9% | hairline   2.4% | open   0.4% | none  57.3%
+    hairline  in_grain   1.5% | hairline  48.3% | open   0.6% | none  49.5%
+    open      in_grain   0.3% | hairline   5.7% | open  71.9% | none  22.1%
+    none      in_grain  12.2% | hairline  64.9% | open  22.9% | none   0.0%
+  coarsen-45+blur-1
+    in_grain  in_grain   6.5% | hairline   0.3% | open   0.5% | none  92.6%
+    hairline  in_grain   1.1% | hairline   1.4% | open   3.6% | none  93.9%
+    open      in_grain   0.0% | hairline   0.4% | open   8.5% | none  91.0%
+    none      in_grain   3.7% | hairline   7.7% | open  88.6% | none   0.0%
+  streaks-20+noise-10
+    in_grain  in_grain  76.7% | hairline   2.2% | open   0.4% | none  20.8%
+    hairline  in_grain   0.3% | hairline  74.5% | open   1.7% | none  23.5%
+    open      in_grain   0.1% | hairline   4.7% | open  87.3% | none   8.0%
+    none      in_grain  23.4% | hairline  41.9% | open  34.7% | none   0.0%
+  coarsen-32
+    in_grain  in_grain  64.7% | hairline   0.9% | open   0.5% | none  34.0%
+    hairline  in_grain   2.8% | hairline  66.6% | open   2.2% | none  28.4%
+    open      in_grain   0.2% | hairline   1.8% | open  87.1% | none  10.8%
+    none      in_grain  22.6% | hairline  43.8% | open  33.6% | none   0.0%
+  coarsen-45
+    in_grain  in_grain  51.0% | hairline   0.8% | open   0.4% | none  47.8%
+    hairline  in_grain   3.8% | hairline  42.8% | open   3.1% | none  50.3%
+    open      in_grain   0.3% | hairline   1.0% | open  82.1% | none  16.6%
+    none      in_grain  25.0% | hairline  27.2% | open  47.8% | none   0.0%
+  coarsen-64
+    in_grain  in_grain  31.6% | hairline   0.5% | open   0.4% | none  67.5%
+    hairline  in_grain   2.9% | hairline  14.2% | open   3.0% | none  79.9%
+    open      in_grain   0.3% | hairline   1.2% | open  54.6% | none  43.9%
+    none      in_grain  29.1% | hairline  16.5% | open  54.4% | none   0.0%
+  coarsen-90
+    in_grain  in_grain  11.6% | hairline   0.4% | open   0.4% | none  87.6%
+    hairline  in_grain   1.4% | hairline   2.8% | open   1.9% | none  93.8%
+    open      in_grain   0.3% | hairline   1.3% | open   8.4% | none  90.0%
+    none      in_grain  13.4% | hairline  15.6% | open  71.0% | none   0.0%
+  coarsen-128
+    in_grain  in_grain   2.7% | hairline   0.2% | open   0.3% | none  96.9%
+    hairline  in_grain   0.7% | hairline   1.1% | open   1.1% | none  97.2%
+    open      in_grain   0.1% | hairline   0.5% | open   4.0% | none  95.5%
+    none      in_grain   3.0% | hairline   3.8% | open  93.2% | none   0.0%
+  coarsen-180
+    in_grain  in_grain   0.6% | hairline   0.0% | open   0.3% | none  99.1%
+    hairline  in_grain   0.2% | hairline   0.2% | open   0.7% | none  98.9%
+    open      in_grain   0.2% | hairline   0.2% | open   1.5% | none  98.1%
+    none      in_grain   3.2% | hairline   5.9% | open  91.0% | none   0.0%
+
+initial
+  blur-0.5
+    in_grain  in_grain  90.9% | hairline   0.8% | open   0.0% | none   8.2%
+    hairline  in_grain   0.8% | hairline  89.9% | open   0.0% | none   9.3%
+    open      in_grain   0.1% | hairline   9.9% | open  76.8% | none  13.2%
+    none      in_grain  20.4% | hairline  78.4% | open   1.2% | none   0.0%
+  blur-1
+    in_grain  in_grain  70.2% | hairline   0.2% | open   0.1% | none  29.4%
+    hairline  in_grain   5.4% | hairline  45.5% | open   1.6% | none  47.5%
+    open      in_grain   0.6% | hairline   5.5% | open  85.1% | none   8.8%
+    none      in_grain  35.7% | hairline  37.7% | open  26.6% | none   0.0%
+  blur-2
+    in_grain  in_grain  21.8% | hairline   0.3% | open   1.4% | none  76.6%
+    hairline  in_grain   2.6% | hairline   3.3% | open   6.2% | none  87.8%
+    open      in_grain   0.4% | hairline   0.3% | open  78.9% | none  20.4%
+    none      in_grain   7.3% | hairline  10.6% | open  82.1% | none   0.0%
+  noise-5
+    in_grain  in_grain  77.9% | hairline   1.7% | open   0.0% | none  20.4%
+    hairline  in_grain   0.1% | hairline  88.5% | open   0.7% | none  10.8%
+    open      in_grain   0.0% | hairline   1.3% | open  94.6% | none   4.1%
+    none      in_grain   9.6% | hairline  71.1% | open  19.3% | none   0.0%
+  noise-10
+    in_grain  in_grain  64.9% | hairline   2.1% | open   0.0% | none  32.9%
+    hairline  in_grain   0.4% | hairline  69.3% | open   1.7% | none  28.6%
+    open      in_grain   0.0% | hairline   1.5% | open  89.4% | none   9.1%
+    none      in_grain  12.8% | hairline  55.7% | open  31.6% | none   0.0%
+  noise-20
+    in_grain  in_grain  42.2% | hairline   2.2% | open   0.0% | none  55.7%
+    hairline  in_grain   2.3% | hairline  36.3% | open   2.0% | none  59.5%
+    open      in_grain   0.0% | hairline   4.5% | open  71.8% | none  23.6%
+    none      in_grain  21.1% | hairline  35.6% | open  43.4% | none   0.0%
+  low-contrast-0.25
+    in_grain  in_grain  95.5% | hairline   0.1% | open   0.0% | none   4.5%
+    hairline  in_grain   1.4% | hairline  87.0% | open   0.1% | none  11.4%
+    open      in_grain   0.4% | hairline   7.2% | open  85.7% | none   6.8%
+    none      in_grain  32.8% | hairline  57.5% | open   9.7% | none   0.0%
+  low-contrast-0.5
+    in_grain  in_grain  79.4% | hairline   0.1% | open   0.0% | none  20.5%
+    hairline  in_grain  17.0% | hairline  23.3% | open   0.1% | none  59.5%
+    open      in_grain  27.1% | hairline   8.5% | open  30.8% | none  33.6%
+    none      in_grain  69.5% | hairline  23.4% | open   7.1% | none   0.0%
+  low-contrast-0.75
+    in_grain  in_grain  23.0% | hairline   0.0% | open   0.0% | none  77.0%
+    hairline  in_grain   3.1% | hairline   1.0% | open   0.0% | none  95.9%
+    open      in_grain  15.4% | hairline   0.0% | open   1.2% | none  83.3%
+    none      in_grain  89.0% | hairline   4.0% | open   7.0% | none   0.0%
+  streaks-10
+    in_grain  in_grain  94.8% | hairline   0.2% | open   0.0% | none   5.1%
+    hairline  in_grain   0.0% | hairline  96.1% | open   0.4% | none   3.5%
+    open      in_grain   0.0% | hairline   0.9% | open  95.0% | none   4.1%
+    none      in_grain  20.5% | hairline  71.9% | open   7.6% | none   0.0%
+  streaks-20
+    in_grain  in_grain  90.0% | hairline   0.4% | open   0.0% | none   9.6%
+    hairline  in_grain   0.1% | hairline  92.8% | open   0.5% | none   6.7%
+    open      in_grain   0.0% | hairline   0.5% | open  89.6% | none   9.9%
+    none      in_grain  21.5% | hairline  70.9% | open   7.5% | none   0.0%
+  streaks-40
+    in_grain  in_grain  81.0% | hairline   0.9% | open   0.0% | none  18.2%
+    hairline  in_grain   0.1% | hairline  86.5% | open   0.7% | none  12.7%
+    open      in_grain   0.1% | hairline   0.3% | open  75.1% | none  24.5%
+    none      in_grain  23.1% | hairline  70.6% | open   6.3% | none   0.0%
+  stripes-5
+    in_grain  in_grain  95.5% | hairline   0.3% | open   0.0% | none   4.2%
+    hairline  in_grain   0.1% | hairline  95.6% | open   0.4% | none   4.0%
+    open      in_grain   0.0% | hairline   1.7% | open  94.8% | none   3.5%
+    none      in_grain  22.7% | hairline  70.7% | open   6.6% | none   0.0%
+  stripes-10
+    in_grain  in_grain  92.4% | hairline   0.3% | open   0.0% | none   7.4%
+    hairline  in_grain   0.3% | hairline  90.9% | open   0.5% | none   8.3%
+    open      in_grain   0.0% | hairline   1.9% | open  87.5% | none  10.6%
+    none      in_grain  24.9% | hairline  68.2% | open   6.9% | none   0.0%
+  stripes-20
+    in_grain  in_grain  85.5% | hairline   0.4% | open   0.0% | none  14.1%
+    hairline  in_grain   1.8% | hairline  78.0% | open   0.6% | none  19.6%
+    open      in_grain   0.0% | hairline   3.3% | open  72.5% | none  24.2%
+    none      in_grain  32.0% | hairline  63.4% | open   4.6% | none   0.0%
+  coarsen-45+noise-10
+    in_grain  in_grain  45.8% | hairline   1.6% | open   0.0% | none  52.6%
+    hairline  in_grain   2.2% | hairline  42.0% | open   0.4% | none  55.4%
+    open      in_grain   2.2% | hairline  12.5% | open  55.3% | none  29.9%
+    none      in_grain  15.2% | hairline  79.8% | open   5.0% | none   0.0%
+  coarsen-45+blur-1
+    in_grain  in_grain  13.4% | hairline   0.1% | open   1.4% | none  85.1%
+    hairline  in_grain   1.6% | hairline   1.8% | open   5.1% | none  91.5%
+    open      in_grain   0.4% | hairline   0.0% | open  71.2% | none  28.4%
+    none      in_grain   3.4% | hairline   7.0% | open  89.6% | none   0.0%
+  streaks-20+noise-10
+    in_grain  in_grain  63.3% | hairline   2.4% | open   0.0% | none  34.4%
+    hairline  in_grain   0.4% | hairline  67.8% | open   1.8% | none  30.1%
+    open      in_grain   0.0% | hairline   1.0% | open  87.9% | none  11.1%
+    none      in_grain  14.3% | hairline  50.5% | open  35.3% | none   0.0%
+  coarsen-32
+    in_grain  in_grain  77.9% | hairline   0.5% | open   0.0% | none  21.5%
+    hairline  in_grain   3.9% | hairline  68.4% | open   0.8% | none  27.0%
+    open      in_grain   1.4% | hairline  10.0% | open  79.0% | none   9.6%
+    none      in_grain  29.1% | hairline  59.0% | open  11.9% | none   0.0%
+  coarsen-45
+    in_grain  in_grain  65.1% | hairline   0.2% | open   0.0% | none  34.7%
+    hairline  in_grain   5.3% | hairline  41.0% | open   1.4% | none  52.3%
+    open      in_grain   2.1% | hairline   4.5% | open  82.1% | none  11.3%
+    none      in_grain  32.8% | hairline  37.3% | open  29.8% | none   0.0%
+  coarsen-64
+    in_grain  in_grain  40.6% | hairline   0.2% | open   0.5% | none  58.8%
+    hairline  in_grain   4.1% | hairline   9.3% | open   2.9% | none  83.7%
+    open      in_grain   2.3% | hairline   0.9% | open  74.9% | none  21.8%
+    none      in_grain  32.4% | hairline  19.0% | open  48.6% | none   0.0%
+  coarsen-90
+    in_grain  in_grain  19.8% | hairline   0.1% | open   1.0% | none  79.1%
+    hairline  in_grain   2.0% | hairline   2.8% | open   2.7% | none  92.4%
+    open      in_grain   2.5% | hairline   0.7% | open  57.4% | none  39.3%
+    none      in_grain  12.0% | hairline  13.5% | open  74.5% | none   0.0%
+  coarsen-128
+    in_grain  in_grain   6.1% | hairline   0.1% | open   0.8% | none  93.0%
+    hairline  in_grain   0.9% | hairline   1.4% | open   1.6% | none  96.0%
+    open      in_grain   0.7% | hairline   2.3% | open  34.6% | none  62.4%
+    none      in_grain   2.8% | hairline   3.1% | open  94.1% | none   0.0%
+  coarsen-180
+    in_grain  in_grain   1.4% | hairline   0.0% | open   0.9% | none  97.7%
+    hairline  in_grain   0.2% | hairline   0.3% | open   1.0% | none  98.5%
+    open      in_grain   1.4% | hairline   1.5% | open  13.4% | none  83.8%
+    none      in_grain   2.9% | hairline   5.4% | open  91.6% | none   0.0%
+
+cycled
+  blur-0.5
+    in_grain  in_grain  79.9% | hairline   0.7% | open   0.3% | none  19.1%
+    hairline  in_grain   0.2% | hairline  81.9% | open   2.8% | none  15.1%
+    open      in_grain   0.0% | hairline   1.0% | open  93.6% | none   5.4%
+    none      in_grain  10.9% | hairline  19.8% | open  69.3% | none   0.0%
+  blur-1
+    in_grain  in_grain  44.3% | hairline   1.3% | open   0.8% | none  53.6%
+    hairline  in_grain   0.2% | hairline  48.1% | open   8.4% | none  43.2%
+    open      in_grain   0.0% | hairline   0.4% | open  85.3% | none  14.2%
+    none      in_grain   8.9% | hairline   6.6% | open  84.5% | none   0.0%
+  blur-2
+    in_grain  in_grain   5.2% | hairline   1.0% | open   0.1% | none  93.8%
+    hairline  in_grain   0.0% | hairline   2.4% | open   0.0% | none  97.6%
+    open      in_grain   0.0% | hairline   1.3% | open   2.8% | none  96.0%
+    none      in_grain  16.5% | hairline  47.8% | open  35.7% | none   0.0%
+  noise-5
+    in_grain  in_grain  93.4% | hairline   0.8% | open   0.6% | none   5.2%
+    hairline  in_grain   0.1% | hairline  91.7% | open   3.3% | none   4.9%
+    open      in_grain   0.1% | hairline   0.8% | open  96.2% | none   2.8%
+    none      in_grain  30.0% | hairline  22.7% | open  47.3% | none   0.0%
+  noise-10
+    in_grain  in_grain  83.7% | hairline   1.7% | open   0.8% | none  13.9%
+    hairline  in_grain   0.1% | hairline  91.2% | open   0.6% | none   8.0%
+    open      in_grain   0.1% | hairline   7.1% | open  85.8% | none   7.0%
+    none      in_grain  26.2% | hairline  37.8% | open  36.1% | none   0.0%
+  noise-20
+    in_grain  in_grain  57.8% | hairline   5.4% | open   0.1% | none  36.8%
+    hairline  in_grain   0.1% | hairline  85.9% | open   0.0% | none  14.0%
+    open      in_grain   0.0% | hairline  25.2% | open  51.8% | none  23.0%
+    none      in_grain  14.8% | hairline  75.8% | open   9.4% | none   0.0%
+  low-contrast-0.25
+    in_grain  in_grain  84.4% | hairline   0.3% | open   0.0% | none  15.3%
+    hairline  in_grain   0.2% | hairline  92.2% | open   0.2% | none   7.4%
+    open      in_grain   0.1% | hairline   3.4% | open  86.8% | none   9.7%
+    none      in_grain  32.1% | hairline  41.0% | open  26.9% | none   0.0%
+  low-contrast-0.5
+    in_grain  in_grain   6.7% | hairline   2.0% | open   0.2% | none  91.2%
+    hairline  in_grain   0.7% | hairline  14.1% | open   0.0% | none  85.2%
+    open      in_grain   0.7% | hairline   5.0% | open  13.3% | none  81.0%
+    none      in_grain  22.2% | hairline  77.1% | open   0.7% | none   0.0%
+  low-contrast-0.75
+    in_grain  in_grain   0.0% | hairline   0.0% | open   0.0% | none 100.0%
+    hairline  in_grain   0.0% | hairline   0.0% | open   0.0% | none 100.0%
+    open      in_grain   0.0% | hairline   0.0% | open   0.0% | none 100.0%
+    none      in_grain    n/a | hairline    n/a | open    n/a | none    n/a
+  streaks-10
+    in_grain  in_grain  98.0% | hairline   0.1% | open   0.0% | none   1.9%
+    hairline  in_grain   0.0% | hairline  96.7% | open   1.6% | none   1.8%
+    open      in_grain   0.0% | hairline   0.4% | open  96.7% | none   2.9%
+    none      in_grain  40.0% | hairline  26.8% | open  33.2% | none   0.0%
+  streaks-20
+    in_grain  in_grain  96.0% | hairline   0.4% | open   0.0% | none   3.5%
+    hairline  in_grain   0.0% | hairline  94.2% | open   2.2% | none   3.6%
+    open      in_grain   0.0% | hairline   0.3% | open  94.4% | none   5.2%
+    none      in_grain  42.0% | hairline  26.5% | open  31.6% | none   0.0%
+  streaks-40
+    in_grain  in_grain  92.8% | hairline   0.5% | open   0.1% | none   6.6%
+    hairline  in_grain   0.1% | hairline  89.0% | open   3.7% | none   7.2%
+    open      in_grain   0.1% | hairline   0.3% | open  91.1% | none   8.5%
+    none      in_grain  43.4% | hairline  25.2% | open  31.4% | none   0.0%
+  stripes-5
+    in_grain  in_grain  96.8% | hairline   0.1% | open   0.0% | none   3.1%
+    hairline  in_grain   0.0% | hairline  95.8% | open   1.1% | none   3.0%
+    open      in_grain   0.0% | hairline   0.6% | open  96.1% | none   3.3%
+    none      in_grain  33.7% | hairline  28.8% | open  37.5% | none   0.0%
+  stripes-10
+    in_grain  in_grain  94.2% | hairline   0.2% | open   0.0% | none   5.5%
+    hairline  in_grain   0.1% | hairline  92.3% | open   1.2% | none   6.3%
+    open      in_grain   0.1% | hairline   0.8% | open  93.0% | none   6.2%
+    none      in_grain  35.4% | hairline  29.4% | open  35.2% | none   0.0%
+  stripes-20
+    in_grain  in_grain  89.1% | hairline   0.5% | open   0.1% | none  10.4%
+    hairline  in_grain   0.8% | hairline  84.6% | open   1.7% | none  12.9%
+    open      in_grain   0.2% | hairline   1.2% | open  86.8% | none  11.8%
+    none      in_grain  39.4% | hairline  28.7% | open  31.9% | none   0.0%
+  coarsen-45+noise-10
+    in_grain  in_grain  36.1% | hairline   3.0% | open   0.6% | none  60.3%
+    hairline  in_grain   0.0% | hairline  63.1% | open   1.0% | none  35.8%
+    open      in_grain   0.0% | hairline   4.8% | open  74.1% | none  21.1%
+    none      in_grain   6.0% | hairline  34.2% | open  59.8% | none   0.0%
+  coarsen-45+blur-1
+    in_grain  in_grain   2.0% | hairline   0.5% | open   0.0% | none  97.5%
+    hairline  in_grain   0.0% | hairline   0.5% | open   0.0% | none  99.5%
+    open      in_grain   0.0% | hairline   0.5% | open   0.3% | none  99.2%
+    none      in_grain  27.3% | hairline  70.8% | open   1.9% | none   0.0%
+  streaks-20+noise-10
+    in_grain  in_grain  85.4% | hairline   2.0% | open   0.6% | none  12.0%
+    hairline  in_grain   0.2% | hairline  90.3% | open   1.5% | none   8.0%
+    open      in_grain   0.1% | hairline   5.2% | open  87.2% | none   7.6%
+    none      in_grain  28.9% | hairline  36.8% | open  34.4% | none   0.0%
+  coarsen-32
+    in_grain  in_grain  56.0% | hairline   1.1% | open   0.8% | none  42.1%
+    hairline  in_grain   0.2% | hairline  62.6% | open   5.6% | none  31.5%
+    open      in_grain   0.1% | hairline   0.7% | open  88.2% | none  11.0%
+    none      in_grain   8.6% | hairline  11.4% | open  80.1% | none   0.0%
+  coarsen-45
+    in_grain  in_grain  41.8% | hairline   1.1% | open   0.7% | none  56.4%
+    hairline  in_grain   0.2% | hairline  46.9% | open   7.2% | none  45.8%
+    open      in_grain   0.1% | hairline   0.6% | open  82.0% | none  17.3%
+    none      in_grain  10.2% | hairline   8.2% | open  81.6% | none   0.0%
+  coarsen-64
+    in_grain  in_grain  25.7% | hairline   0.7% | open   0.3% | none  73.3%
+    hairline  in_grain   0.0% | hairline  25.7% | open   3.1% | none  71.2%
+    open      in_grain   0.0% | hairline   1.2% | open  52.0% | none  46.8%
+    none      in_grain  20.8% | hairline  10.5% | open  68.7% | none   0.0%
+  coarsen-90
+    in_grain  in_grain   6.3% | hairline   0.6% | open   0.0% | none  93.1%
+    hairline  in_grain   0.1% | hairline   2.8% | open   0.0% | none  97.2%
+    open      in_grain   0.0% | hairline   1.4% | open   2.1% | none  96.6%
+    none      in_grain  42.0% | hairline  56.2% | open   1.7% | none   0.0%
+  coarsen-128
+    in_grain  in_grain   0.4% | hairline   0.2% | open   0.0% | none  99.4%
+    hairline  in_grain   0.0% | hairline   0.2% | open   0.0% | none  99.8%
+    open      in_grain   0.0% | hairline   0.2% | open   0.0% | none  99.8%
+    none      in_grain  23.8% | hairline  76.2% | open   0.0% | none   0.0%
+  coarsen-180
+    in_grain  in_grain   0.0% | hairline   0.0% | open   0.0% | none 100.0%
+    hairline  in_grain   0.0% | hairline   0.0% | open   0.0% | none 100.0%
+    open      in_grain   0.0% | hairline   0.0% | open   0.0% | none 100.0%
+    none      in_grain  37.1% | hairline  62.9% | open   0.0% | none   0.0%
+
+In-grain: the largest move into another type is to hairline, 4.1% of the pixels marked in-grain at full sharpness, under `noise-20`.
+Hairline: the largest move into another type is to in-grain, 12.1% of the pixels marked hairline at full sharpness, under `low-contrast-0.5`.
+Open: the largest move into another type is to hairline, 22.8% of the pixels marked open at full sharpness, under `noise-20`.
+<!-- end table -->
 
 **One dark/bright split for each section.** The split (`checks.solid_and_thin`, the bright solid and the narrow dark places in it) is made once, on the section's whole
 picture, as `checks.depth` and `checks.evenness` make it elsewhere in the project, and each tile's own box is cut out of it. The features are found and sorted on that picture,
