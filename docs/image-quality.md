@@ -3,7 +3,8 @@
 Study 1 asks when an image is too coarse to measure cracks. This page says how coarser pixels are
 made here, which choices were fixed before any result, and what the first piece can and cannot show.
 **One result is reported on this page: Prediction 2 is not met, see "Result of Prediction 2" below.** Every number will come from a recorded run, with its commit,
-command, times, exit code and output hash, and none is copied here by hand.
+command, times, exit code and output hash. The tables in "Result of Prediction 2" were written into the page from a script's output and checked
+cell by cell against the results files; a command that writes these tables is to follow.
 
 ## What is done, and what is not
 
@@ -123,7 +124,8 @@ score is over their totals), with the trained models in `results/models/`. It wr
 through the results-file writer (commit, command, times, exit code, hash of the output) and prints, per crack
 type, the ratios of length and area to full sharpness at each pixel size, each quantity's limit, and whether
 Prediction 2 is met. It is run once, from a clean commit, after the models are trained; a run cut short is not a
-result. No number from it is written on this page by hand.
+result. The tables in "Result of Prediction 2" were written into the page from a script's output and checked cell
+by cell against the results files; a command that writes these tables is to follow.
 
 ## Other ways an image falls short
 
@@ -193,7 +195,7 @@ result smaller and not rounded), and the second step works on the coarsened grid
 is a blur of one 45 nm pixel, about two pixels of the original grid (22.3 nm each), not one. Coarsening to a size needs the image's own
 pixel size, passed as `nm_per_px`.
 
-A section is read under these conditions by `uv run errorbudget read-conditions <section> [<section> ...] --seed <n>` (written, not run: the command has not been run on any section, and no model has read a degraded image). Each named section is read by its own held-out model, the same file and the same 0.5 cut-off as above, on the same tiles that do not overlap. Every tile is read once at full sharpness and once under each of the 18 conditions of the list, made by `degrade.apply`; a condition that makes the pixels larger (the first two pairs) is enlarged back to the tile's own grid, by the enlarging fixed above, before the model reads it, and count, length and area of each crack class are measured as for Prediction 2, in nanometres of the section's own pixel. The noise and the stripes of a tile are drawn from a seed made from the command's seed and the tile's section and number alone, so the same seed gives the same result whichever other tiles or sections are read with it; the seed has no default and is written into the result. For each condition, class and measure the result holds the total over the tiles, its ratio to full sharpness and whether that ratio lies within 0.75 to 1.25 (a ratio on the edge holds, nothing is rounded, and a zero total at full sharpness gives no ratio and does not hold), also for the named sections added together, and for each section the share of pixels each step cut off at black or white, taken from `degrade`'s own count. It derives no limit, ranks no condition, and no result of it is reported on this page. It writes `results/conditions-read.json` through the results-file writer.
+A section is read under these conditions by `uv run errorbudget read-conditions <section> [<section> ...] --seed <n>` (run once, on 20 December 2026 at commit `63c82d8`, on the initial, cycled and stored sections with seed 0: `results/conditions-read.json`, run record `results/runs/read-conditions-all.run.json`; its result is not yet reported on any page). Each named section is read by its own held-out model, the same file and the same 0.5 cut-off as above, on the same tiles that do not overlap. Every tile is read once at full sharpness and once under each of the 18 conditions of the list, made by `degrade.apply`; a condition that makes the pixels larger (the first two pairs) is enlarged back to the tile's own grid, by the enlarging fixed above, before the model reads it, and count, length and area of each crack class are measured as for Prediction 2, in nanometres of the section's own pixel. The noise and the stripes of a tile are drawn from a seed made from the command's seed and the tile's section and number alone, so the same seed gives the same result whichever other tiles or sections are read with it; the seed has no default and is written into the result. For each condition, class and measure the result holds the total over the tiles, its ratio to full sharpness and whether that ratio lies within 0.75 to 1.25 (a ratio on the edge holds, nothing is rounded, and a zero total at full sharpness gives no ratio and does not hold), also for the named sections added together, and for each section the share of pixels each step cut off at black or white, taken from `degrade`'s own count. It derives no limit, ranks no condition, and no result of it is reported on this page. It writes `results/conditions-read.json` through the results-file writer.
 
 ### What this does and does not show
 
@@ -212,6 +214,13 @@ after three times the length; no pixel is clipped on mid-grey, and the share cli
 the list of conditions is the same every time, every name is unique and every entry can be applied. See [`checks.md`](checks.md).
 
 ## Result of Prediction 2
+
+Note (20 December 2026): the length measurement used for this result loses the length of some diagonal cracks
+(see the row on crack length in [`checks.md`](checks.md)). Its size was measured on these sections on 20 December: a
+corrected length gives a total crack length 1.001 times this one in each of the three sections' labels
+(`results/length-check.json`), and the same reading made with the corrected length gives every ratio within 0.002
+of those below, the same limits and the same verdict (`results/coarsen-read-length-2026-12-20.json`, run record
+`results/runs/coarsen-read-length-20261220.run.json`). The result of 19 December stands as scored.
 
 **Prediction 2 is not met: no crack type passes, and two of the three were needed.** Scored on averaging, on
 a model's reading of coarsened images, over the three sections, by the rule fixed above (0 of 3 types pass).

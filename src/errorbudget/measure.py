@@ -71,7 +71,8 @@ Limits of "2026-12-20", all measured on drawn shapes:
   of 1,000 bands beyond 25%). `skeletonize` and `lee` are both short on them, so the screen does
   not fire. In the suite's own 1,000 seeded bands (30 to 45 px long, 4.5 to 6 px wide, angles over
   0 to 180 degrees) the worst reads 25.7% short and 2 are beyond 25%; "2026-12-18" reads 16
-  beyond 25%, the worst 59% short.
+  beyond 25%, the worst 59% short. The same short, wide bands can also read up to 18% long, under
+  both names.
 - On fields of very small blobs (a few pixels across) its total is above the earlier one, because
   the earlier skeleton of a blob that changes is often a single pixel (4 in 10 on 60 of the
   fields): 0.6% above at the median and 3.2% at the largest on 300 fields of smoothed noise

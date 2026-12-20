@@ -72,7 +72,7 @@ Capacity delivered, in Ah, ran on 20 December 2026 (`tests/test_cell.py` runs th
 | Charged at the discharge's own rate, held to C/20 | 3.4457 | 3.4121 | 1.0% |
 | Charged at the discharge's own rate, no hold | 3.4337 | 3.1588 | 8.0% |
 
-The model loses about 1% between the rates, not about 2%, when both discharges follow the same charge. The last
+The model loses about 1% between the rates when both discharges follow the same charge. The last
 row loses 8% because a charge at C/3 stops at the voltage limit sooner than one at C/15, so the C/3 discharge
 starts from a less full cell: that is the effect of the charge, not of the discharge. Whether the charge follows
 the discharge rate is therefore left to the piece that fixes the protocol before any scoring.
