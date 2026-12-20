@@ -694,10 +694,11 @@ def section(heading=HEADING):
 def test_the_page_section_says_not_yet_read_until_the_recorded_run_exists():
     text = " ".join(section().split())
     results = Path(paths.RESULTS) / MINE
-    if not results.is_file():
-        assert "**Not yet read.**" in text
+    if "**Not yet read.**" in text:  # before the run: no table on the page
         assert "<!-- table:" not in section()
         return
+    if not results.is_file():  # a copy without the results files (the page names the run)
+        pytest.skip("the recorded run is not here")
     expected = shifted.markdown(
         read_file(results)
     )  # once the run exists, the tables are held equal
@@ -719,7 +720,7 @@ def test_the_page_section_says_what_is_read_and_what_is_not():
     assert "shifted-verdicts-initial-cycled.json" in text
     for name in ("section-verdicts-k0-log-t-initial-cycled-stored.json", "p3-verdicts-k0"):
         assert name in text
-    if not (Path(paths.RESULTS) / MINE).is_file():
+    if "**Not yet read.**" in text:
         assert "no figure of a real section" in text
 
 
@@ -745,4 +746,6 @@ def test_the_page_names_the_one_recorded_run_and_it_reproduced_the_recorded_verd
     text = " ".join(section().split())
     assert "**Not yet read.**" not in text
     assert "commit `9a54423`, step `shifted-verdicts-20261221`" in text
-    assert "reproduce the recorded verdicts" in text
+    start, end = record["start"][11:19], record["end"][11:19]
+    assert f"from {start} to {end} (laptop time), exit code 0" in text
+    assert "its rows with the published labels as they are reproduce the recorded verdicts" in text
