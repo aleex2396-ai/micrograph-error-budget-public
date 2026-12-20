@@ -748,7 +748,7 @@ def two(value: float) -> str:
     return _rounded(value, 2)
 
 
-def _cell(entry: dict) -> str:
+def _mark(entry: dict) -> str:
     """A ratio as a table shows it: n/a for none, a star after one outside the band."""
     if entry["ratio"] is None:
         return "n/a"
@@ -790,7 +790,7 @@ def conditions_over(found: dict, sections: Sequence[str]) -> dict:
 
 
 def _ratio_cells(ratios: dict) -> list[str]:
-    return [_cell(ratios[crack][m]) for crack in cracks.CLASSES for m in MEASURES]
+    return [_mark(ratios[crack][m]) for crack in cracks.CLASSES for m in MEASURES]
 
 
 def _share(shares: Sequence[float]) -> str:

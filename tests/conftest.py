@@ -67,7 +67,7 @@ def snapshot(folder) -> dict[str, Entry] | None:
         for entry in entries:
             key = "/".join((*parents, entry.name))
             try:
-                if entry.is_dir(follow_symlinks=False):
+                if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
                     found[key] = ("dir",)
                     walk(entry.path, (*parents, entry.name), sealed or entry.name in NEVER_OPENED)
                     continue

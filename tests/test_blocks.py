@@ -21,7 +21,14 @@ from skimage.draw import line
 from errorbudget import blocks, checks, cracks, paths
 from errorbudget.blocks import Block, label_picture, layout, marks_picture, measure_blocks, spread
 from errorbudget.cracks import CLASSES, TILE, Tile
-from errorbudget.measure import DEFAULT_LENGTH, LENGTHS, measure, skeleton, skeleton_length
+from errorbudget.measure import (
+    DEFAULT_LENGTH,
+    DIAGONAL_STEP,
+    LENGTHS,
+    measure,
+    skeleton,
+    skeleton_length,
+)
 from errorbudget.paths import DATA
 
 
@@ -236,6 +243,23 @@ def test_a_crack_with_equal_parts_goes_to_the_left_block_then_the_upper_whatever
     assert [b["classes"][CLASSES[0]]["count"] for b in found["blocks"]] == [1, 0, 0, 0]
 
 
+@pytest.mark.parametrize("name", LENGTHS)
+def test_two_pixels_touching_at_a_corner_are_one_crack_in_the_left_block_and_the_step_is_the_uppers(
+    name,
+):
+    # Pixels (99, 100) and (100, 99) touch at a corner and lie in two of four blocks of 100 by 100
+    # pixels, one pixel each: equal parts, so the crack is counted in the left block, the lower
+    # left, which is the third of the four (upper left, upper right, lower left, lower right). The
+    # one diagonal step between them belongs to the block holding its upper end, the upper right.
+    plane = np.zeros((200, 200), dtype=bool)
+    plane[99, 100] = plane[100, 99] = True
+    found = measure_blocks(picture_of(plane), tiling(200, 200, 100, 100), 1.0, length=name)
+    per = [b["classes"][CLASSES[0]] for b in found["blocks"]]
+    assert [p["length_nm"] for p in per] == [0, DIAGONAL_STEP, 0, 0]
+    assert [p["count"] for p in per] == [0, 0, 1, 0]
+    assert [p["area_nm2"] for p in per] == [0, 1, 1, 0]
+
+
 # ------------------------------------------------------------------ test 3: forty cracks
 
 
@@ -434,6 +458,14 @@ def test_the_spread_of_eight_built_values_equals_a_hand_calculation():
     assert found.why is None
     assert spread([7.0, 8, 9, 10, 10, 11, 12, 13]) == found
     assert spread(np.array(values)) == found  # an array is as good as a list
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_a_value_that_is_not_finite_is_refused_wherever_it_is_and_however_many_there_are(bad):
+    for values in ([1.0, bad], [bad, 2.0, 3.0], [bad], np.array([1.0, 2.0, bad])):
+        with pytest.raises(ValueError, match="finite"):
+            spread(values)
+    assert spread([1.0, 2.0]).mean == 1.5  # finite values are not refused
 
 
 def test_one_value_or_none_gives_no_spread_and_says_why():
