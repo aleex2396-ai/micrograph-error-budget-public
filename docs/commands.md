@@ -60,10 +60,10 @@ that was also doing other work.
 
 ```bash
 uv sync --all-groups
-uv run errorbudget realism stored    # can drawn cracks be told from real ones?
-uv run errorbudget train stored      # train with the stored section held out
+uv run errorbudget realism stored    # can drawn cracks be told from real ones? writes `realism-<section>.json` through the recorder and the squares it was shown as `realism-<section>.npz`; an earlier file of either name is set aside, not replaced
+uv run errorbudget train stored      # train with the stored section held out; keeps `models/<name>.pt` and writes `models/<name>.json` through the recorder, with the SHA-256 of the weights; an earlier weights file and its record are set aside together, not replaced; needs the graphics card
 uv run errorbudget train initial --pixel-nm 45    # train on images and labels made coarser to 45 or 90 nm; only the initial and the cycled section held out, seed 0: four models in all
-uv run errorbudget detect stored     # does that model find drawn and real cracks alike?
+uv run errorbudget detect stored     # does that model find drawn and real cracks alike? writes `detect-<section>.json` through the recorder; an earlier file is set aside, not replaced
 uv run errorbudget map initial       # how much of every crop of a section a trained model marks
 uv run errorbudget draw-map initial --share 0.01 --seed 0    # draw cracks to a share of the area; truth and reading per crop
 uv run errorbudget cell-timing       # time a cell model at two discharge rates

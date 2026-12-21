@@ -21,7 +21,7 @@ import pytest
 
 from errorbudget import cli, coarse_reading, cracks, paths
 from errorbudget.measure import measure
-from errorbudget.record import output_hash
+from errorbudget.record import output_hash, recorded
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("timm")
@@ -405,14 +405,15 @@ PINNED_DESCRIPTION = """{
 def test_training_at_full_sharpness_writes_the_description_it_wrote_before(
     trained_on_the_processor, capsys
 ):
-    """Pinned: the model's description, byte for byte, and its file names, on built tiles with the
+    """Pinned: the model's description, field for field, and its file names, on built tiles with the
     stand-in network, computed before the change on the unchanged `run`."""
     about = train.run("initial", steps=4, batch=2, seed=0)
     folder = trained_on_the_processor
     assert sorted(p.name for p in folder.iterdir()) == ["initial-seed0.json", "initial-seed0.pt"]
     text = (folder / "initial-seed0.json").read_text(encoding="utf-8")
-    assert json.loads(text) == about
-    assert text == PINNED_DESCRIPTION
+    assert json.loads(text)["result"] == about  # the description is the record's result
+    figures = {k: v for k, v in about.items() if k != "weights"}
+    assert figures == json.loads(PINNED_DESCRIPTION)  # what it described before, field for field
     assert "pixel_nm" not in about and "labelled_pixels" not in about
 
 
@@ -440,7 +441,7 @@ def test_a_model_trained_at_a_coarser_size_says_so_and_counts_what_its_labels_lo
         f"initial-seed0-{size}nm.pt",
     ]
     written = json.loads((folder / f"initial-seed0-{size}nm.json").read_text(encoding="utf-8"))
-    assert written == about
+    assert written["result"] == about
     assert about["pixel_nm"] == size and about["held_out"] == "initial"
     assert about["factor"] == {"cycled": factor, "stored": factor}
     assert about["crop"] == side and about["steps"] == 2 and about["batch"] == 2
@@ -898,3 +899,232 @@ def test_the_reading_with_retrained_models_uses_the_length_it_is_given(monkeypat
         )
         totals[length] = found["sections"]["initial"]["45"]["totals"]["in_grain"]["length_nm"]
     assert totals["2026-12-18"] != totals["2026-12-20"]
+
+
+# ---------------------------------------------------------------- training writes a record
+
+
+RECORD_FIELDS = {
+    "commit",
+    "uncommitted_changes",
+    "command",
+    "start",
+    "end",
+    "set_aside",
+    "exit_code",
+    "output_sha256",
+    "result",
+}
+
+
+class Trained:
+    """The trainer replaced by one that takes no step: the "network" is one convolution whose
+    weight is the number of the run, so that each run has weights of its own, and `during` is
+    called while it "trains"."""
+
+    def __init__(self):
+        self.runs = 0
+        self.during = lambda: None
+
+    def __call__(self, held_out, steps, batch, seed, pixel_nm=None):
+        self.runs += 1
+        self.during()
+        net = torch.nn.Conv2d(1, 1, 1)
+        net.weight.data.fill_(float(self.runs))
+        about = {
+            "held_out": held_out,
+            "seed": seed,
+            "steps": steps,
+            "batch": batch,
+            "run": self.runs,
+        }
+        return net, about | ({} if pixel_nm is None else {"pixel_nm": float(pixel_nm)})
+
+
+@pytest.fixture
+def quick(monkeypatch, tmp_path):
+    """`train.run` with `train.train` replaced (`Trained`) and a card that is there; the files go
+    to `tmp_path`. Its `folder` is where the models are written."""
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    real = torch
+    cuda = types.SimpleNamespace(is_available=lambda: True)
+
+    class Proxy:
+        def __getattr__(self, name):
+            return cuda if name == "cuda" else getattr(real, name)
+
+    monkeypatch.setattr(train, "torch", Proxy())
+    stand_in_trainer = Trained()
+    monkeypatch.setattr(train, "train", stand_in_trainer)
+    stand_in_trainer.folder = tmp_path / "models"
+    stand_in_trainer.cuda = cuda
+    return stand_in_trainer
+
+
+def sha_of(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def kept_names(folder, name, ending):
+    return sorted(p.name for p in folder.glob(f"{name}.*{ending}"))
+
+
+def test_training_writes_a_record_with_every_field_and_the_hash_of_its_weights(quick, capsys):
+    about = train.run("initial", steps=3, batch=2, seed=0)
+    found = json.loads((quick.folder / "initial-seed0.json").read_text(encoding="utf-8"))
+    assert set(found) >= RECORD_FIELDS
+    assert found["command"] == "errorbudget train initial --steps 3 --batch 2 --seed 0"
+    assert found["exit_code"] == 0 and "error" not in found and found["set_aside"] is None
+    assert found["output_sha256"] == output_hash(found["result"])
+    assert found["result"] == about
+    weights = quick.folder / "initial-seed0.pt"
+    assert about["weights"] == {"file": "initial-seed0.pt", "sha256": sha_of(weights)}
+    assert about["steps"] == 3 and about["held_out"] == "initial"
+
+
+def test_the_record_of_a_coarser_model_carries_the_size_in_its_name_and_command(quick):
+    about = train.run("cycled", steps=2, batch=2, seed=0, pixel_nm=90)
+    found = json.loads((quick.folder / "cycled-seed0-90nm.json").read_text(encoding="utf-8"))
+    assert found["command"] == "errorbudget train cycled --steps 2 --batch 2 --seed 0 --pixel-nm 90"
+    assert about["weights"]["file"] == "cycled-seed0-90nm.pt" and about["pixel_nm"] == 90.0
+    assert about["weights"]["sha256"] == sha_of(quick.folder / "cycled-seed0-90nm.pt")
+
+
+def test_a_second_training_sets_the_first_weights_aside_with_their_record(quick):
+    first = train.run("initial", steps=1, batch=2, seed=0)
+    old_weights = (quick.folder / "initial-seed0.pt").read_bytes()
+    old_record = (quick.folder / "initial-seed0.json").read_bytes()
+    second = train.run("initial", steps=1, batch=2, seed=0)
+    assert first["weights"]["sha256"] != second["weights"]["sha256"]
+    [kept_weights] = kept_names(quick.folder, "initial-seed0", ".pt")
+    [kept_record] = kept_names(quick.folder, "initial-seed0", ".json")
+    assert (quick.folder / kept_weights).read_bytes() == old_weights  # byte for byte, not deleted
+    assert (quick.folder / kept_record).read_bytes() == old_record
+    assert kept_weights.removesuffix(".pt") == kept_record.removesuffix(".json")  # one stamp
+    now = json.loads((quick.folder / "initial-seed0.json").read_text(encoding="utf-8"))
+    assert now["set_aside"] == kept_record
+    assert now["result"]["weights"]["sha256"] == sha_of(quick.folder / "initial-seed0.pt")
+    again = json.loads((quick.folder / kept_record).read_text(encoding="utf-8"))
+    assert again["result"]["weights"]["sha256"] == sha_of(quick.folder / kept_weights)
+
+
+def test_a_training_that_fails_leaves_exit_code_1_no_result_and_no_weights(quick):
+    train.run("initial", steps=1, batch=2, seed=0)
+    old_weights = (quick.folder / "initial-seed0.pt").read_bytes()
+
+    def fail():
+        raise MemoryError("the card ran out of memory")
+
+    quick.during = fail
+    with pytest.raises(MemoryError, match="ran out"):
+        train.run("initial", steps=1, batch=2, seed=0)
+    found = json.loads((quick.folder / "initial-seed0.json").read_text(encoding="utf-8"))
+    assert set(found) >= RECORD_FIELDS
+    assert found["exit_code"] == 1 and found["result"] is None
+    assert found["error"] == "MemoryError: the card ran out of memory"
+    assert not (quick.folder / "initial-seed0.pt").exists()  # nothing stands for a model
+    [kept_weights] = kept_names(quick.folder, "initial-seed0", ".pt")
+    assert (quick.folder / kept_weights).read_bytes() == old_weights  # the earlier one is kept
+
+
+def test_training_without_a_card_refuses_before_it_sets_anything_aside(quick):
+    train.run("initial", steps=1, batch=2, seed=0)
+    before = {p.name: p.read_bytes() for p in quick.folder.iterdir()}
+    quick.cuda.is_available = lambda: False
+    with pytest.raises(RuntimeError, match="no graphics card"):
+        train.run("initial", steps=1, batch=2, seed=0)
+    assert {p.name: p.read_bytes() for p in quick.folder.iterdir()} == before
+
+
+def test_weights_that_appear_while_a_run_trains_are_kept_not_replaced(quick):
+    quick.during = lambda: (quick.folder / "initial-seed0.pt").write_bytes(b"another run's weights")
+    about = train.run("initial", steps=1, batch=2, seed=0)
+    [kept] = kept_names(quick.folder, "initial-seed0", ".pt")
+    assert (quick.folder / kept).read_bytes() == b"another run's weights"
+    assert about["weights"]["sha256"] == sha_of(quick.folder / "initial-seed0.pt")
+
+
+def test_a_refused_pixel_size_writes_nothing(quick):
+    with pytest.raises(ValueError, match="fixed"):
+        train.run("initial", steps=1, batch=2, seed=0, pixel_nm=60)
+    assert not quick.folder.exists()
+
+
+# ---------------------------------------------------------------- reading a description
+
+
+def recorded_description(folder, section, size, weights: bytes, **changes):
+    """A description in the new form, written by the recorder itself, beside weights that `lay`
+    wrote (`weights` is what they hold)."""
+    name = f"{section}-seed0-{size}nm"
+    result = {
+        "held_out": section,
+        "seed": 0,
+        "pixel_nm": size,
+        "weights": {"file": f"{name}.pt", "sha256": hashlib.sha256(weights).hexdigest()},
+    } | changes
+    return recorded(name, ["errorbudget", "train", section], lambda: result, folder / "models")
+
+
+def test_a_recorded_description_is_read_and_says_it_is_recorded(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    lay(tmp_path, retrained=[("initial", 45)])
+    recorded_description(tmp_path, "initial", 45, b"initial at 45")
+    file, about = coarse_reading.retrained_model("initial", 45)
+    assert file.name == "initial-seed0-45nm.pt"
+    assert about["held_out"] == "initial" and about["pixel_nm"] == 45  # the result, not the record
+    assert coarse_reading.read_description(file)[1] is True
+
+
+def test_an_old_form_description_is_still_read_and_says_it_is_unrecorded(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    lay(tmp_path, retrained=[("initial", 45)])
+    file, about = coarse_reading.retrained_model("initial", 45)
+    assert about == {"held_out": "initial", "seed": 0, "pixel_nm": 45}
+    assert coarse_reading.read_description(file) == (about, False)
+
+
+@pytest.mark.parametrize("what", ["failed", "changed", "other weights"])
+def test_a_recorded_description_that_does_not_hold_up_is_refused(monkeypatch, tmp_path, what):
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    lay(tmp_path, retrained=[("initial", 45)])
+    description = tmp_path / "models/initial-seed0-45nm.json"
+    if what == "failed":
+
+        def stop():
+            raise RuntimeError("stopped")
+
+        with pytest.raises(RuntimeError):
+            recorded("initial-seed0-45nm", ["errorbudget", "train"], stop, description.parent)
+        match = "exit code 1"
+    elif what == "other weights":
+        recorded_description(tmp_path, "initial", 45, b"not what was trained")
+        match = "weights"
+    else:
+        recorded_description(tmp_path, "initial", 45, b"initial at 45")
+        record = json.loads(description.read_text(encoding="utf-8"))
+        record["result"]["steps"] = 9  # the result is changed after it was written
+        description.write_text(json.dumps(record), encoding="utf-8")
+        match = "changed"
+    with pytest.raises(ValueError, match=match):
+        coarse_reading.retrained_model("initial", 45)
+
+
+def test_the_retrained_reading_says_for_each_model_whether_its_description_is_recorded(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(paths, "RESULTS", tmp_path)
+    built_strips(monkeypatch, {s: strip_image(48) for s in SECTIONS})
+    lay(tmp_path, retrained=[("initial", 45), ("cycled", 90)])
+    recorded_description(tmp_path, "cycled", 90, b"cycled at 90")
+    scored = scored_by_stand_in()
+    found = coarse_reading.run_retrained(["initial", "cycled"], scored, load=lambda s, f: stand_in)
+    assert found["sections"]["initial"]["45"]["description"] == {
+        "file": "initial-seed0-45nm.json",
+        "recorded": False,
+    }
+    assert found["sections"]["cycled"]["90"]["description"] == {
+        "file": "cycled-seed0-90nm.json",
+        "recorded": True,
+    }
+    assert found["sections"]["cycled"]["90"]["model"]["file"] == "cycled-seed0-90nm.pt"

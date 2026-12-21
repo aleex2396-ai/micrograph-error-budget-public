@@ -18,10 +18,13 @@ from torch import nn
 from torch.nn import functional as F
 
 from errorbudget import cracks, paths
+from errorbudget.crops import _file_hash
 from errorbudget.degrade import coarsen, coarsen_mask
 from errorbudget.paths import check_retrained, model_name
 from errorbudget.place import particle_level
+from errorbudget.record import _stamp, recorded
 
+NO_CARD = "no graphics card found; training on the processor would take days"
 ENCODER = "resnet50.a1_in1k"
 CROP = 512
 ALIGN = 32
@@ -261,7 +264,7 @@ def train(
     """
     check_retrained(held_out, seed, pixel_nm)
     if not torch.cuda.is_available():
-        raise RuntimeError("no graphics card found; training on the processor would take days")
+        raise RuntimeError(NO_CARD)
     torch.manual_seed(seed)
     device = torch.device("cuda")
     net = UNet().to(device)
@@ -313,12 +316,44 @@ def train(
     return net, about
 
 
+def _set_weights_aside(weights: Path) -> None:
+    """Move an earlier weights file to a name of its own, with the time stamp its description is
+    set aside under (`record.recorded`), so that the two stay together. Nothing is deleted."""
+    if not weights.exists():
+        return
+    described = weights.with_suffix(".json")
+    stamp = _stamp(described if described.exists() else weights)
+    kept, count = weights.with_name(f"{weights.stem}.{stamp}.pt"), 1
+    while kept.exists():
+        count += 1
+        kept = weights.with_name(f"{weights.stem}.{stamp}-{count}.pt")
+    weights.rename(kept)
+
+
 def run(held_out: str, steps: int, batch: int, seed: int, pixel_nm: float | None = None) -> dict:
+    """Train, keep the weights as `models/<name>.pt` and write the description through the
+    recorder (`record.recorded`) as `models/<name>.json`; return the description, which is the
+    record's result. It holds the SHA-256 of the weights (`weights`).
+
+    An earlier weights file of the name and its record are set aside together, never replaced, and
+    a run that fails leaves its record, with exit code 1 and no result, and no weights. Without a
+    graphics card it refuses before anything is set aside.
+    """
     check_retrained(held_out, seed, pixel_nm)
-    net, about = train(held_out, steps, batch, seed, pixel_nm=pixel_nm)
+    if not torch.cuda.is_available():
+        raise RuntimeError(NO_CARD)
     out = Path(paths.RESULTS) / "models"
     out.mkdir(parents=True, exist_ok=True)
     name = model_name(held_out, seed, pixel_nm)
-    torch.save(net.state_dict(), out / f"{name}.pt")
-    (out / f"{name}.json").write_text(json.dumps(about, indent=2), encoding="utf-8")
-    return about
+    weights = out / f"{name}.pt"
+    command = ["errorbudget", "train", held_out, "--steps", str(steps), "--batch", str(batch)]
+    command += ["--seed", str(seed)] + ([] if pixel_nm is None else ["--pixel-nm", f"{pixel_nm:g}"])
+
+    def work() -> dict:
+        net, about = train(held_out, steps, batch, seed, pixel_nm=pixel_nm)
+        _set_weights_aside(weights)  # one that appeared while this run trained is kept too
+        torch.save(net.state_dict(), weights)
+        return {**about, "weights": {"file": weights.name, "sha256": _file_hash(weights)}}
+
+    _set_weights_aside(weights)
+    return recorded(name, command, work, out)["result"]
