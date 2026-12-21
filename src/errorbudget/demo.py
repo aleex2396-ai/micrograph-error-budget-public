@@ -150,6 +150,21 @@ def _n(x: float) -> str:
     return f"{x:,.0f}"
 
 
+def _chance(share: float) -> str:
+    """A chance as a percentage with the digits it needs: whole percent where that does not read
+    as certain or impossible, else two decimals ("99.76%", not "100%"), and "over 99.99%" or
+    "under 0.01%" where even those would."""
+    whole = f"{share:.0%}"
+    if whole not in ("0%", "100%") or share in (0.0, 1.0):
+        return whole
+    fine = f"{share:.2%}"
+    if fine == "100.00%":
+        return "over 99.99%"
+    if fine == "0.00%":
+        return "under 0.01%"
+    return fine
+
+
 def _end(x: float) -> str:
     return "no upper end" if x == float("inf") else _n(x) if x >= 100 else f"{x:.3g}"
 
@@ -174,7 +189,8 @@ def render_example(found: dict) -> str:
     lines += ["", f"2. A few crops drawn, with known odds ({DRAWN} of {CROPS} in each section)"]
     lines += wrap(
         f"The crops are cut into groups by a score and drawn at random inside each group "
-        f"(cuts at {CUTS[0]} and {CUTS[1]} of the scores, shared out by the {ALLOCATION} rule). "
+        f"(cuts at {CUTS[0]} and {CUTS[1]} of the scores, shared out by the {ALLOCATION} rule: "
+        "each group gets crops in proportion to its size times the spread of its scores). "
         "Shown: the first of the repeated draws. Each group lists crops drawn of crops held.",
         3,
     )
@@ -223,7 +239,7 @@ def render_example(found: dict) -> str:
     lines += wrap(
         f"Assumed costs, invented: wrong accept {costs['wrong_accept']:g}, wrong reject "
         f"{costs['wrong_reject']:g}, more imaging {costs['more_imaging']:g}. Chance the true ratio "
-        f"lies beyond the tolerance: {found['cost_table'].chance_beyond:.0%}.",
+        f"lies beyond the tolerance: {_chance(found['cost_table'].chance_beyond)}.",
         3,
     )
     lines += wrap(found["cost_table"].line, 3)

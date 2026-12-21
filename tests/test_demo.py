@@ -228,6 +228,34 @@ def test_1_the_example_shows_the_correction_working_and_marks_its_costs_as_inven
     )
 
 
+def test_1_the_rule_that_shares_out_the_crops_is_said_in_a_few_words():
+    text = " ".join(demo.render_example(demo.built_example()).split())
+    assert (
+        "shared out by the neyman rule: each group gets crops in proportion to its size times the "
+        "spread of its scores"
+    ) in text
+
+
+def test_1_the_chance_beyond_the_tolerance_is_printed_to_the_digits_the_cost_needs():
+    found = demo.built_example()
+    chance = found["cost_table"].chance_beyond
+    assert 0.99 < chance < 0.999  # the example's chance is not 100%, as it used to be printed
+    text = " ".join(demo.render_example(found).split())
+    assert f"beyond the tolerance: {chance:.2%}." in text and "tolerance: 100%" not in text
+    # the cost of accepting is that chance times the cost of a wrong accept, to the digits shown
+    shown = float(re.search(r"tolerance: ([\d.]+)%", text).group(1))
+    assert round(found["cost_table"].cost_accept, 2) == round(
+        shown / 100 * demo.COSTS["wrong_accept"], 2
+    )
+
+
+def test_1_a_chance_is_never_printed_as_certain_or_impossible_unless_it_is():
+    assert demo._chance(0.4313) == "43%" and demo._chance(0.5) == "50%"
+    assert demo._chance(0.9976) == "99.76%" and demo._chance(0.004) == "0.40%"
+    assert demo._chance(0.999999) == "over 99.99%" and demo._chance(0.000001) == "under 0.01%"
+    assert demo._chance(1.0) == "100%" and demo._chance(0.0) == "0%"
+
+
 def test_1_every_printed_line_is_under_80_columns_and_the_command_is_the_same_every_time(
     home, capsys
 ):
