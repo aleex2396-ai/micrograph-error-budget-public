@@ -16,6 +16,7 @@ is tried again.
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -122,6 +123,23 @@ def _write_without_replacing(target: Path, record: dict) -> None:
             if tried == TRIES:
                 raise
             time.sleep(PAUSE_SECONDS)
+
+
+def place_without_replacing(partial: Path, final: Path, set_aside: Callable[[], object]) -> None:
+    """Move a finished file (`partial`) to its name (`final`) without replacing a file there:
+    `set_aside` moves away whatever is at the name, and the move itself fails if a file appears in
+    between, which is then set aside in its turn. For files written beside a record, such as
+    weights or squares."""
+    for tried in range(1, TRIES + 1):
+        set_aside()
+        try:
+            os.link(partial, final)  # fails if the name is taken; never replaces
+            break
+        except (FileExistsError, PermissionError):
+            if tried == TRIES:
+                raise
+            time.sleep(PAUSE_SECONDS)
+    partial.unlink()
 
 
 def recorded(

@@ -22,7 +22,7 @@ from errorbudget.crops import _file_hash
 from errorbudget.degrade import coarsen, coarsen_mask
 from errorbudget.paths import check_retrained, model_name
 from errorbudget.place import particle_level
-from errorbudget.record import _stamp, recorded
+from errorbudget.record import _stamp, place_without_replacing, recorded
 
 NO_CARD = "no graphics card found; training on the processor would take days"
 ENCODER = "resnet50.a1_in1k"
@@ -351,8 +351,10 @@ def run(held_out: str, steps: int, batch: int, seed: int, pixel_nm: float | None
 
     def work() -> dict:
         net, about = train(held_out, steps, batch, seed, pixel_nm=pixel_nm)
-        _set_weights_aside(weights)  # one that appeared while this run trained is kept too
-        torch.save(net.state_dict(), weights)
+        partial = weights.with_name(weights.name + ".partial")
+        torch.save(net.state_dict(), partial)
+        # weights that appeared while this run trained are set aside too, never replaced
+        place_without_replacing(partial, weights, lambda: _set_weights_aside(weights))
         return {**about, "weights": {"file": weights.name, "sha256": _file_hash(weights)}}
 
     _set_weights_aside(weights)

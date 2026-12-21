@@ -13,6 +13,7 @@ two stand-in worlds are those of `test_results_guard`. The model files and the t
 """
 
 import json
+import os
 
 import numpy as np
 import pytest
@@ -219,6 +220,10 @@ def test_an_earlier_classifier_file_and_its_squares_are_set_aside_not_replaced(c
     classifying.mkdir()
     (classifying / "realism-initial.json").write_text(OLD_TEXT, encoding="utf-8")
     (classifying / "realism-initial.npz").write_bytes(b"the squares of the first run")
+    earlier = (classifying / "realism-initial.npz").stat().st_mtime - 3600
+    os.utime(
+        classifying / "realism-initial.npz", (earlier, earlier)
+    )  # a stamp from it would differ
     realism.run(["initial"])
     found = read(classifying / "realism-initial.json")
     kept = found["set_aside"]
@@ -229,6 +234,22 @@ def test_an_earlier_classifier_file_and_its_squares_are_set_aside_not_replaced(c
     assert squares[0].name.split(".")[1] == kept.split(".")[1]  # the same time stamp as its record
     with np.load(classifying / "realism-initial.npz") as new:
         assert "new_x" in new.files  # the file at the name is the new run's
+
+
+def test_squares_that_appear_while_a_run_works_are_kept_not_replaced(classifying, monkeypatch):
+    sets = realism_sets()
+
+    def collect(section, seed=0):
+        (classifying / "realism-initial.npz").write_bytes(b"another run's squares")
+        return sets, {"runs": 7}
+
+    monkeypatch.setattr(realism, "collect", collect)
+    realism.run(["initial"])
+    [kept] = list(classifying.glob("realism-initial.*.npz"))
+    assert kept.read_bytes() == b"another run's squares"
+    with np.load(classifying / "realism-initial.npz") as new:
+        assert "new_x" in new.files  # the file at the name is this run's
+    assert not list(classifying.glob("*.partial"))
 
 
 def test_a_classifier_run_with_no_earlier_squares_sets_nothing_aside(classifying):

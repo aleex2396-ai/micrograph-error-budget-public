@@ -12,6 +12,7 @@ exactly four times larger, and a block of the original can be taken by reshaping
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import types
 from functools import cache
@@ -414,6 +415,7 @@ def test_training_at_full_sharpness_writes_the_description_it_wrote_before(
     assert json.loads(text)["result"] == about  # the description is the record's result
     figures = {k: v for k, v in about.items() if k != "weights"}
     assert figures == json.loads(PINNED_DESCRIPTION)  # what it described before, field for field
+    assert json.dumps(figures, indent=2) == PINNED_DESCRIPTION.strip()  # types and order too
     assert "pixel_nm" not in about and "labelled_pixels" not in about
 
 
@@ -994,6 +996,8 @@ def test_a_second_training_sets_the_first_weights_aside_with_their_record(quick)
     first = train.run("initial", steps=1, batch=2, seed=0)
     old_weights = (quick.folder / "initial-seed0.pt").read_bytes()
     old_record = (quick.folder / "initial-seed0.json").read_bytes()
+    earlier = (quick.folder / "initial-seed0.pt").stat().st_mtime - 3600
+    os.utime(quick.folder / "initial-seed0.pt", (earlier, earlier))  # a stamp from it would differ
     second = train.run("initial", steps=1, batch=2, seed=0)
     assert first["weights"]["sha256"] != second["weights"]["sha256"]
     [kept_weights] = kept_names(quick.folder, "initial-seed0", ".pt")

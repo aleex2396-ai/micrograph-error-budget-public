@@ -48,7 +48,7 @@ from errorbudget.place import (
     room_around,
     rooted_crack,
 )
-from errorbudget.record import _stamp, recorded
+from errorbudget.record import _stamp, place_without_replacing, recorded
 
 HALF = 24
 SMALL = 10
@@ -257,9 +257,14 @@ def _test(section: str, seed: int, folder: Path) -> dict:
             },
         }
         print(section, name, json.dumps(about["told_apart"][name]), flush=True)
-    np.savez_compressed(
-        folder / f"realism-{section}.npz",
-        **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()},
+    partial = folder / f"realism-{section}.npz.partial"
+    with open(partial, "wb") as stream:
+        np.savez_compressed(
+            stream, **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()}
+        )
+    # squares that appeared while this run worked are set aside too, never replaced
+    place_without_replacing(
+        partial, folder / f"realism-{section}.npz", lambda: _set_squares_aside(section, folder)
     )
     return about
 
