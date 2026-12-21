@@ -605,6 +605,20 @@ def main(argv: list[str] | None = None) -> int:
             help="write to this file, which must lie outside the results folder"
             + ("" if name == "front-page-figure" else ", not print"),
         )
+    demo_data = commands.add_parser(
+        "demo-data",
+        help="write the table the demo page (docs/demo/index.html) looks its rows up in, as JSON "
+        "and beside it as a script, from coarsen-read.json, the k 0 file of section-verdicts, "
+        "budget-initial.json and budget-cycled.json; nothing of the stored section is used "
+        "(its entries in the two shared files are dropped; budget-stored.json is never opened); "
+        "runs no model and no simulation; writes nothing into the results folder",
+    )
+    demo_data.add_argument(
+        "--out",
+        required=True,
+        help="the JSON file to write, outside the results folder (the script is written beside it "
+        "with the ending .js)",
+    )
     report_text = commands.add_parser(
         "report-text",
         help="write the sentences of the report (docs/report.md) between markers, each from "
@@ -1408,6 +1422,31 @@ def main(argv: list[str] | None = None) -> int:
                 out.write_text(shown, encoding="utf-8", newline="\n")
         else:
             out.write_bytes(shown)
+    elif args.command == "demo-data":
+        from pathlib import Path
+
+        from errorbudget import demo_data, paths
+
+        out = Path(args.out).resolve()
+        if out.is_relative_to(Path(paths.RESULTS).resolve()) or demo_data.script_path(
+            out
+        ).is_relative_to(Path(paths.RESULTS).resolve()):
+            print(
+                f"{args.out} is inside the results folder; name a file outside it", file=sys.stderr
+            )
+            return 1
+        try:
+            written = demo_data.write(out)
+        except (OSError, ValueError, KeyError) as refused:
+            print(
+                f"{refused}"
+                if not isinstance(refused, KeyError)
+                else f"a field is missing: {refused}",
+                file=sys.stderr,
+            )
+            return 1
+        for path in written:
+            print(f"wrote {path}")
     elif args.command == "report-text":
         from pathlib import Path
 
