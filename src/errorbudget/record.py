@@ -106,7 +106,7 @@ def _write_without_replacing(target: Path, record: dict) -> None:
     """Set aside whatever is at `target`, then create it exclusively with `record`; a file that
     appears in between is set aside in its turn. The names set aside go in `set_aside_at_end`."""
     aside: list[str] = []
-    while True:
+    for tried in range(1, TRIES + 1):
         found = _set_aside_when_free(target)
         if found is not None:
             aside.append(found)
@@ -116,9 +116,11 @@ def _write_without_replacing(target: Path, record: dict) -> None:
             with open(target, "x", encoding="utf-8") as stream:
                 stream.write(json.dumps(record, indent=2) + "\n")
             return
-        except FileExistsError:
-            continue
-        except PermissionError:  # the name is still held by a file being moved away
+        except (FileExistsError, PermissionError):
+            # another run took the name first, or the name is still held by a file being moved
+            # away; a refusal that lasts (a folder that cannot be written to) is raised at the end
+            if tried == TRIES:
+                raise
             time.sleep(PAUSE_SECONDS)
 
 

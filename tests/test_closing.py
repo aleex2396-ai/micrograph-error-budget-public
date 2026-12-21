@@ -198,6 +198,17 @@ def test_1_a_recorded_file_set_aside_is_held_to_its_exit_code_and_its_hash(resul
     assert len(part.failures) == 1 and "exit code 1" in part.failures[0]
 
 
+def test_1_a_file_set_aside_at_the_end_of_a_run_is_named_and_must_exist(results):
+    stamp = "20261220T103725+0800"
+    recorded(results, f"budget.{stamp}")
+    recorded(results, "budget", set_aside_at_end=[f"budget.{stamp}.json"])
+    part = closing.check_results_files(results)
+    assert part.failures == [] and part.set_aside == [f"budget.{stamp}.json"]
+    (results / f"budget.{stamp}.json").unlink()
+    part = closing.check_results_files(results)
+    assert len(part.failures) == 1 and "is not there" in part.failures[0]
+
+
 def test_1_a_file_that_names_a_file_set_aside_that_is_not_there_fails(results):
     recorded(results, "budget", set_aside="budget.20261220T103725+0800.json")
     part = closing.check_results_files(results)

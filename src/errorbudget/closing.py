@@ -120,18 +120,25 @@ def check_results_files(results: Path) -> Part:
             loaded[path.name] = _json(path)
         except (OSError, ValueError) as error:
             part.failures.append(f"results/{path.name} cannot be read as JSON: {error}")
-    named = {
-        d["set_aside"]
-        for d in loaded.values()
-        if isinstance(d, dict) and isinstance(d.get("set_aside"), str)
-    }
+
+    def aside_by(d) -> list[str]:
+        """The names a record says it set aside, at its start and at its end."""
+        if not isinstance(d, dict):
+            return []
+        found = [d["set_aside"]] if isinstance(d.get("set_aside"), str) else []
+        at_end = d.get("set_aside_at_end")
+        if isinstance(at_end, list):
+            found += [n for n in at_end if isinstance(n, str)]
+        return found
+
+    named = {n for d in loaded.values() for n in aside_by(d)}
     for name, data in loaded.items():
         stamped = bool(STAMP.search(name))
-        target = data.get("set_aside") if isinstance(data, dict) else None
-        if isinstance(target, str) and target not in names:
-            part.failures.append(
-                f"results/{name} says it set aside results/{target}, which is not there"
-            )
+        for target in aside_by(data):
+            if target not in names:
+                part.failures.append(
+                    f"results/{name} says it set aside results/{target}, which is not there"
+                )
         has = isinstance(data, dict) and all(f in data for f in RECORDER_FIELDS)
         if stamped:
             part.set_aside.append(name)

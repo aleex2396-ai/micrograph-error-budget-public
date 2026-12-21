@@ -284,3 +284,38 @@ def test_runs_of_one_name_in_their_own_processes_that_end_at_once_all_keep_their
         json.loads(p.read_text(encoding="utf-8"))["result"]["who"] for p in tmp_path.iterdir()
     )
     assert found == list(range(runs))
+
+
+def test_a_folder_that_refuses_every_write_raises_and_does_not_retry_forever(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "TRIES", 3)
+    monkeypatch.setattr(record, "PAUSE_SECONDS", 0.0)
+    calls = []
+    real_open = open
+
+    def refuse(path, mode="r", *args, **kwargs):
+        if "x" in mode:
+            calls.append(path)
+            raise PermissionError("refused")
+        return real_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", refuse)
+    with pytest.raises(PermissionError):
+        recorded("demo", ["demo"], lambda: {"x": 1}, results=tmp_path)
+    assert len(calls) == 3
+
+
+def test_a_set_aside_at_the_start_that_meets_another_run_is_tried_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "PAUSE_SECONDS", 0.0)
+    (tmp_path / "demo.json").write_text('{"start": "2026-12-20T10:00:00+08:00"}', encoding="utf-8")
+    real, failed = record._set_aside, []
+
+    def busy_once(path):
+        if not failed:
+            failed.append(path)
+            raise PermissionError("still being written by another run")
+        return real(path)
+
+    monkeypatch.setattr(record, "_set_aside", busy_once)
+    made = recorded("demo", ["demo"], lambda: {"x": 1}, results=tmp_path)
+    assert failed and made["set_aside"] == "demo.20261220T100000+0800.json"
+    assert (tmp_path / made["set_aside"]).exists()
