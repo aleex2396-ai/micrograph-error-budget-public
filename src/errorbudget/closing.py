@@ -10,7 +10,7 @@ from a recorded file, and writes nothing into the results folder. What it checks
    recorder's fields (`RECORDER_FIELDS`) its exit code is 0 and the hash of its `result`
    (`record.output_hash`) is its `output_sha256`. A file without them is listed as having no
    record. A file the recorder set aside (a time stamp in its name) is listed, and the file that
-   names it in `set_aside` must be there.
+   names it in `set_aside` or `set_aside_at_end` must be there.
 2. Each `results/runs/*.run.json` against its outputs: it says finished, exit code 0, its tree was
    clean when it started, each output is there with the SHA-256 it records, and its commit is in
    the history of the checked-out commit.
@@ -145,7 +145,7 @@ def check_results_files(results: Path) -> Part:
             if name not in named:
                 part.failures.append(
                     f"results/{name} was set aside by the recorder (its name carries a time "
-                    "stamp) but no file names it in `set_aside`"
+                    "stamp) but no file names it in `set_aside` or `set_aside_at_end`"
                 )
             if not has:
                 continue
