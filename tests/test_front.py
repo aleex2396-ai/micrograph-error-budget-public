@@ -300,31 +300,33 @@ def test_1b_the_answer_block_gives_the_method_the_case_and_each_answer_in_plain_
     files = built_files()
     text = front.answer_block(files)
     assert text.startswith(choose.METHOD)
-    assert "Does the cycled section differ from the initial, per unit of area, by over 20%?" in text
-    assert "With 10 and 11 labelled crops: " in text
-    assert "open cracks, real difference, cycled higher" in text
-    assert "hairline cracks, no difference that matters" in text
+    assert "Does the cycled section hold over 20% more or less crack area per unit area" in text
+    assert "With 10 and 11 crops: " in text
+    assert "open cracks (the large cracks), real difference, cycled higher" in text
+    assert "hairline cracks (a narrow class), no difference that matters" in text
+    assert "the first of 2000 repeats, as [the plan]" in text
     assert (
         "[the plan](docs/analysis-plan.md)" in text and (ROOT / "docs/analysis-plan.md").is_file()
     )
     assert "0 of 4 predictions were met" in text
     assert text.endswith(
-        "Every number is corrected towards the dataset's published labels, not towards the truth."
+        "Every corrected number is corrected towards the dataset's published labels, not towards "
+        "the truth."
     )
-    assert "at or below zero" not in text and "2000" not in text  # the repeats are under the figure
+    assert "at or below zero" not in text
     assert front.answer_block(built_files((True, False, True, False))).count("2 of 4 predictions")
 
 
 def test_1b_the_tolerance_and_the_crops_are_read_from_the_file(monkeypatch):
     files = built_files()
     files["verdicts"]["verdicts"][0]["crops"] = [12, 13]
-    assert "With 12 and 13 labelled crops" in front.answer_block(files)
+    assert "With 12 and 13 crops" in front.answer_block(files)
     monkeypatch.setattr(front, "TOLERANCE", 1.3)
     monkeypatch.setattr(front, "KEY", "1.3")
     for v in files["verdicts"]["verdicts"]:
         v["first_repeat"]["answers"]["1.3"] = v["first_repeat"]["answers"]["1.2"]
         v["over_repeats"]["shares"]["1.3"] = v["over_repeats"]["shares"]["1.2"]
-    assert "by over 30%?" in front.answer_block(files)
+    assert "over 30% more or less" in front.answer_block(files)
 
 
 def test_1b_a_case_with_no_range_says_why_in_words_and_never_in_the_files_shorthand():
@@ -343,7 +345,7 @@ def test_1b_a_case_with_no_range_says_why_in_words_and_never_in_the_files_shorth
         files["verdicts"]["corrected_totals"][section] = corrected(0.0)
     text = front.answer_block(files)
     assert (
-        "open cracks, cannot tell (the first sample of crops from the initial section held no "
+        "open cracks (the large cracks), cannot tell (the initial section's crops held no "
         "open crack, so no range)"
     ) in text
     assert "at or below zero" not in text
@@ -355,7 +357,7 @@ def test_1b_a_case_with_no_range_says_why_in_words_and_never_in_the_files_shorth
     # the second section, and a reason the page has no words for, are said as the file says them
     files["verdicts"]["verdicts"][0]["first_repeat"]["no_range"] = "total B is at or below zero: x"
     files["verdicts"]["corrected_totals"]["cycled"] = corrected(0.0)
-    assert "from the cycled section held no open crack" in front.answer_block(files)
+    assert "the cycled section's crops held no open crack" in front.answer_block(files)
     files["verdicts"]["verdicts"][0]["first_repeat"]["no_range"] = "no standard error: x"
     assert "(no standard error, so no range)" in front.answer_block(files)
 
@@ -363,12 +365,15 @@ def test_1b_a_case_with_no_range_says_why_in_words_and_never_in_the_files_shorth
 def test_1b_how_many_crops_settle_each_case_is_the_readouts_own_call():
     files = built_files()  # open cracks: a real difference in 85% from 40 crops; hairline never
     text = front.answer_block(files)
-    assert "open cracks need 40 crops of each section; hairline cracks, not within 80." in text
+    assert (
+        "for open cracks, 40 crops of each section; for hairline cracks, no number tried, up to 80."
+        in text
+    )
     got, most = readout.settled(files["verdicts"], "open")
     assert got[0] == (40, 40) and most == 80
-    assert "one clear answer in at least 80% of repeats" in text
+    assert "Enough (one clear answer in at least 80% of repeats)" in text
     # later, and never: the number follows the file
-    assert "need 80 crops of each section" in front.answer_block(
+    assert "for open cracks, 80 crops of each section" in front.answer_block(
         {
             **files,
             "verdicts": {
@@ -378,7 +383,7 @@ def test_1b_how_many_crops_settle_each_case_is_the_readouts_own_call():
         }
     )
     never = built_levels(settled_at=1000)
-    assert "open cracks, not within 80" in front.answer_block(
+    assert "for open cracks, no number tried, up to 80" in front.answer_block(
         {
             **files,
             "verdicts": {
@@ -408,11 +413,11 @@ def test_1b_the_mark_is_at_least_80_percent_exactly_and_the_two_sides_are_not_ad
         levels.append(v)
     levels.append(entry("hairline", 0.5, 2.0, "cannot tell", crops=(80, 80)))
     files["verdicts"]["verdicts"] = [*files["verdicts"]["verdicts"][:2], *levels]
-    assert "open cracks, not within 80" in front.answer_block(files)  # split sides settle nothing
+    assert "for open cracks, no number tried, up to 80" in front.answer_block(files)  # split sides
     levels[0]["over_repeats"]["shares"]["1.2"]["real_higher_B"] = 0.8
-    assert "open cracks need 20 crops of each section" in front.answer_block(files)
+    assert "for open cracks, 20 crops of each section" in front.answer_block(files)
     levels[0]["over_repeats"]["shares"]["1.2"]["real_higher_B"] = 0.79
-    assert "open cracks, not within 80" in front.answer_block(files)
+    assert "for open cracks, no number tried, up to 80" in front.answer_block(files)
 
 
 def lowest_failing(size: str):
@@ -428,29 +433,31 @@ def lowest_failing(size: str):
 @pytest.mark.parametrize(
     ("pixel", "said"),
     [
-        (built_limits.one, "sets no pixel-size limit up to 180 nm, the coarsest size tried"),
-        (lowest_failing("32"), "asks for pixels finer than 32 nm"),
-        (lowest_failing("90"), "asks for pixels no coarser than 64 nm"),
+        (built_limits.one, "no reading left the 25% band that the [imaging request]"),
+        (lowest_failing("32"), "at 32 nm, the finest size tried, some readings had left the 25%"),
+        (lowest_failing("90"), "readings stayed in the 25% band that the [imaging request]"),
     ],
 )
 def test_1b_the_pixel_size_limit_is_the_imaging_requests_and_is_said_to_be_simulated(pixel, said):
     files = built_files(pixel=pixel)
     text = front.answer_block(files)
-    assert f"The [imaging request](docs/imaging-request.md) {said} (simulated)." in text
+    assert said in text and "(docs/imaging-request.md) allows" in text
+    assert "coarser pixels are simulated." in text and "22.3 nm" in text
     assert (ROOT / "docs" / "imaging-request.md").is_file()
     entry_ = front.pixel_limit(files)
     table = limits.request_text({"conditions": files["conditions"], "pixel": files["coarsen"]})
     cell = re.search(r"\| Pixel size \(nm\) \| ([^|]+) \|", table).group(1)
     assert cell == limits.words(limits.Limit(**entry_["asked"]), entry_["strengths"])
-    number = re.search(r"(\d+)", cell).group(1)
-    assert f"{number} nm" in text
+    number = re.search(r"(\d+)", cell)
+    if number:  # the size the limit is found at (the first size that failed, or the strongest kept)
+        assert f"{number.group(1)} nm" in text
 
 
 def test_1b_a_pixel_size_limit_of_no_pixel_size_says_so_and_still_says_simulated():
     one = {"asked": {"status": limits.NONE, "index": None, "strength": None}, "strengths": [32.0]}
-    assert (
-        front.pixel_limit_text(one)
-        == "The [imaging request](docs/imaging-request.md) sets no pixel-size limit (simulated)."
+    assert front.pixel_limit_text(one, "22.3") == (
+        "Pixels: the [imaging request](docs/imaging-request.md) sets no pixel-size limit "
+        "(simulated)."
     )
 
 
@@ -482,10 +489,18 @@ def test_1b_the_page_says_the_pixel_size_limit_the_imaging_request_asks_for():
     page = blocks_of(README.read_text(encoding="utf-8"))["answer"]
     request = (ROOT / "docs" / "imaging-request.md").read_text(encoding="utf-8")
     cell = re.search(r"\| Pixel size \(nm\) \| ([^|]+) \|", request).group(1)
-    assert front.pixel_limit_text(front.pixel_limit(files)) in page
     entry_ = front.pixel_limit(files)
+    found = {"conditions": files["conditions"], "pixel": files["coarsen"]}
+    assert front.pixel_limit_text(entry_, limits.sharp_nm(found)) in page
     assert cell == limits.words(limits.Limit(**entry_["asked"]), entry_["strengths"])
-    assert re.search(r"(\d+) nm \(simulated\)", page).group(1) in cell
+    assert "coarser pixels are simulated" in page
+    # the sharp images' pixel size and the band are the imaging request's own
+    assert f"The sharp images have pixels of {limits.sharp_nm(found)} nm" in request
+    assert f"({limits.sharp_nm(found)} nm)" in page
+    assert "within 0.75 to 1.25 times" in request and "the 25% band" in page
+    first = re.search(r"at (\d+) nm, the finest size tried", page)
+    if first:  # a limit of "below 32": the finest size read already failed
+        assert cell == f"below {first.group(1)}"
 
 
 def test_1b_the_page_says_how_many_crops_the_readout_says_settle_each_case():
@@ -496,10 +511,11 @@ def test_1b_the_page_says_how_many_crops_the_readout_says_settle_each_case():
         got, most = readout.settled(files["verdicts"], cls)
         line = re.search(rf"^- {name.capitalize()}: (.*)$", readout_page, re.M).group(1)
         if got is None:
-            assert f"not within {most} crops" in line and f"{name}, not within {most}" in page
+            assert f"not within {most} crops" in line
+            assert f"for {name}, no number tried, up to {most}" in page
         else:
             assert f"{got[0][0]} crops of each lot" in line
-            assert f"{name} need {got[0][0]} crops of each section" in page
+            assert f"for {name}, {got[0][0]} crops of each section" in page
 
 
 # ---------------------------------------------------------------- 1c. the terms of the page
@@ -510,7 +526,10 @@ def test_1c_each_term_of_the_prediction_table_is_said_in_plain_words_where_it_fi
     for needle in (
         "cracks drawn into the images, so the true total is known",
         "the share of the image that the drawn cracks cover",
-        "the pixel sizes tried, each coarser than the one before",
+        "the pixel sizes tried, each 1.41 to 1.42 times coarser than the one before",
+        "without a voltage hold at the end of charging, some single added resistance lands near "
+        "both measured capacities, and with a hold none does",
+        "and the corrected range in 95.0% (7600 of 8000)",
         "one extra resistance in series with the whole simulated cell",
         "simulated cells (they differ in coating loading, an assumption: the paper gives none)",
         "own-rate: each discharge follows a charge at its own current",
@@ -523,7 +542,7 @@ def test_1c_each_term_of_the_prediction_table_is_said_in_plain_words_where_it_fi
     assert "other-way: a way of charging" in front.predictions_table(files)
 
 
-def test_1c_the_cell_table_holds_the_figures_and_the_terms_and_source_are_under_the_figure():
+def test_1c_the_cell_table_holds_the_figures_and_the_terms_and_source_are_under_the_table():
     caption = front.cell_caption()
     for needle in (
         "C/15 and C/3 are a full discharge in 15 hours and in 3",
@@ -534,8 +553,10 @@ def test_1c_the_cell_table_holds_the_figures_and_the_terms_and_source_are_under_
     ):
         assert needle in caption, needle
     blocks = front.blocks(built_files())
-    assert caption not in blocks["cell table"] and caption in blocks["figure caption"]
-    assert blocks["cell table"] == front.cell_table()
+    assert blocks["cell table"] == front.cell_table() + "\n\n" + caption
+    assert caption not in blocks["figure caption"]
+    assert "One cycled cell and one stored cell: a caution, not a law" in caption
+    assert "One cell each" not in caption
 
 
 def test_1c_the_figure_caption_says_plotted_and_what_a_real_difference_on_the_right_counts():
@@ -548,10 +569,14 @@ def test_1c_the_figure_caption_says_plotted_and_what_a_real_difference_on_the_ri
 def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_page():
     text = " ".join(README.read_text(encoding="utf-8").split())
     assert (
-        "By its cracks under the microscope the stored cell looked fine (the paper reports no "
-        "robust difference in late grain-boundary cracking from the initial cathode), yet its "
-        "capacity at the faster rate collapsed."
+        "By its cracks the stored cell matches a fresh one (the dataset's paper reports no "
+        "robust difference in late grain-boundary cracking from the initial cathode; this "
+        "project's own comparison of the sections is in [`docs/verdict.md`](docs/verdict.md)), "
+        "yet at the faster discharge it delivered almost nothing. This project names no cause: "
+        "[`docs/failed-cell.md`](docs/failed-cell.md) says what one added resistance can and "
+        "cannot explain."
     ) in text
+    assert "initial, stored" in (ROOT / "docs" / "verdict.md").read_text(encoding="utf-8")
     data = (ROOT / "docs" / "data.md").read_text(encoding="utf-8")
     assert "open: a grain-boundary crack with a visible gap | intergranular_late" in data
 
@@ -573,19 +598,28 @@ def test_1c_how_to_run_says_how_to_get_uv_the_python_version_and_what_is_skipped
     text = " ".join(README.read_text(encoding="utf-8").split())
     run = text[text.index("## How to run") : text.index("## Credits")]
     for needle in (
-        "[uv](https://docs.astral.sh/uv/) (`pip install uv` gets it) and Python `3.12`",
+        "[uv](https://docs.astral.sh/uv/) (`pip install uv` gets it), which fetches Python `3.12`, "
+        "the one version the project allows, if it is missing",
+        "Clone the repository (`git clone <the address of this repository>`) and work in its top "
+        "folder.",
+        "in an older Windows PowerShell, type the two halves one after the other",
+        "`demo` runs the whole method on an invented example with a known answer, with no image "
+        "and no model",
         "the check, which takes minutes, passes on a fresh copy",
         "or the training packages or the cell-simulation package, which are not installed by "
         "default",
-        "except `docs/demo/data.json`"
-        if False
-        else "`docs/demo/data.json`, which holds recorded rows",
+        "`docs/demo/data.json`, which holds recorded rows",
         "(each starts from a trained model's reading of the whole section)",
-        "`fetch` prints each file's size and whether its checksum is the published one",
-        "`check` prints each data check's name and its figures",
-        "The stored section is refused because it is held back and nothing is tuned on it.",
+        "`fetch` prints each file's size and whether its checksum is the published one; `check` "
+        "prints each data check's name and its figures; `demo --data` prints",
+        "Without the images `demo --data` ends with exit code `1`",
+        "The stored section is held back, so that nothing is tuned on it and its labels are read "
+        "only for its error budget, for Prediction 3 and for the corrected totals; `demo --data` "
+        "does not read it.",
         "(how much: [`docs/commands.md`](docs/commands.md))",
-        "`uv run errorbudget train stored` and the same for `initial` and `cycled`",
+        "training the models (`uv sync --all-groups` brings the training packages)",
+        "the maps of each model's reading of a section",
+        "gives every command with its arguments",
         "Each records its commit, command, start, end, exit code and a hash of its result",
         "The cell table is made from figures cited from the paper, not from results files.",
     ):
@@ -594,6 +628,15 @@ def test_1c_how_to_run_says_how_to_get_uv_the_python_version_and_what_is_skipped
     assert 'requires-python = ">=3.12,<3.13"' in pyproject
     assert "GB of free memory" in (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
     assert "train =" in pyproject and "cell = " in pyproject  # the two optional groups
+    assert "No `uv run errorbudget coarsen-read`" not in run
+    assert "uv run errorbudget label-draws`" not in run  # no command is shown without its arguments
+    assert "default-groups" in pyproject  # `uv sync` alone installs the default group only
+    assert "Polaron (2026): two posts describing tools" in text
+    assert "image quality, the error budget, correction and verdict, and the failed cell" in text
+    assert "The drawn cracks failed the realism limit set beforehand" in text
+    assert "(docs/drawn-cracks.md)" in text.replace("[`docs/drawn-cracks.md`](", "(").replace(
+        "docs/drawn-cracks.md))", "docs/drawn-cracks.md)"
+    )
 
 
 def test_1c_the_conditions_reading_is_read_with_the_four_files_and_is_none_where_it_is_not_there(
@@ -700,8 +743,20 @@ def test_4_a_case_with_no_range_is_named_and_not_given_a_range():
     )
     values = front.figure_values(files["verdicts"])
     assert values["cases"][0]["lower"] is None
-    assert values["cases"][0]["why_none"] == "total A is at or below zero"
-    assert b"no range from this draw" in front.front_page_figure(files["verdicts"])
+    assert values["cases"][0]["why_none"] == (
+        "the initial section's crops gave a total of zero or less"
+    )
+    figure = front.front_page_figure(files["verdicts"])
+    assert b"no range from this draw" in figure
+    assert b"total A" not in figure and b"at or below zero" not in figure
+    # the words are those of the answer and of the readout
+    for section in ("initial", "cycled"):
+        files["verdicts"]["corrected_totals"][section] = corrected(0.0)
+    files["verdicts"]["verdicts"][0]["first_repeat"]["answers"]["1.2"]["answer"] = "cannot tell"
+    said = readout.no_range_words(files["verdicts"]["verdicts"][0], files["verdicts"])
+    assert said in front.answer_block(files)
+    assert b"initial section" in front.front_page_figure(files["verdicts"])
+    assert b"no open crack" in front.front_page_figure(files["verdicts"])
 
 
 def test_4_the_same_file_gives_the_same_bytes_with_no_date_and_under_200_kb():

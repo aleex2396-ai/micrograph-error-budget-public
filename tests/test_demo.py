@@ -455,7 +455,8 @@ def test_the_front_page_gives_three_levels_each_with_what_it_needs_runs_and_prin
     assert "uv run ruff check . && uv run pytest -q" in first
     assert "uv run errorbudget fetch" in second and "uv run errorbudget demo --data" in second
     assert "stored" in second and "uv run errorbudget check" in second
-    assert "graphics card" in third and "uv run errorbudget train" in third
+    assert "graphics card" in third and "uv sync --all-groups" in third and "training" in third
+    assert "docs/commands.md" in third
     assert "no data" in first.lower() and "invented" in first
 
 

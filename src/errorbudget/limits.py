@@ -600,6 +600,13 @@ ARRIVAL_COMMAND = "`errorbudget accept <image> --nm-per-px <size>`"
 """How an image is checked on arrival: the command that accepts or returns one."""
 
 
+def sharp_nm(found: dict) -> str:
+    """The pixel size of the sharp images, in nm to one decimal: the mean over the two sections the
+    limits are made from (the number the imaging request states)."""
+    sharp = [found["pixel"]["sections"][s]["nm_per_px"] for s in TOGETHER]
+    return coarse_reading._rounded(sum(sharp) / len(sharp), 1)
+
+
 def _pixels_across(found: dict, entry: dict) -> str:
     """One sentence: pixels across a typical crack of each type, at the pixel size asked for."""
     mine = Limit(**entry["asked"])
@@ -618,13 +625,11 @@ def _pixels_across(found: dict, entry: dict) -> str:
         for c in cracks.CLASSES
         if widths[c] is not None
     ]
-    sharp = [found["pixel"]["sections"][s]["nm_per_px"] for s in TOGETHER]
     return (
         f"At {size:g} nm{where}, a typical crack (area over length at full sharpness) is this "
         "many pixels across: "
         + ", ".join(shown)
-        + f". The sharp images have pixels of {coarse_reading._rounded(sum(sharp) / len(sharp), 1)}"
-        " nm."
+        + f". The sharp images have pixels of {sharp_nm(found)} nm."
     )
 
 

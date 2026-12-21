@@ -203,8 +203,9 @@ L 355.888 41.64
     <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle" x="298.791301" y="31.573908" transform="rotate(-0 298.791301 31.573908)">50%</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 8px; font-family: 'DejaVu Sans'" transform="translate(176.085275 61.784031)">no range from this draw</text>
-    <text style="font-size: 8px; font-family: 'DejaVu Sans'" transform="translate(169.964025 71.386218)">(total A is at or below zero)</text>
+    <text style="font-size: 8px; font-family: 'DejaVu Sans'" transform="translate(176.085275 56.982937)">no range from this draw</text>
+    <text style="font-size: 8px; font-family: 'DejaVu Sans'" transform="translate(163.02465 66.585124)">(the initial section's crops held</text>
+    <text style="font-size: 8px; font-family: 'DejaVu Sans'" transform="translate(194.41715 76.187312)">no open crack)</text>
    </g>
    <g id="line2d_11">
     <path d="M 126.117434 102.617831 

@@ -8,7 +8,7 @@ Every figure sits between markers and is printed by `errorbudget readout-tables`
 
 The buyer is choosing between two lots of cathode and holds one cross-section of each: "does lot B crack more than lot A, by more than I care about?"
 
-The buyer cannot simply read the published totals: the buyer holds only the images, the model's reading of them and the labelled crops. The published totals, in the table of corrected totals, are the reference this mock is held against, and for open cracks they differ several-fold between the lots.
+The buyer cannot simply read the published totals: the buyer holds only the images, the model's reading of them and the dataset's labels for a few crops. The published totals, in the table of corrected totals, are the reference this mock is held against, and for open cracks they differ several-fold between the lots.
 
 Two cases are answered, fixed before the verdicts between sections were read and not chosen for their result: open cracks (the large cracks) and hairline cracks (a narrow class, where "cannot tell" was expected to be common).
 
@@ -25,7 +25,7 @@ The buyer's tolerance is 20%: a difference of less than that either way does not
 Every corrected number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end table -->
 
-For both cases the answer is "cannot tell". That is a result: the labelled crops behind this mock do not decide the buyer's question. For open cracks the first sample of crops from the initial section held no open crack, so no range can be given. For hairline cracks the range holds the point of no difference and reaches beyond the tolerance on both sides.
+For both cases the answer is "cannot tell". That is a result: the labelled crops behind this mock do not decide the buyer's question. For open cracks the initial section's crops held no open crack, so no range can be given. For hairline cracks the range holds the point of no difference and reaches beyond the tolerance on both sides.
 
 ## How sure
 
@@ -34,7 +34,7 @@ The first block gives the ratio of the two corrected totals, each per unit of ar
 <!-- table: readout, how sure -->
 | Case | Ratio B / A per unit of area, first draw | 95% range, first draw | Share of the repeats at 20%: real, no matter, cannot tell | Repeats with no range |
 | --- | --- | --- | --- | --- |
-| open cracks | n/a | no range (the first sample of crops from the initial section held no open crack) | 4.9% / 0.0% / 95.1% | 464 of 2000 |
+| open cracks | n/a | no range (the initial section's crops held no open crack) | 4.9% / 0.0% / 95.1% | 464 of 2000 |
 | hairline cracks | 0.98 | 0.59 to 1.64 | 2.3% / 0.0% / 97.7% | 0 of 2000 |
 
 Shares of 2000 repeats, repeat i of one section with repeat i of the other.
@@ -111,6 +111,8 @@ From the first draw, at each section's own number of crops.
 Every corrected number is corrected towards the dataset's published labels, not towards the truth.
 
 "Yes" under more imaging worth considering means only that, by the cost rule (`verdict.cost_table`), the assumed cost of one more day of imaging is below the smaller of the two expected costs; it does not mean that more imaging would settle the case.
+
+By the example costs, for hairline cracks the smaller expected cost is that of rejecting now. The costs are assumptions and the verdict is made from the range alone, so it stays what the first table says.
 <!-- end table -->
 
 ## Beside: the other form of correction

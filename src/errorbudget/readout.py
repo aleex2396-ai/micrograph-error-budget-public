@@ -178,7 +178,7 @@ def no_range_words(entry: dict, result: dict) -> str:
     """Why a case has no range, in plain words, the same on the front page and on the readout.
 
     Where the file's reason is that one section's total is at or below zero, the words say the
-    first sample of crops from that section held no crack of the class when the file's corrected
+    crops of that section held no crack of the class when the file's corrected
     total of that section, at that number of crops, is nothing, and otherwise that it gave a total
     of zero or less. Any other reason is given in the file's own words."""
     first = entry["first_repeat"]
@@ -190,8 +190,8 @@ def no_range_words(entry: dict, result: dict) -> str:
     total = result["corrected_totals"][section]["runs"][str(crops)][entry["class"]]
     name = _name(entry["class"]).removesuffix("s")
     if total["first_repeat"]["estimate"] == 0:
-        return f"the first sample of crops from the {section} section held no {name}"
-    return f"the first sample of crops from the {section} section gave a total of zero or less"
+        return f"the {section} section's crops held no {name}"
+    return f"the {section} section's crops gave a total of zero or less"
 
 
 def _range_words(entry: dict, result: dict) -> str:
@@ -385,6 +385,33 @@ def _costs(result: dict, chosen: list[dict]) -> str:
         + tables._caption()
         + "\n\n"
         + IMAGING_NOTE
+        + _favoured(chosen)
+    )
+
+
+def _favoured(chosen: list[dict]) -> str:
+    """Which of the two actions the example costs favour, for each case that has a cost table, and
+    that this does not change the verdict: the verdict is `verdict.verdict` on the range alone, and
+    the costs are assumptions."""
+    said = []
+    for entry in chosen:
+        table = entry["first_repeat"]["cost_table"]
+        if table is None:
+            continue
+        one = table[KEY]
+        if one["cost_accept"] == one["cost_reject"]:
+            continue
+        action = "accepting" if one["cost_accept"] < one["cost_reject"] else "rejecting"
+        said.append(
+            f"for {_name(entry['class'])} the smaller expected cost is that of {action} now"
+        )
+    if not said:
+        return ""
+    return (
+        "\n\nBy the example costs, "
+        + "; ".join(said)
+        + ". The costs are assumptions and the verdict is made from the range alone, so it stays "
+        "what the first table says."
     )
 
 
