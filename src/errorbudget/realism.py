@@ -48,7 +48,7 @@ from errorbudget.place import (
     room_around,
     rooted_crack,
 )
-from errorbudget.record import _stamp, place_without_replacing, recorded
+from errorbudget.record import _stamp, move_to_reserved_name, recorded, write_and_place
 
 HALF = 24
 SMALL = 10
@@ -257,14 +257,16 @@ def _test(section: str, seed: int, folder: Path) -> dict:
             },
         }
         print(section, name, json.dumps(about["told_apart"][name]), flush=True)
-    partial = folder / f"realism-{section}.npz.partial"
-    with open(partial, "wb") as stream:
-        np.savez_compressed(
-            stream, **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()}
-        )
+
+    def write(partial: Path) -> None:
+        with open(partial, "wb") as stream:  # a stream: `savez` would add `.npz` to a name
+            np.savez_compressed(
+                stream, **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()}
+            )
+
     # squares that appeared while this run worked are set aside too, never replaced
-    place_without_replacing(
-        partial, folder / f"realism-{section}.npz", lambda: _set_squares_aside(section, folder)
+    write_and_place(
+        folder / f"realism-{section}.npz", write, lambda: _set_squares_aside(section, folder)
     )
     return about
 
@@ -277,11 +279,7 @@ def _set_squares_aside(section: str, folder: Path) -> None:
         return
     first = folder / f"realism-{section}.json"
     stamp = _stamp(first if first.exists() else squares)
-    kept, count = squares.with_name(f"realism-{section}.{stamp}.npz"), 1
-    while kept.exists():
-        count += 1
-        kept = squares.with_name(f"realism-{section}.{stamp}-{count}.npz")
-    squares.rename(kept)
+    move_to_reserved_name(squares, f"realism-{section}.{stamp}", ".npz")
 
 
 def run(sections: list[str], seed: int = 0) -> dict:
