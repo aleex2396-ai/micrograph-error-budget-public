@@ -574,13 +574,16 @@ def test_1c_the_figure_caption_says_plotted_and_what_a_real_difference_on_the_ri
 def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_page():
     text = " ".join(README.read_text(encoding="utf-8").split())
     assert (
-        "By its cracks the stored cell matches a fresh one (the dataset's paper reports no "
-        "robust difference in late grain-boundary cracking from the initial cathode; this "
-        "project's own comparison of the sections is in [`docs/verdict.md`](docs/verdict.md)), "
-        "yet at the faster discharge it delivered almost nothing. This project names no cause: "
-        "[`docs/failed-cell.md`](docs/failed-cell.md) says what one added resistance can and "
-        "cannot explain."
+        "The dataset's paper reports no robust difference in late grain-boundary cracking "
+        "between the stored cathode and the initial one, yet at the faster discharge the stored "
+        "cell delivered almost nothing. This project's own comparison of the two sections "
+        "([`docs/verdict.md`](docs/verdict.md)), at the tolerance of the answer above, finds more "
+        "cracking inside grains (in-grain cracks) in the stored section at two of the four crop "
+        "counts tried and cannot tell at the other two; for the other crack classes it cannot "
+        "tell."
     ) in text
+    assert "matches a fresh one" not in text and "cracks look fine" not in text
+    assert "The stored cell is the warning: cracks reported fine, yet it failed." in text
     assert "initial, stored" in (ROOT / "docs" / "verdict.md").read_text(encoding="utf-8")
     data = (ROOT / "docs" / "data.md").read_text(encoding="utf-8")
     assert "open: a grain-boundary crack with a visible gap | intergranular_late" in data
@@ -867,3 +870,44 @@ def test_1c_the_step_of_the_pixel_grid_is_the_range_the_image_quality_page_gives
     assert "One step is 1.41 to 1.44 times" in " ".join(
         (ROOT / "docs" / "image-quality.md").read_text(encoding="utf-8").split()
     )
+
+
+def test_1_a_share_that_ends_in_a_half_is_rounded_up_from_the_count_as_the_table_command_does():
+    files = built_files()
+    pooled = files["prediction 1"]["scored"]["shares"][0]["pooled"]
+    pooled["corrected"] = {"share_holding": 7604 / 8000, "holds": 7604, "repeats": 8000}
+    pooled["uncorrected"] = {"share_holding": 7101 / 8000, "holds": 7101, "repeats": 8000}
+    why = front.predictions(files)[0]["why"]
+    assert "the uncorrected range held the truth in 88.8% of repeats (7101 of 8000)" in why
+    assert "and the corrected range in 95.1% (7604 of 8000)" in why  # not 95.0%
+    # the same count, in the sentence of a prediction that passed
+    passed = built_files((True, False, False, False))
+    passed["prediction 1"]["scored"]["shares"][0]["pooled"]["corrected"] = pooled["corrected"]
+    assert (
+        "the lowest corrected share was 95.1% at the share 0.0005"
+        in (front.predictions(passed)[0]["why"])
+    )
+
+
+def test_1c_the_pages_sentence_on_the_stored_section_is_what_the_verdict_page_rows_say():
+    """The 20% column is the second of the four; in-grain is real (B, the stored, higher) at 20
+    and 80 crops each and cannot tell at 10 and 40; the other classes cannot tell at all four."""
+    rows = [
+        line.split(" | ")
+        for line in (ROOT / "docs" / "verdict.md").read_text(encoding="utf-8").splitlines()
+        if line.startswith("| initial, stored |")
+    ]
+    rows = rows[:16]  # the first table of the page: verdicts from the first draw, four tolerances
+    assert {r[2] for r in rows} == {"10, 10", "20, 20", "40, 40", "80, 80"}
+    assert len(rows) == 16 and all(r[5] in ("cannot tell", "real (B higher)") for r in rows)
+    said = {}
+    for row in rows:
+        said.setdefault(row[1], {})[row[2]] = row[6]  # class, crops -> the answer at 20%
+    assert said["in-grain"] == {
+        "10, 10": "cannot tell",
+        "20, 20": "real (B higher)",
+        "40, 40": "cannot tell",
+        "80, 80": "real (B higher)",
+    }
+    for cls in ("hairline", "open", "all classes"):
+        assert set(said[cls].values()) == {"cannot tell"}, cls

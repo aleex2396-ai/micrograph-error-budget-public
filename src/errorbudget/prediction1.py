@@ -670,7 +670,7 @@ def run(results=None, argv: Sequence[str] | None = None) -> dict:
 # ---- the printed table and the tables of the pages -----------------------------------------------
 
 
-def _percent(holds: int, repeats: int) -> str:
+def percent(holds: int, repeats: int) -> str:
     """The share as a percent with one decimal, half away from zero, from the exact fraction."""
     shown = (Decimal(holds) * 100 / Decimal(repeats)).quantize(Decimal("0.1"), ROUND_HALF_UP)
     return f"{shown}%"
@@ -720,11 +720,11 @@ def tables(result: dict) -> dict[str, str]:
                 _says(one["share"]),
                 str(c["repeats"]),
                 str(c["holds"]),
-                _percent(c["holds"], c["repeats"]),
+                percent(c["holds"], c["repeats"]),
                 str(c["no_range"]),
                 str(c["unbounded"]),
                 str(u["holds"]),
-                _percent(u["holds"], u["repeats"]),
+                percent(u["holds"], u["repeats"]),
                 str(u["no_range"]),
                 str(u["unbounded"]),
                 _no(one["failed"]),
@@ -767,10 +767,10 @@ def tables(result: dict) -> dict[str, str]:
                 f["section"],
                 str(f["population_seed"]),
                 f"{f['corrected']['holds']} of {f['corrected']['repeats']}",
-                _percent(f["corrected"]["holds"], f["corrected"]["repeats"]),
+                percent(f["corrected"]["holds"], f["corrected"]["repeats"]),
                 _two(f["corrected"]["width_median"]),
                 f"{f['uncorrected']['holds']} of {f['uncorrected']['repeats']}",
-                _percent(f["uncorrected"]["holds"], f["uncorrected"]["repeats"]),
+                percent(f["uncorrected"]["holds"], f["uncorrected"]["repeats"]),
                 _two(f["uncorrected"]["width_median"]),
             ]
             for one in scored["shares"]
@@ -789,9 +789,9 @@ def tables(result: dict) -> dict[str, str]:
                     str(alone["files"]),
                     str(c["repeats"]),
                     f"{c['holds']}",
-                    _percent(c["holds"], c["repeats"]),
+                    percent(c["holds"], c["repeats"]),
                     f"{u['holds']}",
-                    _percent(u["holds"], u["repeats"]),
+                    percent(u["holds"], u["repeats"]),
                     _widths(alone["file_figures"], "corrected"),
                 ]
             )
@@ -822,11 +822,11 @@ def tables(result: dict) -> dict[str, str]:
                     f"{one['files_found']} of {one['files_expected']}",
                     str(c["repeats"]),
                     str(c["holds"]),
-                    _percent(c["holds"], c["repeats"]),
+                    percent(c["holds"], c["repeats"]),
                     str(c["no_range"]),
                     str(c["unbounded"]),
                     str(u["holds"]),
-                    _percent(u["holds"], u["repeats"]),
+                    percent(u["holds"], u["repeats"]),
                     _widths(one["files"], "corrected"),
                 ]
             )
@@ -855,10 +855,10 @@ def table(result: dict) -> str:
     lines = ["share | corrected holds | uncorrected holds | passes"]
     for one in scored["shares"]:
         c, u = one["pooled"]["corrected"], one["pooled"]["uncorrected"]
-        held_c = f"{c['holds']} of {c['repeats']} ({_percent(c['holds'], c['repeats'])})"
+        held_c = f"{c['holds']} of {c['repeats']} ({percent(c['holds'], c['repeats'])})"
         lines.append(
             f"{_says(one['share'])} | {held_c}"
-            f" | {u['holds']} of {u['repeats']} ({_percent(u['holds'], u['repeats'])})"
+            f" | {u['holds']} of {u['repeats']} ({percent(u['holds'], u['repeats'])})"
             f" | {_no(one['failed'])}"
         )
     lines.append(scored["verdict"])

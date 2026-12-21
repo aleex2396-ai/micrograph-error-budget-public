@@ -643,7 +643,7 @@ def _held(pooled: dict) -> str:
     """The share of the pooled repeats that held the true total, from the exact fraction as
     `errorbudget prediction-1-tables` writes it (a float share can fall on the wrong side of a
     half)."""
-    return prediction1._percent(pooled["holds"], pooled["repeats"])
+    return prediction1.percent(pooled["holds"], pooled["repeats"])
 
 
 def _files_widths(share: dict, which: str) -> str:

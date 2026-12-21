@@ -44,6 +44,7 @@ from errorbudget import (
     fresh_clone,
     limits,
     paths,
+    prediction1,
     readout,
     verdict,
 )
@@ -344,6 +345,12 @@ def _p1_mark(marks: dict) -> str:
     )
 
 
+def _held(pooled: dict) -> str:
+    """The share of repeats that held the truth, from the count, by the rounding the table command
+    of Prediction 1 uses (the exact fraction, half away from zero)."""
+    return prediction1.percent(pooled["holds"], pooled["repeats"])
+
+
 def _p1_why(scored: dict) -> str:
     failing = [s for s in scored["shares"] if not s["passes"]]
     if failing:
@@ -354,14 +361,13 @@ def _p1_why(scored: dict) -> str:
         beside = one["pooled"][other]
         return (
             f"at the share {one['share']:g} the {half} range held the truth in "
-            f"{_percent(pooled['share_holding'])} of repeats ({pooled['holds']} of "
-            f"{pooled['repeats']}) and the {other} range in "
-            f"{_percent(beside['share_holding'])} ({beside['holds']} of {beside['repeats']})"
+            f"{_held(pooled)} of repeats ({pooled['holds']} of {pooled['repeats']}) and the "
+            f"{other} range in {_held(beside)} ({beside['holds']} of {beside['repeats']})"
         )
     lowest = min(scored["shares"], key=lambda s: s["pooled"]["corrected"]["share_holding"])
     pooled = lowest["pooled"]["corrected"]
     return (
-        f"every share passed; the lowest corrected share was {_percent(pooled['share_holding'])} "
+        f"every share passed; the lowest corrected share was {_held(pooled)} "
         f"at the share {lowest['share']:g}"
     )
 

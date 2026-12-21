@@ -2,7 +2,7 @@
 
 **When is a number measured from electrode images good enough to decide on?**
 
-Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (fresh, cycled, stored). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks look fine, yet it failed.
+Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (fresh, cycled, stored). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks reported fine, yet it failed.
 
 ## The answer
 
@@ -24,7 +24,7 @@ Left: from the first of the 2000 draws, as [the plan](docs/analysis-plan.md) fix
 
 ## The cell that looked fine
 
-A crack number can look fine while the cell has failed. By its cracks the stored cell matches a fresh one (the dataset's paper reports no robust difference in late grain-boundary cracking from the initial cathode; this project's own comparison of the sections is in [`docs/verdict.md`](docs/verdict.md)), yet at the faster discharge it delivered almost nothing. This project names no cause: [`docs/failed-cell.md`](docs/failed-cell.md) says what one added resistance can and cannot explain.
+A crack number can look fine while the cell has failed. The dataset's paper reports no robust difference in late grain-boundary cracking between the stored cathode and the initial one, yet at the faster discharge the stored cell delivered almost nothing. This project's own comparison of the two sections ([`docs/verdict.md`](docs/verdict.md)), at the tolerance of the answer above, finds more cracking inside grains (in-grain cracks) in the stored section at two of the four crop counts tried and cannot tell at the other two; for the other crack classes it cannot tell. This project names no cause: [`docs/failed-cell.md`](docs/failed-cell.md) says what one added resistance can and cannot explain.
 
 <!-- front: cell table -->
 | Cell | C/15, Ah (% of fresh) | C/3, Ah (% of fresh) |
@@ -41,7 +41,7 @@ C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same condit
 <!-- front: four predictions -->
 |  | Predicted | Pass mark | Result | The figure that says why | File, recorded step |
 | --- | --- | --- | --- | --- | --- |
-| Prediction 1 | On drawn cracks (cracks drawn into the images, so the true total is known), the corrected 95% range is honest and the uncorrected one is not | corrected range holds the truth in 92% to 98% of repeats, uncorrected below 80%, at each of three rarities (the share of the image that the drawn cracks cover) | not met | at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats (7101 of 8000) and the corrected range in 95.0% (7604 of 8000) | `results/prediction-1.json`, `p1-score` |
+| Prediction 1 | On drawn cracks (cracks drawn into the images, so the true total is known), the corrected 95% range is honest and the uncorrected one is not | corrected range holds the truth in 92% to 98% of repeats, uncorrected below 80%, at each of three rarities (the share of the image that the drawn cracks cover) | not met | at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats (7101 of 8000) and the corrected range in 95.1% (7604 of 8000) | `results/prediction-1.json`, `p1-score` |
 | Prediction 2 | As pixels get coarser, crack length stays usable after crack area has failed | length's limit at least 2 steps of the pixel grid (the pixel sizes tried, each 1.41 to 1.44 times coarser than the one before) beyond area's, for at least 2 of 3 crack types | not met | 0 of 3 crack types passed | `results/coarsen-read.json`, `coarsen-read-all` |
 | Prediction 3 | Choosing crops where the model sees cracks beats choosing at random | a narrower range for open cracks in at least 2 of 3 sections | not met | 1 of 3 sections narrower | `results/section-verdicts-k0-log-t-initial-cycled-stored.json`, `p3-verdicts-k0` |
 | Prediction 4 | Whether one added resistance (one extra resistance in series with the whole simulated cell) explains the stored cell depends on how it was charged | without a voltage hold at the end of charging, some single added resistance lands near both measured capacities, and with a hold none does; met only if that holds for at least 15 of 20 simulated cells (they differ in coating loading, an assumption: the paper gives none) under each way of charging (own-rate: each discharge follows a charge at its own current; fixed-c3: both discharges follow a charge at C/3) | not met | 0 of 20 cells under own-rate and 0 of 20 cells under fixed-c3 | `results/cell-score.json`, `p4-cell-score` |
