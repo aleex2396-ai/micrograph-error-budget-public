@@ -603,8 +603,10 @@ def test_5_a_timing_of_a_failed_or_changed_run_is_refused(tmp_path):
 
 
 def write_four(folder: Path) -> None:
+    """The four files the page reads, and the conditions reading the pixel-size limit needs."""
     folder.mkdir(parents=True, exist_ok=True)
-    for key, name in front.FILE_NAMES.items():
+    names = {**front.FILE_NAMES, "conditions": front.CONDITIONS_FILE}
+    for key, name in names.items():
         write = built_files()[key]
         (folder / name).write_text(
             json.dumps({"exit_code": 0, "output_sha256": output_hash(write), "result": write}),
@@ -673,15 +675,18 @@ def test_6_the_front_page_says_what_a_fresh_clone_holds_can_and_cannot_remake():
     text = flat(PAGE)
     for sentence in (
         "A fresh clone holds the code, the tests and the pages, and none of the images, the "
-        "trained models or the results files.",
+        "trained models or the results files; the one exception is `docs/demo/data.json`, which "
+        "holds recorded rows that the demo page looks up.",
         "It can run every test that needs no data and the first level of the demo, and, with the "
         "download, check the data and remake the published labels' table at coarser pixels.",
-        "It cannot remake the models, any model's readings, any draw on the published labels, "
+        "It cannot remake the models, any model's readings, any draw on the published labels "
+        "(each starts from a trained model's reading of the whole section), "
         "any verdict or any prediction's score without a graphics card and many hours:",
         "every table on these pages was made from results files on one laptop, and is held to "
         "them by tests that skip without those files.",
     ):
         assert sentence in text, sentence
+    assert (ROOT / "docs" / "demo" / "data.json").is_file()  # the exception the page names
 
 
 def test_6_the_front_page_never_says_a_fresh_clone_reproduces_the_results():

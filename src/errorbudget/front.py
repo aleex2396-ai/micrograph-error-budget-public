@@ -4,12 +4,15 @@
 a fresh clone), and prints the blocks, each between a comment with its name and one that ends it,
 so that no figure of the front page is typed by hand:
 
-- `answer`: what the project found for the question, for the pair and the two classes of the
-  readout, and how many of the four predictions were met;
+- `answer`: the method in a few plain sentences, what the project found for the question, for the
+  pair and the two classes of the readout, how many crops would settle it (the readout's own
+  line), the pixel-size limit of the imaging request, and how many of the four predictions were
+  met;
 - `cell table`: the capacities of the fresh, the cycled and the stored cell as the dataset's paper
   reports them. These are the only figures that are not read from a results file: they are typed
   once, in `PAPER_CELLS`, each with its place in the paper;
-- `figure caption`: what the figure shows, with its figures;
+- `figure caption`: what the figure shows, with its figures, and the terms and the source of the
+  cell table;
 - `four predictions`: one row for each prediction;
 - `times note`, `time first level`, `time second level` and `time third level`: the times of the
   "How to run" section, printed from `fresh-clone.json` (`errorbudget fresh-clone-timing`) with
@@ -23,9 +26,9 @@ the files read (`read_files`): the same files and the same locked packages give 
 The pair and the two classes are the readout's: the initial section against the cycled one, open
 and hairline cracks, at a tolerance of 20%. They were fixed before the verdicts were read for the
 readout; the stored section is never used here except through the score of Prediction 3.
-Files read: `coarsen-read.json`, `prediction-1.json`, `cell-score.json` and the `k` 0 file of
-`section-verdicts`. Nothing is written into the results folder and no model, image or simulation
-is run.
+Files read: `coarsen-read.json`, `prediction-1.json`, `cell-score.json`, the `k` 0 file of
+`section-verdicts` and, for the pixel-size limit, `conditions-read.json`. Nothing is written into
+the results folder and no model, image or simulation is run.
 """
 
 import io
@@ -34,7 +37,7 @@ import math
 from datetime import datetime
 from pathlib import Path
 
-from errorbudget import choose, coarse_reading, fresh_clone, paths, verdict
+from errorbudget import choose, coarse_reading, fresh_clone, limits, paths, readout, verdict
 from errorbudget.coarse_reading import _rounded, _table
 from errorbudget.record import output_hash
 
@@ -51,6 +54,10 @@ FILE_NAMES = {
     "verdicts": "section-verdicts-k0-log-t-initial-cycled-stored.json",
     "cell score": "cell-score.json",
 }
+CONDITIONS_FILE = limits.CONDITIONS_FILE
+"""The reading of the image conditions, read only for the pixel-size limit of the imaging request
+(with `coarsen-read.json`, as `errorbudget limits` reads them). Not among `FILE_NAMES`: the report's
+answer names those four and no other."""
 STEPS = {
     "coarsen": "coarsen-read-all",
     "prediction 1": "p1-score",
@@ -93,21 +100,23 @@ repeats the shares (`DISCUSSION`: 74% and 86% at C/15; 4% against 86% at C/3).""
 
 
 def _cell_text(entry: dict) -> str:
-    text = " and ".join(entry["ah"])
+    text = ", ".join(entry["ah"])
     return text if entry["share"] is None else f"{text} ({entry['share']}%)"
 
 
 def cell_table() -> str:
     """The table of the three cells, printed from `PAPER_CELLS` and from nothing else."""
     rows = [[c["name"], _cell_text(c["C/15"]), _cell_text(c["C/3"])] for c in PAPER_CELLS.values()]
-    return _table(["Cell", "C/15, Ah (share of fresh)", "C/3, Ah (share of fresh)"], rows)
+    return _table(["Cell", "C/15, Ah (% of fresh)", "C/3, Ah (% of fresh)"], rows)
 
 
 def cell_caption() -> str:
+    """The terms of the cell table and its source, said once, under the figure."""
     return (
-        f"Capacity in amp-hours, from the dataset's paper: {PAPER}; {SUPPLEMENT}. "
-        "Fresh and stored are the paper's initial and calendar-aged cells. "
-        "One cell each: a caution, not a law."
+        "Cell table: C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same "
+        f"condition as the {PAIR[0]} section; stored is the paper's calendar-aged cell. One cell "
+        f"each: a caution, not a law. Capacity in amp-hours, from the dataset's paper: {PAPER}; "
+        f"{SUPPLEMENT}."
     )
 
 
@@ -134,11 +143,13 @@ def read_timing(folder=None) -> dict | None:
 
 
 def read_files(folder=None) -> dict:
-    """The `result` of each of the four files (`FILE_NAMES`), by the keys of `FILE_NAMES`, and
-    under "timing" that of the timing file, None where it is not there.
+    """The `result` of each of the four files (`FILE_NAMES`), by the keys of `FILE_NAMES`, under
+    "conditions" that of `conditions-read.json` (read for the pixel-size limit; the answer refuses
+    to be made without it, but the prediction table does not need it) and under "timing" that of
+    the timing file, None where either is not there.
 
     The files of Prediction 1 and of Prediction 4 are read as their own commands read them; each
-    of the four is refused if it records a run that did not finish or was changed after it was
+    of the five is refused if it records a run that did not finish or was changed after it was
     written. Reads and writes nothing else."""
     where = Path(paths.RESULTS if folder is None else folder)
     found = {}
@@ -147,6 +158,12 @@ def read_files(folder=None) -> dict:
         if not path.is_file():
             raise FileNotFoundError(f"no results file {name} in {where}")
         found[key] = _finished(json.loads(path.read_text(encoding="utf-8")), name)
+    path = where / CONDITIONS_FILE
+    found["conditions"] = (
+        _finished(json.loads(path.read_text(encoding="utf-8")), CONDITIONS_FILE)
+        if path.is_file()
+        else None
+    )
     found["timing"] = read_timing(where)
     return found
 
@@ -222,7 +239,8 @@ def predictions(files: dict) -> list[dict]:
         {
             "number": 1,
             "predicted": (
-                "On drawn cracks, the corrected 95% range is honest and the uncorrected one is not"
+                "On drawn cracks (cracks drawn into the images, so the true total is known), the "
+                "corrected 95% range is honest and the uncorrected one is not"
             ),
             "mark": _p1_mark(p1["pass_marks"]),
             "met": bool(p1["met"]),
@@ -237,8 +255,8 @@ def predictions(files: dict) -> list[dict]:
             ),
             "mark": (
                 f"length's limit at least {coarse_reading.STEPS_APART} steps of the pixel "
-                f"grid beyond area's, for at least {coarse_reading.TYPES_NEEDED} of {types} "
-                "crack types"
+                "grid (the pixel sizes tried, each coarser than the one before) beyond area's, "
+                f"for at least {coarse_reading.TYPES_NEEDED} of {types} crack types"
             ),
             "met": bool(p2["prediction_met"]),
             "why": f"{p2['types_passing']} of {types} crack types passed",
@@ -260,12 +278,13 @@ def predictions(files: dict) -> list[dict]:
         {
             "number": 4,
             "predicted": (
-                "Whether one added resistance explains the stored cell depends on how it was "
-                "charged"
+                "Whether one added resistance (one extra resistance in series with the whole "
+                "simulated cell) explains the stored cell depends on how it was charged"
             ),
             "mark": (
-                f"met only if it holds for at least {p4['needed']} of {p4['cells']} cells "
-                "under each way of charging"
+                f"met only if it holds for at least {p4['needed']} of {p4['cells']} simulated "
+                "cells (they differ in coating loading, an assumption: the paper gives none) "
+                f"under each way of charging ({_ways(p4['counts'])})"
             ),
             "met": p4["verdict"] == "met",
             "why": " and ".join(
@@ -278,12 +297,24 @@ def predictions(files: dict) -> list[dict]:
     return rows
 
 
+WAYS = {
+    "own-rate": "each discharge follows a charge at its own current",
+    "fixed-c3": "both discharges follow a charge at C/3",
+}
+"""The two ways of charging of Prediction 4, as `docs/failed-cell.md` ("The command") says them."""
+
+
+def _ways(counts: dict) -> str:
+    return "; ".join(f"{way}: {WAYS.get(way, 'a way of charging')}" for way in counts)
+
+
 def _p1_mark(marks: dict) -> str:
     low, high = marks["corrected_at_least"], marks["corrected_at_most"]
     return (
         f"corrected range holds the truth in {_rounded(low * 100, 0)}% to "
         f"{_rounded(high * 100, 0)}% of repeats, uncorrected below "
-        f"{_rounded(marks['uncorrected_below'] * 100, 0)}%, at each of three rarities"
+        f"{_rounded(marks['uncorrected_below'] * 100, 0)}%, at each of three rarities (the "
+        "share of the image that the drawn cracks cover)"
     )
 
 
@@ -358,6 +389,87 @@ def answer_text(files: dict) -> str:
     )
 
 
+PLAN_PAGE = "docs/analysis-plan.md"
+
+
+def _higher(said: verdict.Verdict) -> str:
+    return "" if said.higher is None else f", {PAIR[0 if said.higher == 'A' else 1]} higher"
+
+
+def _settle_words(files: dict, cls: str) -> str:
+    """How many crops would settle one case: the readout's own call (`readout.settled`), written
+    for this page: "not within" the largest number tried where none does."""
+    got, most = readout.settled(files["verdicts"], cls)
+    name = _name(cls)
+    if got is None:
+        return f"{name}, not within {most}"
+    same, other = got[0]
+    each = f"{same} crops of each section" if same == other else f"{same} and {other} crops"
+    return f"{name} need {each}"
+
+
+def pixel_limit(files: dict) -> dict:
+    """The pixel-size entry of the imaging request's limits (`limits.asked`), made from the
+    conditions reading and the scored reading at coarser pixels by the rule of
+    `docs/image-quality.md`, the same call that makes the request's table."""
+    if files.get("conditions") is None:
+        raise FileNotFoundError(f"no results file {CONDITIONS_FILE}")
+    found = {"conditions": files["conditions"], "pixel": files["coarsen"]}
+    limits.check_readings(found)
+    return limits.asked(found)[limits.PIXEL]
+
+
+def pixel_limit_text(entry: dict) -> str:
+    """One sentence on the pixel-size limit the imaging request asks for, saying that it is
+    simulated: the status and the strength are the ones `limits.words` writes into the request's
+    table ("below 32", "90", "at least 180", "n/a")."""
+    mine = limits.Limit(**entry["asked"])
+    strengths = entry["strengths"]
+    asks = "The imaging request asks for"
+    if mine.status == limits.BELOW:
+        return f"{asks} pixels finer than {strengths[0]:g} nm (simulated)."
+    if mine.status == limits.AT:
+        return f"{asks} pixels no coarser than {strengths[mine.index]:g} nm (simulated)."
+    if mine.status == limits.AT_LEAST:
+        return (
+            f"The imaging request sets no pixel-size limit up to {strengths[mine.index]:g} nm, "
+            "the coarsest size tried (simulated)."
+        )
+    return "The imaging request sets no pixel-size limit (simulated)."
+
+
+def answer_block(files: dict) -> str:
+    """The answer, in four short paragraphs: the method; the case and its answer for the pair and
+    the two classes at the tolerance, at each section's own number of crops (the first draw, as the
+    plan fixes it); how many crops would settle each case and the pixel-size limit of the imaging
+    request; and how many of the four predictions were met. Every figure is read from the recorded
+    files by the functions of this module, of `readout` and of `limits`; none is typed."""
+    result = files["verdicts"]
+    entries = case_entries(result)
+    parts = []
+    for entry in entries:
+        said = case_answer(entry)
+        why = ""
+        if entry["first_repeat"]["no_range"] is not None:
+            why = f" ({readout.no_range_words(entry, result)}, so no range)"
+        parts.append(f"{_name(entry['class'])}, {said.answer}{_higher(said)}{why}")
+    crops = entries[0]["crops"]
+    share = readout.NEEDED[0] / readout.NEEDED[1]
+    rows = predictions(files)
+    sentences = [
+        choose.METHOD,
+        f"Does the {PAIR[1]} section differ from the {PAIR[0]}, per unit of area, by over "
+        f"{_tolerance_percent()}? With {crops[0]} and {crops[1]} labelled crops: "
+        f"{parts[0]}; {parts[1]}. Each answer is the first draw, as [the plan]({PLAN_PAGE}) "
+        "fixes it.",
+        f"To settle it (one clear answer in at least {_rounded(share * 100, 0)}% of repeats) "
+        f"{'; '.join(_settle_words(files, cls) for cls, _ in CASES)}. "
+        + pixel_limit_text(pixel_limit(files)),
+        f"{met_count(rows)} of {len(rows)} predictions were met. Every number is {choose.WORDS}.",
+    ]
+    return "\n\n".join(sentences)
+
+
 def figure_caption(files: dict) -> str:
     entries = case_entries(files["verdicts"])
     shares = []
@@ -375,9 +487,10 @@ def figure_caption(files: dict) -> str:
         f"Left: from the first of the {entries[0]['over_repeats']['repeats']} draws, the ratio "
         f"of the {PAIR[1]} section's crack total to the {PAIR[0]} section's, "
         f"per unit of area, with its 95% range, against the bands of the tolerances ({bands}); "
-        "a case with no range from the first draw is named and not drawn. Right: how many of the "
+        "a case with no range from the first draw is named and not plotted. Right: how many of the "
         f"{entries[0]['over_repeats']['repeats']} repeated draws give each answer at "
-        f"{_tolerance_percent()}: {'; '.join(shares)}. Every number is {choose.WORDS}."
+        f"{_tolerance_percent()} (a real difference counts either section being higher, the two "
+        f"sides together): {'; '.join(shares)}. Every number is {choose.WORDS}. {cell_caption()}"
     )
 
 
@@ -480,8 +593,8 @@ def time_blocks(timing: dict | None) -> dict[str, str]:
 def blocks(files: dict) -> dict[str, str]:
     """The blocks of the front page, by name (`BLOCK_NAMES`)."""
     made = {
-        "answer": answer_text(files),
-        "cell table": cell_table() + "\n\n" + cell_caption(),
+        "answer": answer_block(files),
+        "cell table": cell_table(),
         "figure caption": figure_caption(files),
         "four predictions": predictions_table(files),
         **time_blocks(files.get("timing")),

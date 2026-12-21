@@ -2,35 +2,38 @@
 
 **When is a number measured from electrode images good enough to decide on?**
 
-Battery teams photograph a cut electrode, let a model mark the cracks, and decide from the total. This
-project measures how wrong that total can be. The answer is one of three: a real difference, no difference
-that matters, or cannot tell.
+This project measures how wrong a model's crack total can be. The answer is a real difference, no
+difference that matters, or cannot tell.
 
 ## The answer
 
 <!-- front: answer -->
-Two sections of one published dataset, the initial and the cycled, with 10 and 11 labelled crops and a tolerance of 20%: open cracks, cannot tell (no range: total A is at or below zero); hairline cracks, cannot tell. Each answer is from the first of the 2000 repeated draws, as the plan fixes it; 95.1% and 97.7% of the draws give the same answer (corrected towards the dataset's published labels, not towards the truth). All 4 predictions were scored once and 0 were met; a prediction not met is a result.
+A trained model reads the whole section. A few small crops are drawn at random, with higher odds where it sees cracks. Their published labels alone estimate the section's crack total, with a 95% range.
+
+Does the cycled section differ from the initial, per unit of area, by over 20%? With 10 and 11 labelled crops: open cracks, cannot tell (the first sample of crops from the initial section held no open crack, so no range); hairline cracks, cannot tell. Each answer is the first draw, as [the plan](docs/analysis-plan.md) fixes it.
+
+To settle it (one clear answer in at least 80% of repeats) open cracks need 80 crops of each section; hairline cracks, not within 80. The imaging request asks for pixels finer than 32 nm (simulated).
+
+0 of 4 predictions were met. Every number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end front -->
 
 ## The cell that looked fine
 
-A stored cell delivered almost nothing at a moderate rate; the paper reports no robust difference in late
-grain-boundary cracking from the initial cathode.
+By its cracks under the microscope the stored cell looked fine (the paper reports no robust difference in late
+grain-boundary cracking from the initial cathode), yet its capacity at the faster rate collapsed.
 
 <!-- front: cell table -->
-| Cell | C/15, Ah (share of fresh) | C/3, Ah (share of fresh) |
+| Cell | C/15, Ah (% of fresh) | C/3, Ah (% of fresh) |
 | --- | --- | --- |
-| Fresh (two cells) | 3.59 and 3.68 | 3.51 and 3.53 |
+| Fresh (two cells) | 3.59, 3.68 | 3.51, 3.53 |
 | Cycled | 3.12 (86%) | 3.04 (86%) |
 | Stored | 2.68 (74%) | 0.15 (4%) |
-
-Capacity in amp-hours, from the dataset's paper: Tegetmeyer-Kleine and others, arXiv 2608.27162 version 2; supplement, section 'Cell, ageing, and post-mortem sample preparation'. Fresh and stored are the paper's initial and calendar-aged cells. One cell each: a caution, not a law.
 <!-- end front -->
 
 ![Left: ratio of crack totals with its range against the tolerance bands. Right: share of repeated draws giving each answer.](docs/figures/front-page.svg)
 
 <!-- front: figure caption -->
-Left: from the first of the 2000 draws, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not drawn. Right: how many of the 2000 repeated draws give each answer at 20%: open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every number is corrected towards the dataset's published labels, not towards the truth.
+Left: from the first of the 2000 draws, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not plotted. Right: how many of the 2000 repeated draws give each answer at 20% (a real difference counts either section being higher, the two sides together): open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every number is corrected towards the dataset's published labels, not towards the truth. Cell table: C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same condition as the initial section; stored is the paper's calendar-aged cell. One cell each: a caution, not a law. Capacity in amp-hours, from the dataset's paper: Tegetmeyer-Kleine and others, arXiv 2608.27162 version 2; supplement, section 'Cell, ageing, and post-mortem sample preparation'.
 <!-- end front -->
 
 ## The four predictions
@@ -38,19 +41,19 @@ Left: from the first of the 2000 draws, the ratio of the cycled section's crack 
 <!-- front: four predictions -->
 |  | Predicted | Pass mark | Result | The figure that says why | File, recorded step |
 | --- | --- | --- | --- | --- | --- |
-| Prediction 1 | On drawn cracks, the corrected 95% range is honest and the uncorrected one is not | corrected range holds the truth in 92% to 98% of repeats, uncorrected below 80%, at each of three rarities | not met | at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats (7101 of 8000) | `results/prediction-1.json`, `p1-score` |
-| Prediction 2 | As pixels get coarser, crack length stays usable after crack area has failed | length's limit at least 2 steps of the pixel grid beyond area's, for at least 2 of 3 crack types | not met | 0 of 3 crack types passed | `results/coarsen-read.json`, `coarsen-read-all` |
+| Prediction 1 | On drawn cracks (cracks drawn into the images, so the true total is known), the corrected 95% range is honest and the uncorrected one is not | corrected range holds the truth in 92% to 98% of repeats, uncorrected below 80%, at each of three rarities (the share of the image that the drawn cracks cover) | not met | at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats (7101 of 8000) | `results/prediction-1.json`, `p1-score` |
+| Prediction 2 | As pixels get coarser, crack length stays usable after crack area has failed | length's limit at least 2 steps of the pixel grid (the pixel sizes tried, each coarser than the one before) beyond area's, for at least 2 of 3 crack types | not met | 0 of 3 crack types passed | `results/coarsen-read.json`, `coarsen-read-all` |
 | Prediction 3 | Choosing crops where the model sees cracks beats choosing at random | a narrower range for open cracks in at least 2 of 3 sections | not met | 1 of 3 sections narrower | `results/section-verdicts-k0-log-t-initial-cycled-stored.json`, `p3-verdicts-k0` |
-| Prediction 4 | Whether one added resistance explains the stored cell depends on how it was charged | met only if it holds for at least 15 of 20 cells under each way of charging | not met | 0 of 20 cells under own-rate and 0 of 20 cells under fixed-c3 | `results/cell-score.json`, `p4-cell-score` |
+| Prediction 4 | Whether one added resistance (one extra resistance in series with the whole simulated cell) explains the stored cell depends on how it was charged | met only if it holds for at least 15 of 20 simulated cells (they differ in coating loading, an assumption: the paper gives none) under each way of charging (own-rate: each discharge follows a charge at its own current; fixed-c3: both discharges follow a charge at C/3) | not met | 0 of 20 cells under own-rate and 0 of 20 cells under fixed-c3 | `results/cell-score.json`, `p4-cell-score` |
 <!-- end front -->
 
 ## Limits
 
-- The faults other than pixel size are simulated.
+- The faults other than pixel size (blur, noise, low contrast, streaks and stripes) are simulated. So is the coarser pixel size: it is made in software from the sharp images, not taken with a coarser microscope.
 - The published labels are the reference, not the truth.
 - Results hold for the labelled part of the top coating only.
 - One section per condition, and one failed cell.
-- The length measurement loses some diagonal cracks (see [`docs/checks.md`](docs/checks.md)).
+- The length measurement loses some diagonal cracks; Prediction 2 gives the same verdict with a corrected length (see [`docs/checks.md`](docs/checks.md)).
 
 ## Pages, in the order to read them
 
@@ -81,11 +84,11 @@ Three levels, each needing more than the one before.
 The times are measured on a fresh clone in an empty folder, by a closing run that has not been made: every time reads "not yet timed".
 <!-- end front -->
 
-A fresh clone holds the code, the tests and the pages, and none of the images, the trained models or the results files. It can run every test that needs no data and the first level of the demo, and, with the download, check the data and remake the published labels' table at coarser pixels. It cannot remake the models, any model's readings, any draw on the published labels, any verdict or any prediction's score without a graphics card and many hours: every table on these pages was made from results files on one laptop, and is held to them by tests that skip without those files.
+A fresh clone holds the code, the tests and the pages, and none of the images, the trained models or the results files; the one exception is `docs/demo/data.json`, which holds recorded rows that the demo page looks up. It can run every test that needs no data and the first level of the demo, and, with the download, check the data and remake the published labels' table at coarser pixels. It cannot remake the models, any model's readings, any draw on the published labels (each starts from a trained model's reading of the whole section), any verdict or any prediction's score without a graphics card and many hours: every table on these pages was made from results files on one laptop, and is held to them by tests that skip without those files.
 
 ### First level: no data, no graphics card
 
-**Needs:** [uv](https://docs.astral.sh/uv/) and nothing else: no images, no results folder.
+**Needs:** [uv](https://docs.astral.sh/uv/) (`pip install uv` gets it) and Python `3.12`, the one version the project allows; nothing else: no images, no results folder.
 
 **Runs:**
 
@@ -95,7 +98,7 @@ uv run ruff check . && uv run pytest -q    # the one check; ends with exit code 
 uv run errorbudget demo
 ```
 
-**Prints:** the check passes on a fresh copy, and says how many tests it skipped because they need the images or the results files, which a fresh copy does not have; a run that reports a skip has not checked the page's numbers. `demo` runs the whole chain on an invented example with a known answer, and says so in its first line: a built population of crops for two sections, a few crops drawn with known odds, the corrected total of each section with its range and the known total inside it, the verdict between the two sections at the four tolerances with the tolerances where it flips, the cost table with example costs marked as assumptions, and how often the range held the known total over repeated draws. It writes nothing and ends with exit code `0`.
+**Prints:** the check, which takes minutes, passes on a fresh copy, and says how many tests it skipped because they need the images or the results files, which a fresh copy does not have, or the training packages or the cell-simulation package, which are not installed by default; a run that reports a skip has not checked the page's numbers. `demo` runs the whole chain on an invented example with a known answer, and says so in its first line: a built population of crops for two sections, a few crops drawn with known odds, the corrected total of each section with its range and the known total inside it, the verdict between the two sections at the four tolerances with the tolerances where it flips, the cost table with example costs marked as assumptions, and how often the range held the known total over repeated draws. It writes nothing and ends with exit code `0`.
 
 <!-- front: time first level -->
 **Time:** not yet timed.
@@ -115,7 +118,7 @@ uv run errorbudget check    # every number in docs/data.md
 uv run errorbudget demo --data
 ```
 
-**Prints:** the published labels of the initial and the cycled section made coarser against themselves (labels only, no model), as the table "labels against themselves, averaging" of [`docs/image-quality.md`](docs/image-quality.md) for those two sections. Each line ends with `same` where it equals the line made from the recorded files, `DIFFERS` where it does not, and `none` where there is no recorded file, as on a fresh copy. The recorded table for the two sections is in [`docs/commands.md`](docs/commands.md). The stored section is refused. Without the images it ends with exit code `1` and a sentence naming `errorbudget fetch`.
+**Prints:** the published labels of the initial and the cycled section made coarser against themselves (labels only, no model), as the table "labels against themselves, averaging" of [`docs/image-quality.md`](docs/image-quality.md) for those two sections. Each line ends with `same` where it equals the line made from the recorded files, `DIFFERS` where it does not, and `none` where there is no recorded file, as on a fresh copy. The recorded table for the two sections is in [`docs/commands.md`](docs/commands.md). `fetch` prints each file's size and whether its checksum is the published one; `check` prints each data check's name and its figures. The stored section is refused because it is held back and nothing is tuned on it. Without the images it ends with exit code `1` and a sentence naming `errorbudget fetch`.
 
 <!-- front: time second level -->
 **Time:** not yet timed.
@@ -123,11 +126,11 @@ uv run errorbudget demo --data
 
 ### Third level: a graphics card
 
-**Needs:** the second level, an NVIDIA graphics card with enough free memory, and for the cell simulations PyBaMM, which has its own install group (`uv sync --all-groups`).
+**Needs:** the second level, an NVIDIA graphics card with enough free memory (how much: [`docs/commands.md`](docs/commands.md)), and for the cell simulations PyBaMM, which has its own install group (`uv sync --all-groups`).
 
-**Runs:** not run by the demo. Each step is one command, listed with what it reads and writes in [`docs/commands.md`](docs/commands.md). Training the models: `uv run errorbudget train stored` and the other sections. The readings at coarser pixels and under the conditions: `uv run errorbudget coarsen-read` and `uv run errorbudget read-conditions`. The draws on the published labels: `uv run errorbudget label-draws`. The cell simulations: `uv run errorbudget cell-score`.
+**Runs:** not run by the demo. Each step is one command, listed with what it reads and writes in [`docs/commands.md`](docs/commands.md). Training the models, each with its own section held out: `uv run errorbudget train stored` and the same for `initial` and `cycled`. The readings at coarser pixels and under the conditions: `uv run errorbudget coarsen-read` and `uv run errorbudget read-conditions`. The draws on the published labels: `uv run errorbudget label-draws`. The cell simulations: `uv run errorbudget cell-score`.
 
-**Prints:** results files under `results/`, which are not in the repository. Each is written through the recorder, except the data checks' `data-checks*.json`, with the commit, the command, the start, the end, the exit code and a hash of the result; `train`, `detect` and `realism` write theirs that way too, and a detection or classifier file made before they did is read as before and listed as unrecorded ([`docs/checks.md`](docs/checks.md)). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the cell table, the prediction table and the figure of this page.
+**Prints:** results files under `results/`, which are not in the repository. Each records its commit, command, start, end, exit code and a hash of its result; the details, and the files that do not, are in [`docs/checks.md`](docs/checks.md). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the prediction table and the figure of this page. The cell table is made from figures cited from the paper, not from results files.
 
 <!-- front: time third level -->
 **Time:** not yet timed for any step.

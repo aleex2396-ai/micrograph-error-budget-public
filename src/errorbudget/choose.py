@@ -43,6 +43,17 @@ WAYS = ("guided", "random")
 RANDOM_STREAM = 3  # the random way's own stream: [seed, repeat, RANDOM_STREAM]
 UNBOUNDED = "unbounded"
 WORDS = "corrected towards the dataset's published labels, not towards the truth"
+METHOD = (
+    "A trained model reads the whole section. A few small crops are drawn at random, with higher "
+    "odds where it sees cracks. Their published labels alone estimate the section's crack total, "
+    "with a 95% range."
+)
+"""The method, in plain words. It rests on `docs/blind-labels.md` ("Groups, odds and weights": a
+model reads the whole section, crops are grouped by the share it marks and drawn at random inside
+each group, the labels of the picked crops alone are weighted back by their odds) and on
+`docs/analysis-plan.md`, section 2 ("the labelled crops alone ... the model deciding only where
+to look") and section 5 (the plan's own name for the guided choice: crops "where the model sees
+cracks")."""
 
 
 def repeat_seed(way: str, seed: int, repeat: int) -> list[int]:
