@@ -449,8 +449,11 @@ def test_the_front_page_gives_three_levels_each_with_what_it_needs_runs_and_prin
     for level in levels:
         for label in ("Needs:", "Runs:", "Prints:", "Time:"):
             assert label in level, (level.splitlines()[0], label)
-        assert "not yet timed" in level
     first, second, third = levels
+    # each level says what its time is: recorded, not yet timed, or not timed by the command
+    assert "**Time:** `git clone`" in first and "not yet timed" not in first
+    assert "**Time:** not yet timed." in second
+    assert "**Time:** not timed: `errorbudget fresh-clone-timing`" in third
     assert "\nuv run errorbudget demo\n" in first and "uv run pytest" in first
     assert "uv run ruff check . && uv run pytest -q" in first
     assert "uv run errorbudget fetch" in second and "uv run errorbudget demo --data" in second

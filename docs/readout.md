@@ -51,7 +51,7 @@ Every corrected number is corrected towards the dataset's published labels, not 
 
 Every corrected number is corrected towards the dataset's published labels, not towards the truth. k = 0, range log-t.
 
-Median width over the published total: the middle value, over the repeated draws, of the width of the range divided by the published total. It is largest for open cracks in the initial section, where the range itself is the widest in the table and the published total, the divisor, is the smallest.
+Median width over the published total: the middle value, over the repeated draws, of the width of the range divided by the published total. It is largest for open cracks in the initial section, where the median width itself (this value times the published total) is the largest in the table and the published total, the divisor, is the smallest.
 <!-- end table -->
 
 The same ratio at four tolerances, and where its verdict would change:

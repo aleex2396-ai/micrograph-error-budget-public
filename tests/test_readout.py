@@ -615,22 +615,27 @@ def median_note_with(changes):
     return readout.tables_of(record)["readout, corrected totals"]
 
 
-WHERE = "It is largest for open cracks in the initial section, where the range itself is"
+WHERE = (
+    "It is largest for open cracks in the initial section, where the median width itself "
+    "(this value times the published total) is"
+)
 
 
 def test_the_note_on_the_median_width_says_what_the_file_shows_of_the_row_with_the_largest_value():
-    # the largest value, the widest range itself and the smallest total: all three
+    # the largest value, the largest median width itself and the smallest total: all three
     text = median_note_with({("initial", "open"): (30000.0, 500.0)})
     assert (
-        f"{WHERE} the widest in the table and the published total, the divisor, is the smallest."
+        f"{WHERE} the largest in the table and the published total, the divisor, is the smallest."
         in text
     )
-    # the widest range, but not the smallest total (another row has a smaller one)
+    assert "range itself" not in text
+    # the largest median width, but not the smallest total (another row has a smaller one)
     text = median_note_with(
         {("initial", "open"): (30000.0, 1000.0), ("initial", "hairline"): (1.5, 400.0)}
     )
-    assert f"{WHERE} the widest in the table." in text and "divisor" not in text.split("\n")[-1]
-    # the smallest total, but another row has the wider range (20000 x 1000 against 30000 x 500)
+    assert f"{WHERE} the largest in the table." in text and "divisor" not in text.split("\n")[-1]
+    # the smallest total, but another row has the larger median width (20000 x 1000 against
+    # 30000 x 500)
     text = median_note_with(
         {("initial", "open"): (30000.0, 500.0), ("cycled", "open"): (20000.0, 1000.0)}
     )

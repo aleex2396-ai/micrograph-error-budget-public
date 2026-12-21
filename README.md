@@ -19,12 +19,12 @@ Enough (one clear answer in at least 80% of 2000 repeated picks): for open crack
 ![Left: ratio of crack totals with its range against the tolerance bands. Right: share of repeated draws giving each answer.](docs/figures/front-page.svg)
 
 <!-- front: figure caption -->
-Left: from the first of the 2000 draws, as [the plan](docs/analysis-plan.md) fixed in advance, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not plotted. Right: how many of the 2000 repeated draws give each answer at 20% (a real difference counts either section being higher, the two sides together): open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every corrected number is corrected towards the dataset's published labels, not towards the truth.
+Left: from the first of the 2000 draws, as [the plan](docs/analysis-plan.md) fixed in advance, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not plotted. Right: how many of the 2000 repeated draws give each answer at 20% (over 1.2 times either way; a real difference counts either section being higher, the two sides together): open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every corrected number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end front -->
 
 ## The cell that looked fine
 
-A crack number can look fine while the cell has failed. The dataset's paper reports no robust difference in late grain-boundary cracking between the stored cathode and the initial one, yet at the faster discharge the stored cell delivered almost nothing. This project's own comparison of the two sections ([`docs/verdict.md`](docs/verdict.md)), at the tolerance of the answer above, finds more cracking inside grains (in-grain cracks) in the stored section at two of the four crop counts tried and cannot tell at the other two; for the other crack classes it cannot tell. This project names no cause: [`docs/failed-cell.md`](docs/failed-cell.md) says what one added resistance can and cannot explain.
+A crack number can look fine while the cell has failed. The dataset's paper reports no robust difference in late grain-boundary cracking between the stored cathode and the initial one, yet at the faster discharge the stored cell delivered almost nothing. This project's own comparison of the two sections ([`docs/verdict.md`](docs/verdict.md)), from the first of the repeated picks and at the tolerance of the answer above, finds more cracking inside grains (in-grain cracks) in the stored section at two of the four crop counts tried and cannot tell at the other two; for the other crack classes it cannot tell. This project names no cause: [`docs/failed-cell.md`](docs/failed-cell.md) says what one added resistance can and cannot explain.
 
 <!-- front: cell table -->
 | Cell | C/15, Ah (% of fresh) | C/3, Ah (% of fresh) |
@@ -82,7 +82,7 @@ C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same condit
 Three levels, each needing more than the one before.
 
 <!-- front: times note -->
-The times are measured on a fresh clone in an empty folder, by a closing run that has not been made: every time reads "not yet timed".
+The times are of one fresh clone in an empty folder, made by `errorbudget fresh-clone-timing` on 21 December 2026 at commit `bb5548bdeeb5`, on Intel(R) Core(TM) Ultra 9 185H, 31 GB of memory, graphics card: NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB; no step uses the graphics card. Another machine will differ, and a download time depends on the connection. `uv sync` used the packages already in uv's cache on this machine; a first install downloads them. They are in `results/fresh-clone.json`.
 <!-- end front -->
 
 A fresh clone holds the code, the tests and the pages, and none of the images, the trained models or the results files; the one exception is `docs/demo/data.json`, which holds recorded rows that the demo page looks up. It can run every test that needs no data and the first level of the demo, and, with the download, check the data and remake the published labels' table at coarser pixels. It cannot remake the models, any model's readings, any draw on the published labels (each starts from a trained model's reading of the whole section), any verdict or any prediction's score without a graphics card and many hours: every table on these pages was made from results files on one laptop, and is held to them by tests that skip without those files.
@@ -102,7 +102,7 @@ uv run errorbudget demo
 **Prints:** the check, which takes minutes, passes on a fresh copy, and says how many tests it skipped because they need the images or the results files, which a fresh copy does not have, or the training packages or the cell-simulation package, which are not installed by default; a run that reports a skip has not checked the page's numbers. `demo` runs the whole method on an invented example with a known answer, with no image and no model, and says so in its first line: a built population of crops for two sections, a few crops drawn with known odds, the corrected total of each section with its range and the known total inside it, the verdict between the two sections at the four tolerances with the tolerances where it flips, the cost table with example costs marked as assumptions, and how often the range held the known total over repeated draws. It writes nothing and ends with exit code `0`.
 
 <!-- front: time first level -->
-**Time:** not yet timed.
+**Time:** `git clone` 4.5 s; `uv sync` 4.2 s; the one check 204 s (2081 tests passed, 180 skipped, exit code 0); `demo` 2.8 s (exit code 0; its output is what this page says it prints).
 <!-- end front -->
 
 To see the recorded results without running anything, open [`docs/demo/index.html`](docs/demo/index.html) in a browser, from the file: set a pixel size, a number of labelled crops, a crack class and a tolerance, and read the recorded row. It computes nothing and needs no network.
@@ -134,7 +134,7 @@ uv run errorbudget demo --data
 **Prints:** results files under `results/`, which are not in the repository. Each records its commit, command, start, end, exit code and a hash of its result; the details, and the files that do not, are in [`docs/checks.md`](docs/checks.md). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the figure's caption, the prediction table, the times and the figure of this page. The cell table is made from figures cited from the paper, not from results files.
 
 <!-- front: time third level -->
-**Time:** not yet timed for any step.
+**Time:** not timed: `errorbudget fresh-clone-timing` does not run any step of this level.
 <!-- end front -->
 
 ## Credits

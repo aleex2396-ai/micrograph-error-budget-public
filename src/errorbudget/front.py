@@ -559,8 +559,9 @@ def figure_caption(files: dict) -> str:
         f"per unit of area, with its 95% range, against the bands of the tolerances ({bands}); "
         "a case with no range from the first draw is named and not plotted. Right: how many of the "
         f"{entries[0]['over_repeats']['repeats']} repeated draws give each answer at "
-        f"{_tolerance_percent()} (a real difference counts either section being higher, the two "
-        f"sides together): {'; '.join(shares)}. Every corrected number is {choose.WORDS}."
+        f"{_tolerance_percent()} (over {KEY} times either way; a real difference counts either "
+        f"section being higher, the two sides together): {'; '.join(shares)}. "
+        f"Every corrected number is {choose.WORDS}."
     )
 
 
@@ -651,7 +652,9 @@ def time_blocks(timing: dict | None) -> dict[str, str]:
         )
     else:
         second = f"**Time:** {NOT_YET}."
-    third = "**Time:** not timed: the closing run does not run any step of this level."
+    third = (
+        "**Time:** not timed: `errorbudget fresh-clone-timing` does not run any step of this level."
+    )
     return {
         "times note": note,
         "time first level": first,
