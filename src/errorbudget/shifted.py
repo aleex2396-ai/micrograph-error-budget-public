@@ -620,13 +620,22 @@ def _differs_words(found: dict) -> str:
 
 
 def check_file(record: dict) -> dict:
-    """The result of a finished `shifted-verdicts` file; refuses a file of another command."""
+    """A finished `shifted-verdicts` file's result; refuses a file of another command and a file
+    that did not reproduce the recorded verdicts."""
     result = record.get("result") if isinstance(record, dict) else None
     command = str(record.get("command", "")) if isinstance(record, dict) else ""
     if record.get("exit_code") != 0 or result is None:
         raise ValueError("the file is not the record of a finished run")
     if not command.startswith(f"errorbudget {COMMAND}") or "verdicts" not in result:
         raise ValueError(f"the file is not the result of {COMMAND} (its command is {command!r})")
+    reproduces = result.get("reproduces")
+    if not isinstance(reproduces, dict) or reproduces.get("same") is not True:
+        differences = reproduces.get("differences") if isinstance(reproduces, dict) else None
+        named = "; ".join(str(d) for d in differences) if differences else "none are listed"
+        raise ValueError(
+            f"the file did not reproduce the recorded verdicts (differences: {named}), "
+            "so no tables are made from it"
+        )
     return result
 
 
