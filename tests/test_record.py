@@ -319,3 +319,36 @@ def test_a_set_aside_at_the_start_that_meets_another_run_is_tried_again(tmp_path
     made = recorded("demo", ["demo"], lambda: {"x": 1}, results=tmp_path)
     assert failed and made["set_aside"] == "demo.20261220T100000+0800.json"
     assert (tmp_path / made["set_aside"]).exists()
+
+
+def test_a_set_aside_name_taken_between_the_look_and_the_move_is_never_replaced(
+    tmp_path, monkeypatch
+):
+    # Another run sets aside its file under the same name after this run looked and found it free:
+    # the look is made stale here. On Linux a plain move replaced that file.
+    old = tmp_path / "demo.json"
+    old.write_text(json.dumps({"start": "2026-12-20T05:00:00+08:00"}), encoding="utf-8")
+    taken = tmp_path / f"demo.{record._stamp(old)}.json"
+    taken.write_text("another run's result", encoding="utf-8")
+    real = Path.exists
+    monkeypatch.setattr(Path, "exists", lambda self: self.name == "demo.json" and real(self))
+    monkeypatch.setattr(record, "TRIES", 2)
+    kept = record._set_aside_when_free(old)
+    monkeypatch.undo()
+    assert taken.read_text(encoding="utf-8") == "another run's result"
+    assert kept == f"demo.{record._stamp(tmp_path / kept)}-2.json"
+    assert json.loads((tmp_path / kept).read_text(encoding="utf-8"))["start"].startswith("2026")
+    assert not old.exists()
+
+
+def test_a_set_aside_that_fails_leaves_no_reserved_name_behind(tmp_path, monkeypatch):
+    old = tmp_path / "demo.json"
+    old.write_text(json.dumps({"start": "2026-12-20T05:00:00+08:00"}), encoding="utf-8")
+
+    def refused(source, target):
+        raise PermissionError("the file is still open in another process")
+
+    monkeypatch.setattr(record.os, "replace", refused)
+    with pytest.raises(PermissionError):
+        record._set_aside(old)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["demo.json"]

@@ -5,7 +5,8 @@ code 1 and no result, and the failure is raised again; a run cut short is never 
 
 A file is never overwritten: when a run starts and `<name>.json` is there, it is set aside in the
 same folder as `<name>.<its end time>.json` (its start time if it never ended), byte for byte,
-and the new record names it in `set_aside`. Nothing is deleted.
+and the new record names it in `set_aside`. Nothing is deleted. The set-aside name is reserved
+before the move, so a file another run set aside a moment earlier is never replaced.
 
 Another run of the same name may finish while this one works, so the same is done again just
 before the final write: whatever `<name>.json` is there by then is set aside, and the record names
@@ -16,6 +17,7 @@ is tried again.
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -73,15 +75,27 @@ def _stamp(path: Path) -> str:
 
 
 def _set_aside(path: Path) -> str | None:
-    """Move an earlier results file to a name of its own, which no other file has. Returns it."""
+    """Move an earlier results file to a name of its own, which no other file has. Returns it.
+
+    The name is reserved first by creating it exclusively, so that no other run can take it, and
+    the file is then moved onto that reserved, empty name. Looking for a free name and then moving
+    would not do: on Linux a move onto a name another run took in between replaces that file."""
     if not path.exists():
         return None
     stem = f"{path.stem}.{_stamp(path)}"
     kept, count = path.with_name(f"{stem}.json"), 1
-    while kept.exists():
-        count += 1
-        kept = path.with_name(f"{stem}-{count}.json")
-    path.rename(kept)
+    while True:
+        try:
+            open(kept, "x").close()
+            break
+        except FileExistsError:
+            count += 1
+            kept = path.with_name(f"{stem}-{count}.json")
+    try:
+        os.replace(path, kept)  # onto this run's own reserved name only
+    except BaseException:
+        kept.unlink(missing_ok=True)  # the reservation is not left behind
+        raise
     return kept.name
 
 
