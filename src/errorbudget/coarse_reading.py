@@ -31,9 +31,11 @@ from pathlib import Path
 import numpy as np
 
 from errorbudget import cracks, degrade, paths
+from errorbudget.closing import RECORDER_FIELDS
 from errorbudget.crops import _file_hash
 from errorbudget.degrade import PIXEL_NM, WAYS, coarsen
 from errorbudget.measure import DEFAULT_LENGTH, measure
+from errorbudget.record import output_hash
 
 SEED = 0
 BAND = (0.75, 1.25)  # a ratio on either edge holds
@@ -902,6 +904,45 @@ NO_MODEL = {"status": "no model"}
 """What is reported for a section and size that has no retrained model: not zero, nothing read."""
 
 
+def read_description(model: Path) -> tuple[dict, bool]:
+    """What the description beside a model file says, and whether it is a recorded file.
+
+    The description (`<name>.json`, written when the model was trained) is either the recorder's
+    record (`record.recorded`), whose `result` is what the description says, or, for a model trained
+    before records existed, the description itself, which is read as before and reported as not
+    recorded: it is never taken for a recorded one. A record is refused if it is of a run that did
+    not end with exit code 0, if its result is not the one it hashed, or if the weights it names
+    are not the file beside it.
+    """
+    description = model.with_suffix(".json")
+    try:
+        found = json.loads(description.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(
+            f"{model.name} has no usable description {description.name} "
+            f"({type(error).__name__}: {error})"
+        ) from error
+    if not (isinstance(found, dict) and all(field in found for field in RECORDER_FIELDS)):
+        return found, False
+    if found["exit_code"] != 0:
+        raise ValueError(
+            f"the description {description.name} records a run that ended with exit code "
+            f"{found['exit_code']}: a failed or cut-short run is not a model"
+        )
+    if output_hash(found["result"]) != found["output_sha256"]:
+        raise ValueError(
+            f"the description {description.name} was changed after it was written: the hash of its "
+            "result is not its recorded output_sha256"
+        )
+    named = (found["result"].get("weights") or {}) if isinstance(found["result"], dict) else {}
+    if named.get("sha256") != _file_hash(model):
+        raise ValueError(
+            f"the description {description.name} records the weights hash {named.get('sha256')!r}, "
+            f"which is not the hash of {model.name}: these are not the weights it describes"
+        )
+    return found["result"], True
+
+
 def retrained_model(
     section: str, pixel_nm: float, results: Path | None = None
 ) -> tuple[Path, dict] | None:
@@ -909,8 +950,9 @@ def retrained_model(
 
     None if there is no such model: the stored section has none by design, and a size or a file
     that is not there has none. A file that is there is taken only if the description beside it
-    (`<name>.json`, written when it was trained) says it is that model, with that section held out
-    and that pixel size; a file whose description is missing or says otherwise is refused.
+    (`read_description`) says it is that model, with that section held out and that pixel size; a
+    file whose description is missing or says otherwise is refused. The description is returned as
+    it says (a recorded one by its result); `read_description` says whether it was recorded.
     """
     if pixel_nm not in paths.RETRAINED_NM:
         raise ValueError(f"the sizes retrained at are fixed: {paths.RETRAINED_NM}, not {pixel_nm}")
@@ -919,19 +961,18 @@ def retrained_model(
     file = model_file(section, results, pixel_nm)
     if not file.exists():
         return None
-    description = file.with_suffix(".json")
+    about, _ = read_description(file)
     try:
-        about = json.loads(description.read_text(encoding="utf-8"))
         says = (about["held_out"], about["seed"], float(about["pixel_nm"]))
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (KeyError, TypeError, ValueError) as error:
         raise ValueError(
-            f"{file.name} has no usable description {description.name} that says its pixel size"
-            f" ({type(error).__name__}: {error})"
+            f"{file.name} has no usable description {file.with_suffix('.json').name} that says its "
+            f"pixel size ({type(error).__name__}: {error})"
         ) from error
     if says != (section, SEED, float(pixel_nm)):
         raise ValueError(
-            f"the description {description.name} says held out, seed and pixel size {says}, "
-            f"not {(section, SEED, float(pixel_nm))}"
+            f"the description {file.with_suffix('.json').name} says held out, seed and pixel size "
+            f"{says}, not {(section, SEED, float(pixel_nm))}"
         )
     return file, about
 
@@ -1034,6 +1075,10 @@ def run_retrained(
             out[section][key] = {
                 "status": "read",
                 "model": {"file": file.name, "sha256": _file_hash(file)},
+                "description": {
+                    "file": file.with_suffix(".json").name,
+                    "recorded": read_description(file)[1],
+                },
                 **got,
                 "against_full_sharpness": against_full_sharpness(full, got["totals"]),
             }
