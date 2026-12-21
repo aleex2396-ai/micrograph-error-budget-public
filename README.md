@@ -2,7 +2,11 @@
 
 **When is a number measured from electrode images good enough to decide on?**
 
-Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (initial, cycled, stored). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks reported fine, yet it failed.
+Battery makers image an electrode's cut face (a section) and decide from the crack area a model marks. On a public dataset of three sections (initial, cycled, stored), that decision needs:
+
+- **Enough labels.** A few labelled crops cannot say whether cycled and initial differ; for open cracks, more can.
+- **Fine pixels.** One step coarser, some readings move too far.
+- **A caution.** The stored cell's cracks were reported fine, yet it failed.
 
 ## The answer
 
