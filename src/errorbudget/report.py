@@ -593,7 +593,7 @@ def shifted(f: dict) -> str:
     summary = cite(
         f"At {_percent(choose.TOLERANCES[1] - 1, 0)}, the most common answer over the repeats is "
         f"the zero-shift row's answer in {agree} of {total} rows (each class, as published, "
-        "re-drawn, and every shift)",
+        f"re-drawn, and every shift) ({choose.WORDS})",
         SHIFTED_FILE,
         "result.verdicts",
     )

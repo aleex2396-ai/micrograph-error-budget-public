@@ -569,7 +569,8 @@ def test_2_the_moved_edges_give_the_repeats_beside_the_first_draw(tmp_path):
     assert text_of(tmp_path, "label edges moved, verdicts") == "\n".join(
         [
             "- At 20%, the most common answer over the repeats is the zero-shift row's answer "
-            "in 8 of 8 rows (each class, as published, re-drawn, and every shift)" + f,
+            "in 8 of 8 rows (each class, as published, re-drawn, and every shift) (corrected "
+            "towards the dataset's published labels, not towards the truth)" + f,
             "- In-grain: the first draw gives a different answer from the zero-shift row, at at "
             "least one tolerance, in 2 of 2 rows with moved edges; over the 2000 repeats, "
             '"cannot tell" is the answer at 20% in 90.0% of the repeats of the zero-shift row, '

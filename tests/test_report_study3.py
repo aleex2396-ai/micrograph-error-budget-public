@@ -258,11 +258,14 @@ def test_1_prediction_3_says_met_in_how_many_sections_and_marks_the_narrower_tha
     assert all(WORDS in line for line in got[1:])
 
 
-def test_1_every_share_from_a_corrected_range_says_it_is_corrected_towards_the_labels(tmp_path):
+def test_1_three_blocks_shares_from_corrected_ranges_say_they_are_corrected_towards_the_labels(
+    tmp_path,
+):
     # Issue 85, A.1: beside every corrected number. The lines that give a share of repeats (or of
     # cases) from corrected ranges: all of "crops that would settle it" (five on the real file:
     # its first line and one for each tolerance), the first two of "verdicts between sections"
-    # and the first of "prediction 3".
+    # and the first of "prediction 3". The front page's answer and the moved-edges lines are held
+    # word for word by tests/test_report.py and tests/test_front.py.
     folder = with_verdicts(tmp_path)
     for name, count in (
         ("crops that would settle it", None),
