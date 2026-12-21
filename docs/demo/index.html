@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Error budget demo: look up the recorded result</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; color: #1b1b1b; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid #bbb; padding-bottom: 0.2rem; }
+  .first { font-weight: 600; background: #f3f0e6; border-left: 4px solid #8a7a3a; padding: 0.6rem 0.8rem; }
+  label { display: inline-block; margin: 0.3rem 1rem 0.3rem 0; }
+  select { font-size: 1rem; padding: 0.15rem 0.3rem; }
+  table { border-collapse: collapse; margin: 0.6rem 0; }
+  th, td { border: 1px solid #bbb; padding: 0.25rem 0.6rem; text-align: left; }
+  th { background: #eee; }
+  .no { color: #8a1c1c; font-weight: 600; }
+  .yes { color: #1c5a2a; }
+  .heading { font-weight: 600; margin-bottom: 0; }
+  .note { color: #444; font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<h1>Error budget demo</h1>
+<p class="first">Built from the recorded results of one dataset. The faults are simulated except pixel size. Nothing here is a measurement of your images.</p>
+<p class="note">The page computes nothing. Each setting picks a row of a recorded table (<code>data.json</code>, loaded here as <code>data.js</code>) and shows it.</p>
+
+<h2>Pixel size</h2>
+<p>Choose one of the pixel sizes that were read. For each crack type the table shows the ratio to full sharpness of the count, the length and the area, the initial and the cycled section added. A ratio holds when it is within <span id="band"></span>.</p>
+<label for="pixel">Pixel size (nm) <select id="pixel"></select></label>
+<div id="pixel-out"></div>
+
+<h2>Labels</h2>
+<p>Choose the number of labelled crops, a crack class and a tolerance. The table shows the share of the <span id="repeats"></span> repeated draws that give each of the three answers for the initial section against the cycled section.</p>
+<label for="crops">Labelled crops <select id="crops"></select></label>
+<label for="class">Crack class <select id="class"></select></label>
+<label for="tolerance">Tolerance <select id="tolerance"></select></label>
+<div id="labels-out"></div>
+
+<h2>Image area</h2>
+<p>As recorded, and fixed: no setting here changes it. The line "area imaged" of the error budget of each section, as a share of the measurement, from the number of blocks that section's budget used. It is shown only as recorded: nothing is scaled and no assumption is added.</p>
+<div id="area-out"></div>
+
+<h2>Where the rows come from</h2>
+<ul id="sources"></ul>
+<p class="note">The verdicts file also holds pairs with the stored section; none of them is taken.</p>
+
+<noscript><p class="no">This page needs its script to show a row. It holds no figure of its own.</p></noscript>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+  var data = window.DEMO_DATA;
+
+  function element(tag, text, className) {
+    var made = document.createElement(tag);
+    if (text !== undefined) { made.textContent = text; }
+    if (className) { made.className = className; }
+    return made;
+  }
+
+  function fill(select, values) {
+    values.forEach(function (value) {
+      var option = element("option", value);
+      option.value = value;
+      select.appendChild(option);
+    });
+  }
+
+  function table(head, rows) {
+    var made = element("table");
+    var top = element("tr");
+    head.forEach(function (name) { top.appendChild(element("th", name)); });
+    made.appendChild(top);
+    rows.forEach(function (cells) {
+      var line = element("tr");
+      cells.forEach(function (cell) { line.appendChild(cell); });
+      made.appendChild(line);
+    });
+    return made;
+  }
+
+  function show(where, what) {
+    where.textContent = "";
+    where.appendChild(what);
+  }
+
+  function find(rows, wanted) {
+    return rows.filter(function (row) {
+      return Object.keys(wanted).every(function (key) { return row[key] === wanted[key]; });
+    });
+  }
+
+  document.getElementById("band").textContent = data.pixel.band;
+  document.getElementById("repeats").textContent = data.labels.repeats;
+
+  // pixel size: one row of the table for each crack type and measure
+  var pixel = document.getElementById("pixel");
+  fill(pixel, data.pixel.sizes);
+  function showPixel() {
+    var rows = data.pixel.cracks.map(function (crack) {
+      var cells = [element("td", crack)];
+      data.pixel.measures.forEach(function (measure) {
+        var row = find(data.pixel.rows, { pixel_nm: pixel.value, crack: crack, measure: measure })[0];
+        var holds = row.holds ? "holds" : "does not hold";
+        cells.push(element("td", row.ratio + ", " + holds, row.holds ? "yes" : "no"));
+      });
+      return cells;
+    });
+    show(document.getElementById("pixel-out"), table(["Crack type"].concat(data.pixel.measures), rows));
+  }
+  pixel.addEventListener("change", showPixel);
+
+  // labels: one row of the table
+  var crops = document.getElementById("crops");
+  var klass = document.getElementById("class");
+  var tolerance = document.getElementById("tolerance");
+  fill(crops, data.labels.crops);
+  fill(klass, data.labels.classes);
+  fill(tolerance, data.labels.tolerances);
+  function showLabels() {
+    var row = find(data.labels.rows, { crops: crops.value, "class": klass.value, tolerance: tolerance.value })[0];
+    var cells = data.labels.answers.map(function (answer, place) {
+      return element("td", row.shares[place]);
+    });
+    var head = data.labels.answers.slice();
+    show(document.getElementById("labels-out"), table(head, [cells]));
+    var each = element("p", "Crops of the initial and the cycled section: " + row.crops_each + ".", "note");
+    document.getElementById("labels-out").appendChild(each);
+  }
+  [crops, klass, tolerance].forEach(function (select) { select.addEventListener("change", showLabels); });
+
+  // image area: as recorded, one table for each of the two sections
+  function showArea() {
+    var out = document.getElementById("area-out");
+    out.textContent = "";
+    data.area.sections.forEach(function (section) {
+      out.appendChild(element("p", section + ": " + data.area.blocks[section], "heading"));
+      var rows = data.area.measures.map(function (measure) {
+        var cells = [element("td", measure)];
+        data.area.cracks.forEach(function (crack) {
+          var row = find(data.area.rows, { section: section, measure: measure, crack: crack })[0];
+          cells.push(element("td", row.share));
+        });
+        return cells;
+      });
+      out.appendChild(table([data.area.line].concat(data.area.cracks), rows));
+    });
+  }
+  showPixel();
+  showLabels();
+  showArea();
+
+  var list = document.getElementById("sources");
+  Object.keys(data.sources).forEach(function (name) {
+    list.appendChild(element("li", name));
+  });
+}());
+</script>
+</body>
+</html>
