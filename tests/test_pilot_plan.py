@@ -35,7 +35,7 @@ PLAN_WORDS = 550
 REASONS_WORDS = 1700
 QUOTE_WORDS = 3  # a copied phrase is at least this many words; commands and file names are exempt
 COMMANDS = ("errorbudget", "python", "uv", "git", "pytest", "ruff")
-FILE_NAME = re.compile(r"[\w.\-]+\.(?:md|py|json|toml|txt|csv|yml|yaml)")
+FILE_NAME = re.compile(r"[\w.\-]*[A-Za-z][\w.\-]*\.(?:md|py|json|toml|txt|csv|yml|yaml)")
 PARTS = ["Choice", "Else considered", "Why it lost", "Where stated"]
 PLAN_PARTS = [
     "Who supplies what",
@@ -55,7 +55,7 @@ def is_command_or_file(code: str) -> bool:
     words = code.split()
     if not words:
         return False
-    if words[0].startswith("--") or words[0] in COMMANDS:
+    if re.match(r"--[A-Za-z]", words[0]) or words[0] in COMMANDS:
         return True
     path = "/" in code and bool(re.fullmatch(r"[\w.\-]*[A-Za-z][\w.\-/]*", code))
     return len(words) == 1 and (path or bool(FILE_NAME.fullmatch(code)))
@@ -227,6 +227,8 @@ def test_the_figure_rule_lets_names_code_links_and_dates_through_and_finds_a_typ
         "It held in `88%` of repeats.",
         "Only `3` sections.",
         "Only `3/4` held.",
+        "It held in `--88%`.",
+        "See `88.md`.",
         "Held in `88% of`.",
     ):
         assert figures_in_prose(allowed + typed), typed
