@@ -6,12 +6,19 @@ code 1 and no result, and the failure is raised again; a run cut short is never 
 A file is never overwritten: when a run starts and `<name>.json` is there, it is set aside in the
 same folder as `<name>.<its end time>.json` (its start time if it never ended), byte for byte,
 and the new record names it in `set_aside`. Nothing is deleted.
+
+Another run of the same name may finish while this one works, so the same is done again just
+before the final write: whatever `<name>.json` is there by then is set aside, and the record names
+it in `set_aside_at_end` (a list, present only when there was one). The write itself creates the
+file exclusively; if a file has appeared since the look, that one is set aside too and the write
+is tried again.
 """
 
 import hashlib
 import json
 import re
 import subprocess
+import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -78,6 +85,45 @@ def _set_aside(path: Path) -> str | None:
     return kept.name
 
 
+BUSY = (FileNotFoundError, FileExistsError, PermissionError)
+"""What another run of the same name can cause at the same moment: the file is taken away
+between a look and a move, a set-aside name is taken first, or the file is still open for writing
+(on Windows a file open in another process cannot be moved). Each is tried again."""
+TRIES, PAUSE_SECONDS = 400, 0.05
+
+
+def _set_aside_when_free(path: Path) -> str | None:
+    """`_set_aside`, tried again while another run of one name is moving or writing the file."""
+    for _ in range(TRIES - 1):
+        try:
+            return _set_aside(path)
+        except BUSY:
+            time.sleep(PAUSE_SECONDS)
+    return _set_aside(path)
+
+
+def _write_without_replacing(target: Path, record: dict) -> None:
+    """Set aside whatever is at `target`, then create it exclusively with `record`; a file that
+    appears in between is set aside in its turn. The names set aside go in `set_aside_at_end`."""
+    aside: list[str] = []
+    for tried in range(1, TRIES + 1):
+        found = _set_aside_when_free(target)
+        if found is not None:
+            aside.append(found)
+        if aside:
+            record["set_aside_at_end"] = list(aside)
+        try:
+            with open(target, "x", encoding="utf-8") as stream:
+                stream.write(json.dumps(record, indent=2) + "\n")
+            return
+        except (FileExistsError, PermissionError):
+            # another run took the name first, or the name is still held by a file being moved
+            # away; a refusal that lasts (a folder that cannot be written to) is raised at the end
+            if tried == TRIES:
+                raise
+            time.sleep(PAUSE_SECONDS)
+
+
 def recorded(
     name: str,
     argv: list[str],
@@ -89,7 +135,7 @@ def recorded(
     not raise has exit code 0 unless `exit_code_of`, given its result, says otherwise."""
     folder = paths.RESULTS if results is None else Path(results)
     folder.mkdir(parents=True, exist_ok=True)
-    kept = _set_aside(folder / f"{name}.json")
+    kept = _set_aside_when_free(folder / f"{name}.json")
     record: dict = {
         "commit": _commit(),
         "uncommitted_changes": _uncommitted(),
@@ -110,7 +156,7 @@ def recorded(
     )
     record["output_sha256"] = output_hash(result)
     record["result"] = result
-    (folder / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    _write_without_replacing(folder / f"{name}.json", record)
     if failure is not None:
         raise failure
     return record

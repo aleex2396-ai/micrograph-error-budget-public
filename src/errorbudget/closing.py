@@ -10,7 +10,7 @@ from a recorded file, and writes nothing into the results folder. What it checks
    recorder's fields (`RECORDER_FIELDS`) its exit code is 0 and the hash of its `result`
    (`record.output_hash`) is its `output_sha256`. A file without them is listed as having no
    record. A file the recorder set aside (a time stamp in its name) is listed, and the file that
-   names it in `set_aside` must be there.
+   names it in `set_aside` or `set_aside_at_end` must be there.
 2. Each `results/runs/*.run.json` against its outputs: it says finished, exit code 0, its tree was
    clean when it started, each output is there with the SHA-256 it records, and its commit is in
    the history of the checked-out commit.
@@ -120,25 +120,32 @@ def check_results_files(results: Path) -> Part:
             loaded[path.name] = _json(path)
         except (OSError, ValueError) as error:
             part.failures.append(f"results/{path.name} cannot be read as JSON: {error}")
-    named = {
-        d["set_aside"]
-        for d in loaded.values()
-        if isinstance(d, dict) and isinstance(d.get("set_aside"), str)
-    }
+
+    def aside_by(d) -> list[str]:
+        """The names a record says it set aside, at its start and at its end."""
+        if not isinstance(d, dict):
+            return []
+        found = [d["set_aside"]] if isinstance(d.get("set_aside"), str) else []
+        at_end = d.get("set_aside_at_end")
+        if isinstance(at_end, list):
+            found += [n for n in at_end if isinstance(n, str)]
+        return found
+
+    named = {n for d in loaded.values() for n in aside_by(d)}
     for name, data in loaded.items():
         stamped = bool(STAMP.search(name))
-        target = data.get("set_aside") if isinstance(data, dict) else None
-        if isinstance(target, str) and target not in names:
-            part.failures.append(
-                f"results/{name} says it set aside results/{target}, which is not there"
-            )
+        for target in aside_by(data):
+            if target not in names:
+                part.failures.append(
+                    f"results/{name} says it set aside results/{target}, which is not there"
+                )
         has = isinstance(data, dict) and all(f in data for f in RECORDER_FIELDS)
         if stamped:
             part.set_aside.append(name)
             if name not in named:
                 part.failures.append(
                     f"results/{name} was set aside by the recorder (its name carries a time "
-                    "stamp) but no file names it in `set_aside`"
+                    "stamp) but no file names it in `set_aside` or `set_aside_at_end`"
                 )
             if not has:
                 continue
@@ -225,14 +232,33 @@ def _kept_as(path: Path, wanted: str) -> str | None:
     return None
 
 
-def _written_later(stem: str, relative: PurePosixPath, loaded: dict[str, dict]) -> bool:
-    """Whether a later finished record (by its end time) names the same output."""
+def _holds_up(record: dict, history: History) -> bool:
+    """Whether a record would itself pass the checks of its start: a clean tree and a full commit
+    that is in the history (a later record that fails does not excuse an earlier output)."""
+    clean = record.get("tree_clean_at_start", record.get("tree_clean"))
+    commit = record.get("commit")
+    return (
+        clean is True
+        and isinstance(commit, str)
+        and re.fullmatch(r"[0-9a-f]{40}", commit) is not None
+        and not history.unreadable
+        and history.holds(commit)
+    )
+
+
+def _written_later(
+    stem: str, relative: PurePosixPath, loaded: dict[str, dict], history: History
+) -> bool:
+    """Whether a later finished record (by its end time), which itself holds up, names the same
+    output."""
     mine = _when(loaded[stem])
     for other, record in loaded.items():
         later = _when(record)
         if other == stem or mine is None or later is None or later <= mine:
             continue
         if record.get("status") != "finished" or record.get("exit_code") != 0:
+            continue
+        if not _holds_up(record, history):
             continue
         for entry in record.get("outputs", []):
             named = entry.get("path") if isinstance(entry, dict) else None
@@ -242,7 +268,7 @@ def _written_later(stem: str, relative: PurePosixPath, loaded: dict[str, dict]) 
 
 
 def _output_failures(
-    results: Path, stem: str, record: dict, part: Part, loaded: dict[str, dict]
+    results: Path, stem: str, record: dict, part: Part, loaded: dict[str, dict], history: History
 ) -> list[str]:
     """What is wrong with the outputs of one record, and the outputs not opened or checked."""
     found: list[str] = []
@@ -275,7 +301,7 @@ def _output_failures(
             found.append(f"results/runs/{stem}.run.json: its output {where} is not there")
         elif _sha256(path) != entry["sha256"]:
             kept = _kept_as(path, entry["sha256"])
-            if kept is not None and _written_later(stem, relative, loaded):
+            if kept is not None and _written_later(stem, relative, loaded, history):
                 part.superseded.append(f"superseded: {stem} wrote {where}, kept as {kept}")
                 continue
             found.append(
@@ -342,7 +368,9 @@ def check_run_records(results: Path, repository: Path, page_texts=()) -> Part:
             found.append(
                 f"{where}: its commit {commit[:7]} is not in the history of the checked-out commit"
             )
-        found += _output_failures(Path(results), stem, record, part, loaded)
+        if "outputs" not in record:
+            found.append(f"{where} has no outputs field")
+        found += _output_failures(Path(results), stem, record, part, loaded, history)
         part.failures += found
         if not found:
             for entry in record.get("outputs", []):
