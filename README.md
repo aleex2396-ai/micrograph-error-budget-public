@@ -93,6 +93,8 @@ uv run errorbudget demo
 
 **Time:** not yet timed.
 
+To see the recorded results without running anything, open [`docs/demo/index.html`](docs/demo/index.html) in a browser, from the file: set a pixel size, a number of labelled crops, a crack class and a tolerance, and read the recorded row. It computes nothing and needs no network.
+
 ### Second level: the images downloaded, no graphics card
 
 **Needs:** the first level, and the images, a large download that is never stored in this repository. No graphics card and no trained model.
