@@ -390,6 +390,7 @@ def answer_text(files: dict) -> str:
 
 
 PLAN_PAGE = "docs/analysis-plan.md"
+REQUEST_PAGE = "docs/imaging-request.md"
 
 
 def _higher(said: verdict.Verdict) -> str:
@@ -425,17 +426,18 @@ def pixel_limit_text(entry: dict) -> str:
     table ("below 32", "90", "at least 180", "n/a")."""
     mine = limits.Limit(**entry["asked"])
     strengths = entry["strengths"]
-    asks = "The imaging request asks for"
+    request = f"The [imaging request]({REQUEST_PAGE})"
+    asks = f"{request} asks for"
     if mine.status == limits.BELOW:
         return f"{asks} pixels finer than {strengths[0]:g} nm (simulated)."
     if mine.status == limits.AT:
         return f"{asks} pixels no coarser than {strengths[mine.index]:g} nm (simulated)."
     if mine.status == limits.AT_LEAST:
         return (
-            f"The imaging request sets no pixel-size limit up to {strengths[mine.index]:g} nm, "
+            f"{request} sets no pixel-size limit up to {strengths[mine.index]:g} nm, "
             "the coarsest size tried (simulated)."
         )
-    return "The imaging request sets no pixel-size limit (simulated)."
+    return f"{request} sets no pixel-size limit (simulated)."
 
 
 def answer_block(files: dict) -> str:

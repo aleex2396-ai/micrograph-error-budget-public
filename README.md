@@ -12,7 +12,7 @@ A trained model reads the whole section. A few small crops are drawn at random, 
 
 Does the cycled section differ from the initial, per unit of area, by over 20%? With 10 and 11 labelled crops: open cracks, cannot tell (the first sample of crops from the initial section held no open crack, so no range); hairline cracks, cannot tell. Each answer is the first draw, as [the plan](docs/analysis-plan.md) fixes it.
 
-To settle it (one clear answer in at least 80% of repeats) open cracks need 80 crops of each section; hairline cracks, not within 80. The imaging request asks for pixels finer than 32 nm (simulated).
+To settle it (one clear answer in at least 80% of repeats) open cracks need 80 crops of each section; hairline cracks, not within 80. The [imaging request](docs/imaging-request.md) asks for pixels finer than 32 nm (simulated).
 
 0 of 4 predictions were met. Every number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end front -->

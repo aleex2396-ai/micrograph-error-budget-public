@@ -436,7 +436,8 @@ def lowest_failing(size: str):
 def test_1b_the_pixel_size_limit_is_the_imaging_requests_and_is_said_to_be_simulated(pixel, said):
     files = built_files(pixel=pixel)
     text = front.answer_block(files)
-    assert f"The imaging request {said} (simulated)." in text
+    assert f"The [imaging request](docs/imaging-request.md) {said} (simulated)." in text
+    assert (ROOT / "docs" / "imaging-request.md").is_file()
     entry_ = front.pixel_limit(files)
     table = limits.request_text({"conditions": files["conditions"], "pixel": files["coarsen"]})
     cell = re.search(r"\| Pixel size \(nm\) \| ([^|]+) \|", table).group(1)
@@ -448,7 +449,8 @@ def test_1b_the_pixel_size_limit_is_the_imaging_requests_and_is_said_to_be_simul
 def test_1b_a_pixel_size_limit_of_no_pixel_size_says_so_and_still_says_simulated():
     one = {"asked": {"status": limits.NONE, "index": None, "strength": None}, "strengths": [32.0]}
     assert (
-        front.pixel_limit_text(one) == "The imaging request sets no pixel-size limit (simulated)."
+        front.pixel_limit_text(one)
+        == "The [imaging request](docs/imaging-request.md) sets no pixel-size limit (simulated)."
     )
 
 
