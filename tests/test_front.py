@@ -588,7 +588,7 @@ def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_pa
         "two; for the other crack classes it cannot tell."
     ) in text
     assert "matches a fresh one" not in text and "cracks look fine" not in text
-    assert "The stored cell is the warning: cracks reported fine, yet it failed." in text
+    assert "**A caution.** The stored cell's cracks were reported fine, yet it failed." in text
     verdicts = (ROOT / "docs" / "verdict.md").read_text(encoding="utf-8")
     assert "initial, stored" in verdicts
     # the verdicts quoted are those of the page's first table, the first draw
@@ -597,6 +597,15 @@ def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_pa
     )
     data = (ROOT / "docs" / "data.md").read_text(encoding="utf-8")
     assert "open: a grain-boundary crack with a visible gap | intergranular_late" in data
+
+
+def test_1c_the_opening_gives_the_three_points_a_decision_needs_and_names_the_three_sections():
+    text = README.read_text(encoding="utf-8")
+    opening = text[: text.index("## The answer")]
+    for needle in ("**Enough labels.**", "**Fine pixels.**", "**A caution.**"):
+        assert needle in opening, needle
+    assert "three sections (initial, cycled, stored)" in opening
+    assert opening.count("\n- **") == 3  # three points, each a list line of its own
 
 
 def test_1c_the_limits_name_the_simulated_faults_and_the_length_faults_effect_on_prediction_2():
