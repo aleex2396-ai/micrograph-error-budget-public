@@ -548,3 +548,159 @@ def verdict_of(entry) -> str:
 
 def test_the_marked_text_of_a_command_is_what_a_page_holds_between_its_markers():
     assert BLOCK.findall(marked({"a": "| x |"})) == [("a", "| x |")]
+
+
+# ---------------------------------------------------------------- the words of a first reader
+
+
+def open_entry(record):
+    return next(
+        e
+        for e in record["result"]["verdicts"]
+        if e["class"] == "open"
+        and e["crops"] == [10, 11]
+        and e["sections"] == ["initial", "cycled"]
+    )
+
+
+def test_a_case_with_no_range_is_said_in_plain_words_and_not_in_the_files_shorthand():
+    record = built()
+    sure = readout.tables_of(record)["readout, how sure"]
+    assert "total A is at or below zero" not in sure
+    assert "no range (the initial section's crops gave a total of zero or less)" in sure
+    # where the file's corrected total of that section is nothing, it is said to hold no crack
+    for crops in ("10", "11", "20", "40", "80"):
+        record["result"]["corrected_totals"]["initial"]["runs"][crops]["open"]["first_repeat"][
+            "estimate"
+        ] = 0
+    sure = readout.tables_of(record)["readout, how sure"]
+    assert "no range (the initial section's crops held no open crack)" in sure
+    assert readout.no_range_words(open_entry(record), record["result"]) in sure
+    # total B at or below zero names the other section; any other reason keeps the file's words
+    one = open_entry(record)
+    one["first_repeat"]["no_range"] = "total B is at or below zero: x"
+    assert "the cycled section's crops" in readout.no_range_words(one, record["result"])
+    one["first_repeat"]["no_range"] = "no standard error: x"
+    assert readout.no_range_words(one, record["result"]) == "no standard error"
+
+
+def test_the_notes_under_the_blocks_are_in_the_blocks_and_hold_no_stored_section():
+    made = readout.tables_of(built(), built(k=1))
+    assert made["readout, verdicts at the four tolerances"].endswith(readout.FLIPS_NOTE)
+    assert readout.IMAGING_NOTE in made["readout, what waiting costs"]
+    assert made["readout, beside, k 1"].endswith(readout.TWO_FORMS_NOTE)
+    assert readout.MEDIAN_NOTE in made["readout, corrected totals"]
+    for note in (
+        readout.FLIPS_NOTE,
+        readout.IMAGING_NOTE,
+        readout.TWO_FORMS_NOTE,
+        readout.MEDIAN_NOTE,
+    ):
+        assert "stored" not in note.lower()
+    assert "the assumed cost of one more day of imaging is below the smaller of the two" in (
+        readout.IMAGING_NOTE
+    )
+    assert "below the first number" in readout.FLIPS_NOTE and "inverted" in readout.FLIPS_NOTE
+
+
+def median_note_with(changes):
+    """The note of a built file where the given rows are changed: `(section, class)` to
+    (median width over the total, published total)."""
+    record = built()
+    runs = record["result"]["corrected_totals"]
+    crops = {"initial": "10", "cycled": "11"}
+    for (section, cls), (over, total) in changes.items():
+        one = runs[section]["runs"][crops[section]][cls]
+        one["median_width_over_total"], one["published_total"] = over, total
+    return readout.tables_of(record)["readout, corrected totals"]
+
+
+WHERE = "It is largest for open cracks in the initial section, where the range itself is"
+
+
+def test_the_note_on_the_median_width_says_what_the_file_shows_of_the_row_with_the_largest_value():
+    # the largest value, the widest range itself and the smallest total: all three
+    text = median_note_with({("initial", "open"): (30000.0, 500.0)})
+    assert (
+        f"{WHERE} the widest in the table and the published total, the divisor, is the smallest."
+        in text
+    )
+    # the widest range, but not the smallest total (another row has a smaller one)
+    text = median_note_with(
+        {("initial", "open"): (30000.0, 1000.0), ("initial", "hairline"): (1.5, 400.0)}
+    )
+    assert f"{WHERE} the widest in the table." in text and "divisor" not in text.split("\n")[-1]
+    # the smallest total, but another row has the wider range (20000 x 1000 against 30000 x 500)
+    text = median_note_with(
+        {("initial", "open"): (30000.0, 500.0), ("cycled", "open"): (20000.0, 1000.0)}
+    )
+    assert (
+        "It is largest for open cracks in the initial section, whose published total, the "
+        "divisor, is the smallest in the table."
+    ) in text
+    # neither: the plain note alone
+    text = median_note_with(
+        {
+            ("initial", "open"): (30000.0, 1000.0),
+            ("cycled", "open"): (20000.0, 2000.0),
+            ("initial", "hairline"): (1.5, 400.0),
+        }
+    )
+    assert "It is largest" not in text and text.endswith(readout.MEDIAN_NOTE)
+    assert "this is why" not in readout._median_note.__doc__
+    # a width the file gives in words is not a number: no row is named
+    text = median_note_with({("initial", "open"): ("unbounded", 500.0)})
+    assert "It is largest for open cracks in the initial section" not in text
+
+
+def test_the_page_says_why_the_buyer_cannot_read_the_published_totals_and_where_they_are():
+    text = " ".join(prose_of(page_text()).split())
+    assert (
+        "The buyer cannot simply read the published totals: the buyer holds only the images, the "
+        "model's reading of them and the dataset's labels for a few crops."
+    ) in text
+    assert "are the reference this mock is held against" in text and "several-fold" in text
+    before = page_text().split("<!-- table: readout, decision -->")[0]
+    assert "cannot simply read the published totals" in before  # before the first table
+
+
+def test_the_page_says_one_thing_about_no_range_with_the_front_page_and_which_share_each_shows():
+    page = page_text()
+    assert "at or below zero" not in page and "its corrected total is nothing" not in page
+    text = " ".join(prose_of(page).split())
+    assert "the initial section's crops held no open crack, so no range can be given" in text
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "at or below zero" not in front
+    assert "held no open crack, so no range" in front
+    # both pages say which share of a real difference they show
+    assert "a real difference there is one share, the two sides added" in text
+    assert "Here the two sides of a real difference are counted apart, never added" in text
+    assert "the table of how sure adds them, as the front page does" in text
+    assert "the two sides together" in front
+
+
+def test_the_sentences_of_the_page_on_the_settled_cases_are_still_what_the_files_give():
+    record = built()
+    open_ = readout.settled(record["result"], "open")
+    hairline = readout.settled(record["result"], "hairline")
+    assert open_[0][0] == (40, 40) and hairline[0] is None and hairline[1] == 80
+
+
+def test_the_costs_block_says_which_action_the_example_costs_favour_and_that_the_verdict_stays():
+    record = built()
+    text = readout.tables_of(record)["readout, what waiting costs"]
+    hairline = next(
+        e
+        for e in record["result"]["verdicts"]
+        if e["class"] == "hairline" and e["crops"] == [10, 11] and e["sections"][1] == "cycled"
+    )
+    one = hairline["first_repeat"]["cost_table"]["1.2"]
+    action = "accepting" if one["cost_accept"] < one["cost_reject"] else "rejecting"
+    other = "rejecting" if action == "accepting" else "accepting"
+    assert f"for hairline cracks the smaller expected cost is that of {action} now" in text
+    assert other not in text.split("By the example costs")[1]
+    assert "the verdict is made from the range alone, so it stays what the first table says" in text
+    assert "open cracks the smaller" not in text  # no cost table where there is no range
+    # equal costs favour neither
+    one["cost_reject"] = one["cost_accept"]
+    assert "By the example costs" not in readout.tables_of(record)["readout, what waiting costs"]

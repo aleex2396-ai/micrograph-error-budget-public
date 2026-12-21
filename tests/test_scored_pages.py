@@ -216,8 +216,8 @@ def test_the_pooled_counts_the_page_quotes_are_the_files():
             p["corrected"]["holds"],
             p["corrected"]["repeats"],
             p["uncorrected"]["holds"],
-            prediction1._percent(p["corrected"]["holds"], p["corrected"]["repeats"]),
-            prediction1._percent(p["uncorrected"]["holds"], p["uncorrected"]["repeats"]),
+            prediction1.percent(p["corrected"]["holds"], p["corrected"]["repeats"]),
+            prediction1.percent(p["uncorrected"]["holds"], p["uncorrected"]["repeats"]),
         )
         for s, p in by.items()
     }

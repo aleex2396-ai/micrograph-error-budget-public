@@ -52,6 +52,30 @@ SETTLING = (
 )
 
 
+FLIPS_NOTE = (
+    'Under "Flips at (first, second)": the answer is a real difference below the first number, '
+    "cannot tell between the two, and no difference that matters from the second on. A tolerance "
+    'is a ratio that applies either way, above one and, inverted, below one. "n/a" for the '
+    "first number means the range holds the point of no difference, so no tolerance gives a real "
+    'difference; "no range" means there is none.'
+)
+"""What the two numbers of the "Flips at" column are (`verdict.flips`), said once under it."""
+IMAGING_NOTE = (
+    '"Yes" under more imaging worth considering means only that, by the cost rule '
+    "(`verdict.cost_table`), the assumed cost of one more day of imaging is below the smaller of "
+    "the two expected costs; it does not mean that more imaging would settle the case."
+)
+TWO_FORMS_NOTE = (
+    "The scored form uses the labelled crops alone, weighted back by their odds, and the model "
+    "only decides where to look. The form shown here starts from the model's total and corrects "
+    "it by the model's difference from the labels on the labelled crops."
+)
+MEDIAN_NOTE = (
+    "Median width over the published total: the middle value, over the repeated draws, of the "
+    "width of the range divided by the published total."
+)
+
+
 def _finished(record: dict, k: int, role: str) -> dict:
     """The result of a finished run made with `k`, or ValueError."""
     if record.get("exit_code") != 0 or record.get("result") is None:
@@ -100,6 +124,17 @@ def settling(rows: Sequence[tuple], repeats: int) -> tuple | None:
     return None
 
 
+def settled(result: dict, cls: str) -> tuple[tuple | None, int]:
+    """How many crops settle a case: `settling` over the levels of crops the file holds for the
+    class, and the largest number of crops of lot A tried (what "not within" names). The one call
+    that "what to label next" and the front page's answer both make."""
+    found = levels(result, cls)
+    got = settling(
+        [(v["crops"], v["over_repeats"]["shares"][KEY]) for v in found], result["repeats"]
+    )
+    return got, found[-1]["crops"][0]
+
+
 def _percent(share: float) -> str:
     return tables._percent(share)
 
@@ -134,9 +169,35 @@ def _name(cls: str) -> str:
     return dict(CASES)[cls]
 
 
-def _range_words(first: dict) -> str:
+NO_TOTAL = {"total A is at or below zero": 0, "total B is at or below zero": 1}
+"""The reason the file gives for a ratio with no range when a section's total is nothing: the
+words before the colon, and which of the two sections it is."""
+
+
+def no_range_words(entry: dict, result: dict) -> str:
+    """Why a case has no range, in plain words, the same on the front page and on the readout.
+
+    Where the file's reason is that one section's total is at or below zero, the words say the
+    crops of that section held no crack of the class when the file's corrected
+    total of that section, at that number of crops, is nothing, and otherwise that it gave a total
+    of zero or less. Any other reason is given in the file's own words."""
+    first = entry["first_repeat"]
+    reason = str(first["no_range"] or "none").split(":")[0]
+    if reason not in NO_TOTAL:
+        return reason
+    which = NO_TOTAL[reason]
+    section, crops = entry["sections"][which], entry["crops"][which]
+    total = result["corrected_totals"][section]["runs"][str(crops)][entry["class"]]
+    name = _name(entry["class"]).removesuffix("s")
+    if total["first_repeat"]["estimate"] == 0:
+        return f"the {section} section's crops held no {name}"
+    return f"the {section} section's crops gave a total of zero or less"
+
+
+def _range_words(entry: dict, result: dict) -> str:
+    first = entry["first_repeat"]
     if first["no_range"] is not None or first["lower"] is None:
-        return "no range (" + str(first["no_range"] or "none").split(":")[0] + ")"
+        return f"no range ({no_range_words(entry, result)})"
     upper = "no upper end" if first["upper"] == UNBOUNDED else two(first["upper"])
     return f"{two(first['lower'])} to {upper}"
 
@@ -158,7 +219,7 @@ def _decision(chosen: list[dict]) -> str:
     )
 
 
-def _how_sure(chosen: list[dict]) -> str:
+def _how_sure(result: dict, chosen: list[dict]) -> str:
     rows = []
     for entry in chosen:
         first, over = entry["first_repeat"], entry["over_repeats"]
@@ -167,7 +228,7 @@ def _how_sure(chosen: list[dict]) -> str:
             [
                 _name(entry["class"]),
                 "n/a" if first["ratio"] is None else two(first["ratio"]),
-                _range_words(first),
+                _range_words(entry, result),
                 " / ".join(
                     _percent(shares[a])
                     for a in ("real difference", "no difference that matters", "cannot tell")
@@ -203,7 +264,43 @@ def _corrected(result: dict, chosen: list[dict]) -> str:
             **part,
             "runs": {str(count): {cls: part["runs"][str(count)][cls] for cls in classes}},
         }
-    return tables.corrected_table({**result, "corrected_totals": runs})
+    return (
+        tables.corrected_table({**result, "corrected_totals": runs}) + "\n\n" + _median_note(runs)
+    )
+
+
+def _median_note(runs: dict) -> str:
+    """`MEDIAN_NOTE`, and a second sentence that says only what the file shows about the row with
+    the largest median width over the published total: whether the range itself (that value times
+    the published total) is the widest in the table, and whether its published total, the
+    divisor, is the smallest. Neither is given as the reason; where the row has neither, nothing
+    is added."""
+    rows = [
+        (section, name, cell["published_total"], cell["median_width_over_total"])
+        for section, part in runs.items()
+        for classes in part["runs"].values()
+        for name, cell in classes.items()
+    ]
+    numbered = [r for r in rows if isinstance(r[3], int | float)]
+    if not numbered:
+        return MEDIAN_NOTE
+    section, name, total, over = max(numbered, key=lambda r: r[3])
+    widest = over * total == max(r[3] * r[2] for r in numbered)
+    smallest = total == min(r[2] for r in rows)
+    where = f"It is largest for {_name(name)} in the {section} section"
+    if widest and smallest:
+        return (
+            f"{MEDIAN_NOTE} {where}, where the range itself is the widest in the table and the "
+            "published total, the divisor, is the smallest."
+        )
+    if widest:
+        return f"{MEDIAN_NOTE} {where}, where the range itself is the widest in the table."
+    if smallest:
+        return (
+            f"{MEDIAN_NOTE} {where}, whose published total, the divisor, is the smallest in the "
+            "table."
+        )
+    return MEDIAN_NOTE
 
 
 def _label_next(result: dict) -> str:
@@ -229,8 +326,7 @@ def _label_next(result: dict) -> str:
                     ),
                 ]
             )
-        got = settling([(v["crops"], v["over_repeats"]["shares"][KEY]) for v in found], repeats)
-        most = found[-1]["crops"][0]
+        got, most = settled(result, cls)
         if got is None:
             sentences.append(f"- {name.capitalize()}: not within {most} crops.")
         else:
@@ -300,6 +396,35 @@ def _costs(result: dict, chosen: list[dict]) -> str:
         _table(head, rows)
         + "\n\nFrom the first draw, at each section's own number of crops."
         + tables._caption()
+        + "\n\n"
+        + IMAGING_NOTE
+        + _favoured(chosen)
+    )
+
+
+def _favoured(chosen: list[dict]) -> str:
+    """Which of the two actions the example costs favour, for each case that has a cost table, and
+    that this does not change the verdict: the verdict is `verdict.verdict` on the range alone, and
+    the costs are assumptions."""
+    said = []
+    for entry in chosen:
+        table = entry["first_repeat"]["cost_table"]
+        if table is None:
+            continue
+        one = table[KEY]
+        if one["cost_accept"] == one["cost_reject"]:
+            continue
+        action = "accepting" if one["cost_accept"] < one["cost_reject"] else "rejecting"
+        said.append(
+            f"for {_name(entry['class'])} the smaller expected cost is that of {action} now"
+        )
+    if not said:
+        return ""
+    return (
+        "\n\nBy the example costs, "
+        + "; ".join(said)
+        + ". The costs are assumptions and the verdict is made from the range alone, so it stays "
+        "what the first table says."
     )
 
 
@@ -308,6 +433,8 @@ def _beside(result: dict) -> str:
     return (
         "Made with k 1, shown beside the score and never scoring.\n\n"
         + tables.verdicts_first_table({**result, "verdicts": chosen})
+        + "\n\n"
+        + TWO_FORMS_NOTE
     )
 
 
@@ -319,9 +446,9 @@ def tables_of(record: dict, beside: dict | None = None) -> dict[str, str]:
     chosen = selected(result)
     made = {
         NAMES[0]: _decision(chosen),
-        NAMES[1]: _how_sure(chosen),
+        NAMES[1]: _how_sure(result, chosen),
         NAMES[2]: _corrected(result, chosen),
-        NAMES[3]: tables.verdicts_first_table({**result, "verdicts": chosen}),
+        NAMES[3]: tables.verdicts_first_table({**result, "verdicts": chosen}) + "\n\n" + FLIPS_NOTE,
         NAMES[4]: _label_next(result),
         NAMES[5]: _costs(result, chosen),
     }

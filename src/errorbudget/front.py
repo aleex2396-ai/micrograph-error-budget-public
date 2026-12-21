@@ -4,11 +4,14 @@
 a fresh clone), and prints the blocks, each between a comment with its name and one that ends it,
 so that no figure of the front page is typed by hand:
 
-- `answer`: what the project found for the question, for the pair and the two classes of the
-  readout, and how many of the four predictions were met;
+- `answer`: the method in a few plain sentences, what the project found for the question, for the
+  pair and the two classes of the readout, how many crops would be enough (the readout's own
+  line), the pixel-size limit of the imaging request, and how many of the four predictions were
+  met;
 - `cell table`: the capacities of the fresh, the cycled and the stored cell as the dataset's paper
-  reports them. These are the only figures that are not read from a results file: they are typed
-  once, in `PAPER_CELLS`, each with its place in the paper;
+  reports them, with the terms of the table and its source. These are the only figures that are
+  not read from a results file: they are typed once, in `PAPER_CELLS`, each with its place in the
+  paper;
 - `figure caption`: what the figure shows, with its figures;
 - `four predictions`: one row for each prediction;
 - `times note`, `time first level`, `time second level` and `time third level`: the times of the
@@ -23,18 +26,28 @@ the files read (`read_files`): the same files and the same locked packages give 
 The pair and the two classes are the readout's: the initial section against the cycled one, open
 and hairline cracks, at a tolerance of 20%. They were fixed before the verdicts were read for the
 readout; the stored section is never used here except through the score of Prediction 3.
-Files read: `coarsen-read.json`, `prediction-1.json`, `cell-score.json` and the `k` 0 file of
-`section-verdicts`. Nothing is written into the results folder and no model, image or simulation
-is run.
+Files read: `coarsen-read.json`, `prediction-1.json`, `cell-score.json`, the `k` 0 file of
+`section-verdicts` and, for the pixel-size limit, `conditions-read.json`. Nothing is written into
+the results folder and no model, image or simulation is run.
 """
 
 import io
 import json
 import math
+import textwrap
 from datetime import datetime
 from pathlib import Path
 
-from errorbudget import choose, coarse_reading, fresh_clone, paths, verdict
+from errorbudget import (
+    choose,
+    coarse_reading,
+    fresh_clone,
+    limits,
+    paths,
+    prediction1,
+    readout,
+    verdict,
+)
 from errorbudget.coarse_reading import _rounded, _table
 from errorbudget.record import output_hash
 
@@ -51,6 +64,10 @@ FILE_NAMES = {
     "verdicts": "section-verdicts-k0-log-t-initial-cycled-stored.json",
     "cell score": "cell-score.json",
 }
+CONDITIONS_FILE = limits.CONDITIONS_FILE
+"""The reading of the image conditions, read only for the pixel-size limit of the imaging request
+(with `coarsen-read.json`, as `errorbudget limits` reads them). Not among `FILE_NAMES`: the report's
+answer names those four and no other."""
 STEPS = {
     "coarsen": "coarsen-read-all",
     "prediction 1": "p1-score",
@@ -59,7 +76,7 @@ STEPS = {
 }
 """The recorded step of each score (`docs/analysis-plan.md`, "Notes after the tag")."""
 TIME_BLOCKS = ("times note", "time first level", "time second level", "time third level")
-BLOCK_NAMES = ("answer", "cell table", "figure caption", "four predictions", *TIME_BLOCKS)
+BLOCK_NAMES = ("answer", "figure caption", "cell table", "four predictions", *TIME_BLOCKS)
 TIMING_FILE = f"{fresh_clone.NAME}.json"
 NOT_YET = "not yet timed"
 FIGURE_NAME = "front-page.svg"
@@ -93,21 +110,23 @@ repeats the shares (`DISCUSSION`: 74% and 86% at C/15; 4% against 86% at C/3).""
 
 
 def _cell_text(entry: dict) -> str:
-    text = " and ".join(entry["ah"])
+    text = ", ".join(entry["ah"])
     return text if entry["share"] is None else f"{text} ({entry['share']}%)"
 
 
 def cell_table() -> str:
     """The table of the three cells, printed from `PAPER_CELLS` and from nothing else."""
     rows = [[c["name"], _cell_text(c["C/15"]), _cell_text(c["C/3"])] for c in PAPER_CELLS.values()]
-    return _table(["Cell", "C/15, Ah (share of fresh)", "C/3, Ah (share of fresh)"], rows)
+    return _table(["Cell", "C/15, Ah (% of fresh)", "C/3, Ah (% of fresh)"], rows)
 
 
 def cell_caption() -> str:
+    """The terms of the cell table and its source, said once, under the table."""
     return (
-        f"Capacity in amp-hours, from the dataset's paper: {PAPER}; {SUPPLEMENT}. "
-        "Fresh and stored are the paper's initial and calendar-aged cells. "
-        "One cell each: a caution, not a law."
+        "C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same "
+        f"condition as the {PAIR[0]} section; stored is the paper's calendar-aged cell. One "
+        "cycled cell and one stored cell: a caution, not a law. Capacity in amp-hours, from the "
+        f"dataset's paper: {PAPER}; {SUPPLEMENT}."
     )
 
 
@@ -134,11 +153,13 @@ def read_timing(folder=None) -> dict | None:
 
 
 def read_files(folder=None) -> dict:
-    """The `result` of each of the four files (`FILE_NAMES`), by the keys of `FILE_NAMES`, and
-    under "timing" that of the timing file, None where it is not there.
+    """The `result` of each of the four files (`FILE_NAMES`), by the keys of `FILE_NAMES`, under
+    "conditions" that of `conditions-read.json` (read for the pixel-size limit; the answer refuses
+    to be made without it, but the prediction table does not need it) and under "timing" that of
+    the timing file, None where either is not there.
 
     The files of Prediction 1 and of Prediction 4 are read as their own commands read them; each
-    of the four is refused if it records a run that did not finish or was changed after it was
+    of the five is refused if it records a run that did not finish or was changed after it was
     written. Reads and writes nothing else."""
     where = Path(paths.RESULTS if folder is None else folder)
     found = {}
@@ -147,6 +168,12 @@ def read_files(folder=None) -> dict:
         if not path.is_file():
             raise FileNotFoundError(f"no results file {name} in {where}")
         found[key] = _finished(json.loads(path.read_text(encoding="utf-8")), name)
+    path = where / CONDITIONS_FILE
+    found["conditions"] = (
+        _finished(json.loads(path.read_text(encoding="utf-8")), CONDITIONS_FILE)
+        if path.is_file()
+        else None
+    )
     found["timing"] = read_timing(where)
     return found
 
@@ -218,11 +245,13 @@ def predictions(files: dict) -> list[dict]:
     p3 = files["verdicts"]["prediction_3"]
     p4 = files["cell score"]["score"]
     types = len(p2[p2["scored_by"]]["types"])
+    steps = _step_words(files["coarsen"])
     rows = [
         {
             "number": 1,
             "predicted": (
-                "On drawn cracks, the corrected 95% range is honest and the uncorrected one is not"
+                "On drawn cracks (cracks drawn into the images, so the true total is known), the "
+                "corrected 95% range is honest and the uncorrected one is not"
             ),
             "mark": _p1_mark(p1["pass_marks"]),
             "met": bool(p1["met"]),
@@ -237,8 +266,8 @@ def predictions(files: dict) -> list[dict]:
             ),
             "mark": (
                 f"length's limit at least {coarse_reading.STEPS_APART} steps of the pixel "
-                f"grid beyond area's, for at least {coarse_reading.TYPES_NEEDED} of {types} "
-                "crack types"
+                f"grid (the pixel sizes tried, each {steps} the one before) beyond area's, "
+                f"for at least {coarse_reading.TYPES_NEEDED} of {types} crack types"
             ),
             "met": bool(p2["prediction_met"]),
             "why": f"{p2['types_passing']} of {types} crack types passed",
@@ -260,12 +289,15 @@ def predictions(files: dict) -> list[dict]:
         {
             "number": 4,
             "predicted": (
-                "Whether one added resistance explains the stored cell depends on how it was "
-                "charged"
+                "Whether one added resistance (one extra resistance in series with the whole "
+                "simulated cell) explains the stored cell depends on how it was charged"
             ),
             "mark": (
-                f"met only if it holds for at least {p4['needed']} of {p4['cells']} cells "
-                "under each way of charging"
+                "without a voltage hold at the end of charging, some single added resistance lands "
+                "near both measured capacities, and with a hold none does; met only if that holds "
+                f"for at least {p4['needed']} of {p4['cells']} simulated "
+                "cells (they differ in coating loading, an assumption: the paper gives none) "
+                f"under each way of charging ({_ways(p4['counts'])})"
             ),
             "met": p4["verdict"] == "met",
             "why": " and ".join(
@@ -278,13 +310,45 @@ def predictions(files: dict) -> list[dict]:
     return rows
 
 
+def _step_words(reading: dict) -> str:
+    """How much coarser each step of the pixel grid is than the one before, from the recorded
+    reading: the grid starts at each section's sharp pixel size (`nm_per_px`) and goes through the
+    sizes tried (`pixel_nm`); the ratios of neighbours, smallest to largest, as
+    `docs/image-quality.md` gives them ("1.41 to 1.44 times")."""
+    sizes = [float(p) for p in reading["pixel_nm"]]
+    starts = [float(v["nm_per_px"]) for v in reading["sections"].values()]
+    ratios = [b / a for a, b in zip(sizes, sizes[1:], strict=False)] + [
+        sizes[0] / a for a in starts
+    ]
+    low, high = _rounded(min(ratios), 2), _rounded(max(ratios), 2)
+    return f"{low} to {high} times coarser than" if low != high else f"{low} times coarser than"
+
+
+WAYS = {
+    "own-rate": "each discharge follows a charge at its own current",
+    "fixed-c3": "both discharges follow a charge at C/3",
+}
+"""The two ways of charging of Prediction 4, as `docs/failed-cell.md` ("The command") says them."""
+
+
+def _ways(counts: dict) -> str:
+    return "; ".join(f"{way}: {WAYS.get(way, 'a way of charging')}" for way in counts)
+
+
 def _p1_mark(marks: dict) -> str:
     low, high = marks["corrected_at_least"], marks["corrected_at_most"]
     return (
         f"corrected range holds the truth in {_rounded(low * 100, 0)}% to "
         f"{_rounded(high * 100, 0)}% of repeats, uncorrected below "
-        f"{_rounded(marks['uncorrected_below'] * 100, 0)}%, at each of three rarities"
+        f"{_rounded(marks['uncorrected_below'] * 100, 0)}%, at each of three rarities (the "
+        "share of the image that the drawn cracks cover)"
     )
+
+
+def _held(pooled: dict) -> str:
+    """The share of repeats that held the truth, from the count, by the rounding the table command
+    of Prediction 1 uses (the exact fraction, half away from zero)."""
+    return prediction1.percent(pooled["holds"], pooled["repeats"])
 
 
 def _p1_why(scored: dict) -> str:
@@ -293,15 +357,17 @@ def _p1_why(scored: dict) -> str:
         one = failing[0]
         half = one["failed"][0]
         pooled = one["pooled"][half]
+        other = next(w for w in ("corrected", "uncorrected") if w != half)
+        beside = one["pooled"][other]
         return (
             f"at the share {one['share']:g} the {half} range held the truth in "
-            f"{_percent(pooled['share_holding'])} of repeats ({pooled['holds']} of "
-            f"{pooled['repeats']})"
+            f"{_held(pooled)} of repeats ({pooled['holds']} of {pooled['repeats']}) and the "
+            f"{other} range in {_held(beside)} ({beside['holds']} of {beside['repeats']})"
         )
     lowest = min(scored["shares"], key=lambda s: s["pooled"]["corrected"]["share_holding"])
     pooled = lowest["pooled"]["corrected"]
     return (
-        f"every share passed; the lowest corrected share was {_percent(pooled['share_holding'])} "
+        f"every share passed; the lowest corrected share was {_held(pooled)} "
         f"at the share {lowest['share']:g}"
     )
 
@@ -358,6 +424,121 @@ def answer_text(files: dict) -> str:
     )
 
 
+PLAN_PAGE = "docs/analysis-plan.md"
+REQUEST_PAGE = "docs/imaging-request.md"
+
+
+def _higher(said: verdict.Verdict) -> str:
+    return "" if said.higher is None else f", {PAIR[0 if said.higher == 'A' else 1]} higher"
+
+
+def _settle_words(files: dict, cls: str) -> str:
+    """How many crops would be enough for one case: the readout's own call (`readout.settled`),
+    written for this page, with "no number tried" up to the largest number tried where none does."""
+    got, most = readout.settled(files["verdicts"], cls)
+    name = _name(cls)
+    if got is None:
+        return f"for {name}, no number tried, up to {most}"
+    same, other = got[0]
+    each = f"{same} crops of each section" if same == other else f"{same} and {other} crops"
+    return f"for {name}, {each}"
+
+
+def pixel_limit(files: dict) -> dict:
+    """The pixel-size entry of the imaging request's limits (`limits.asked`), made from the
+    conditions reading and the scored reading at coarser pixels by the rule of
+    `docs/image-quality.md`, the same call that makes the request's table."""
+    if files.get("conditions") is None:
+        raise FileNotFoundError(f"no results file {CONDITIONS_FILE}")
+    found = {"conditions": files["conditions"], "pixel": files["coarsen"]}
+    limits.check_readings(found)
+    return limits.asked(found)[limits.PIXEL]
+
+
+def band_percent() -> str:
+    """The band the imaging request allows around the reading of the sharp image, as a percentage
+    (`coarse_reading.BAND`, 0.75 to 1.25 times)."""
+    low, high = coarse_reading.BAND
+    return _rounded((high - 1) * 100, 0) + "%" if (high - 1) == (1 - low) else f"{low} to {high}"
+
+
+def pixel_limit_text(entry: dict, sharp: str) -> str:
+    """The pixel-size limit of the imaging request in words, with the size it is found at, the band
+    the readings must stay in, the pixel size of the sharp images (`sharp`, from
+    `limits.sharp_nm`) and that the coarser pixels are simulated. The status and the strengths
+    are those `limits.words` writes into the request's table ("below 32", "90", "at least 180",
+    "n/a")."""
+    mine = limits.Limit(**entry["asked"])
+    strengths = entry["strengths"]
+    request = f"the [imaging request]({REQUEST_PAGE})"
+    band = band_percent()
+    if mine.status == limits.BELOW:
+        return (
+            f"Pixels: at {strengths[0]:g} nm, the finest coarser size tried, some readings had "
+            f"left the {band} band that {request} allows around the readings of the sharp images "
+            f"({sharp} nm); coarser pixels are simulated."
+        )
+    if mine.status == limits.AT:
+        return (
+            f"Pixels: readings stayed in the {band} band that {request} allows up to "
+            f"{strengths[mine.index]:g} nm, and some left it at {strengths[mine.index + 1]:g} nm "
+            f"(the sharp images have {sharp} nm); coarser pixels are simulated."
+        )
+    if mine.status == limits.AT_LEAST:
+        return (
+            f"Pixels: no reading left the {band} band that {request} allows up to "
+            f"{strengths[mine.index]:g} nm, the coarsest size tried (the sharp images have "
+            f"{sharp} nm); coarser pixels are simulated."
+        )
+    return f"Pixels: {request} sets no pixel-size limit (simulated)."
+
+
+CASE_WORDS = {"open": "large", "hairline": "narrow"}
+"""What each class is, in the words of `docs/readout.md` ("open cracks (the large cracks) and
+hairline cracks (a narrow class ...)")."""
+
+
+def answer_block(files: dict) -> str:
+    """The answer, in four short paragraphs: the method; the case and its answer for the pair and
+    the two classes at the tolerance, at each section's own number of crops (the first of the
+    repeats, as the plan fixes it); how many crops would be enough for each case and the
+    pixel-size limit of the imaging request; and how many of the four predictions were met. Every
+    figure is read from the recorded files by the functions of this module, of `readout` and of
+    `limits`; none is typed."""
+    result = files["verdicts"]
+    entries = case_entries(result)
+    parts = []
+    for entry in entries:
+        said = case_answer(entry)
+        why = ""
+        if entry["first_repeat"]["no_range"] is not None:
+            why = f" ({readout.no_range_words(entry, result)}, so no range)"
+        what = CASE_WORDS.get(entry["class"])
+        parts.append(
+            f"{_name(entry['class'])}{'' if what is None else f' ({what})'}, "
+            f"{said.answer}{_higher(said)}{why}"
+        )
+    crops = entries[0]["crops"]
+    share = readout.NEEDED[0] / readout.NEEDED[1]
+    repeats = entries[0]["over_repeats"]["repeats"]
+    rows = predictions(files)
+    found = {"conditions": files["conditions"], "pixel": files["coarsen"]}
+    entry_ = pixel_limit(files)
+    sentences = [
+        choose.METHOD,
+        f"Is the {PAIR[1]} or the {PAIR[0]} section's crack area per unit area over {KEY} times "
+        f"the other's? With {crops[0]} and {crops[1]} crops: "
+        f"{parts[0]}; {parts[1]}.",
+        f"Enough (one clear answer in at least {_rounded(share * 100, 0)}% of {repeats} repeated "
+        "picks): "
+        f"{'; '.join(_settle_words(files, cls) for cls, _ in CASES)}. "
+        + pixel_limit_text(entry_, limits.sharp_nm(found)),
+        f"{met_count(rows)} of {len(rows)} predictions were met. "
+        f"Every corrected number is {choose.WORDS}.",
+    ]
+    return "\n\n".join(sentences)
+
+
 def figure_caption(files: dict) -> str:
     entries = case_entries(files["verdicts"])
     shares = []
@@ -372,12 +553,14 @@ def figure_caption(files: dict) -> str:
         )
     bands = ", ".join(_rounded((t - 1) * 100, 0) + "%" for t in files["verdicts"]["tolerances"])
     return (
-        f"Left: from the first of the {entries[0]['over_repeats']['repeats']} draws, the ratio "
+        f"Left: from the first of the {entries[0]['over_repeats']['repeats']} draws, as "
+        f"[the plan]({PLAN_PAGE}) fixed in advance, the ratio "
         f"of the {PAIR[1]} section's crack total to the {PAIR[0]} section's, "
         f"per unit of area, with its 95% range, against the bands of the tolerances ({bands}); "
-        "a case with no range from the first draw is named and not drawn. Right: how many of the "
+        "a case with no range from the first draw is named and not plotted. Right: how many of the "
         f"{entries[0]['over_repeats']['repeats']} repeated draws give each answer at "
-        f"{_tolerance_percent()}: {'; '.join(shares)}. Every number is {choose.WORDS}."
+        f"{_tolerance_percent()} (a real difference counts either section being higher, the two "
+        f"sides together): {'; '.join(shares)}. Every corrected number is {choose.WORDS}."
     )
 
 
@@ -480,7 +663,7 @@ def time_blocks(timing: dict | None) -> dict[str, str]:
 def blocks(files: dict) -> dict[str, str]:
     """The blocks of the front page, by name (`BLOCK_NAMES`)."""
     made = {
-        "answer": answer_text(files),
+        "answer": answer_block(files),
         "cell table": cell_table() + "\n\n" + cell_caption(),
         "figure caption": figure_caption(files),
         "four predictions": predictions_table(files),
@@ -520,7 +703,7 @@ def figure_values(result: dict) -> dict:
                 "ratio": first["ratio"],
                 "lower": lower,
                 "upper": upper,
-                "why_none": (None if lower is not None else str(first["no_range"]).split(":")[0]),
+                "why_none": (None if lower is not None else readout.no_range_words(entry, result)),
                 "answer": case_answer(entry).answer,
                 "shares": [shares[a] for a in verdict.ANSWERS],
             }
@@ -587,7 +770,9 @@ def front_page_figure(result: dict) -> bytes:
                 left.text(
                     1.0,
                     y,
-                    f"no range from this draw\n({c['why_none']})",
+                    "no range from this draw\n("
+                    + "\n".join(textwrap.wrap(c["why_none"], 34))
+                    + ")",
                     ha="center",
                     va="center",
                     fontsize=8,
