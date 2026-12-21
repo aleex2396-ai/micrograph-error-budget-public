@@ -162,6 +162,59 @@ def test_another_names_files_are_left_alone(tmp_path):
     assert set_aside_names(tmp_path, "other") == []
 
 
+def test_two_overlapping_runs_of_one_name_both_keep_their_result(tmp_path):
+    """The second run starts and ends while the first is still running, so neither saw a file at
+    its start; the one that ends later must not replace the finished result of the other."""
+    inner = {}
+
+    def outer_work():
+        inner["record"] = recorded("demo", ["inner"], lambda: {"who": "inner"}, results=tmp_path)
+        inner["bytes"] = (tmp_path / "demo.json").read_bytes()
+        return {"who": "outer"}
+
+    outer = recorded("demo", ["outer"], outer_work, results=tmp_path)
+    assert inner["record"]["set_aside"] is None and "set_aside_at_end" not in inner["record"]
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == inner["bytes"]
+    assert json.loads(inner["bytes"])["result"] == {"who": "inner"}
+    assert read(tmp_path, "demo")["result"] == {"who": "outer"}
+    assert outer["set_aside"] is None
+    assert outer["set_aside_at_end"] == [name]
+    assert read(tmp_path, "demo")["set_aside_at_end"] == [name]
+
+
+def test_a_file_that_appears_between_the_second_look_and_the_write_is_kept(tmp_path, monkeypatch):
+    """The second look finds nothing; a file appears right after it. The write must not replace
+    it: it is set aside and named, and the write is tried again."""
+    real, calls = record._set_aside, []
+
+    def looking(path):
+        calls.append(path)
+        found = real(path)
+        if len(calls) == 2:  # the look just before the final write
+            path.write_bytes(b"appeared after the look")
+        return found
+
+    monkeypatch.setattr(record, "_set_aside", looking)
+    made = recorded("demo", ["x"], lambda: {"n": 1}, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == b"appeared after the look"
+    assert made["set_aside_at_end"] == [name]
+    assert read(tmp_path, "demo")["result"] == {"n": 1}
+
+
+def test_a_run_that_overlaps_nothing_writes_the_fields_it_always_wrote(tmp_path):
+    first = recorded("demo", ["x"], lambda: {"n": 1}, results=tmp_path)
+    assert set(first) == FIELDS | {"set_aside"} and first["set_aside"] is None
+    kept = (tmp_path / "demo.json").read_bytes()
+    second = recorded("demo", ["x"], lambda: {"n": 2}, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert set(second) == FIELDS | {"set_aside"}
+    assert second["set_aside"] == name  # the file found at the start, as before
+    assert (tmp_path / name).read_bytes() == kept
+    assert set(read(tmp_path, "demo")) == set(second)
+
+
 def git_head(folder, **env):
     """What Git itself says HEAD is for a folder, or None where Git finds no checkout."""
     try:

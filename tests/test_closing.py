@@ -410,6 +410,64 @@ def test_2_a_set_aside_file_of_another_output_does_not_excuse_a_mismatch(results
     assert len(closing.check_run_records(results, folder).failures) == 1
 
 
+def _set(results: Path, stem: str, **changes) -> None:
+    file = results / "runs" / f"{stem}.run.json"
+    data = json.loads(file.read_text(encoding="utf-8"))
+    data.update(changes)
+    file.write_text(json.dumps(data), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        {"tree_clean_at_start": False},
+        {"commit": "f" * 40},  # a commit that is not in the history
+        {"commit": "elsewhere"},  # replaced by the other branch's commit below
+    ],
+)
+def test_2_a_later_record_that_itself_fails_does_not_excuse_the_earlier_output(
+    results, repo, later
+):
+    """The later record names the output and ends later, but its own tree was not clean or its
+    commit is not in the history: its run fails, so no "superseded" line may be printed for the
+    earlier output, which stays a failure."""
+    folder, old, elsewhere = repo
+    superseded_folder(results, "the earlier bytes")
+    later = {k: (elsewhere if v == "elsewhere" else v) for k, v in later.items()}
+    _set(results, "first", commit=old)
+    _set(results, "second", **{"commit": old, **later})
+    part = closing.check_run_records(results, folder)
+    assert part.superseded == []
+    assert any("first" in f and "SHA-256" in f for f in part.failures)
+    assert any("second" in f for f in part.failures)
+
+
+def test_2_a_later_record_in_the_first_version_of_the_clean_field_still_excuses_it(results, repo):
+    folder, old, _ = repo
+    superseded_folder(results, "the earlier bytes")
+    _set(results, "first", commit=old)
+    file = results / "runs" / "second.run.json"
+    data = json.loads(file.read_text(encoding="utf-8"))
+    data["commit"] = old
+    data["tree_clean"] = data.pop("tree_clean_at_start")
+    file.write_text(json.dumps(data), encoding="utf-8")
+    part = closing.check_run_records(results, folder)
+    assert part.failures == [] and len(part.superseded) == 1
+
+
+def test_2_a_finished_record_with_no_outputs_field_fails(results, repo):
+    folder, old, _ = repo
+    path = run_record(results, "step", old)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["outputs"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    part = closing.check_run_records(results, folder)
+    assert len(part.failures) == 1 and "step" in part.failures[0]
+    assert "has no outputs field" in part.failures[0]
+    run_record(results, "step", old)  # the same record with an empty list of outputs is fine
+    assert closing.check_run_records(results, folder).failures == []
+
+
 # ---------------------------------------------------------------- 3. tables rebuilt
 
 

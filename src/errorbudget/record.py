@@ -6,6 +6,12 @@ code 1 and no result, and the failure is raised again; a run cut short is never 
 A file is never overwritten: when a run starts and `<name>.json` is there, it is set aside in the
 same folder as `<name>.<its end time>.json` (its start time if it never ended), byte for byte,
 and the new record names it in `set_aside`. Nothing is deleted.
+
+Another run of the same name may finish while this one works, so the same is done again just
+before the final write: whatever `<name>.json` is there by then is set aside, and the record names
+it in `set_aside_at_end` (a list, present only when there was one). The write itself creates the
+file exclusively; if a file has appeared since the look, that one is set aside too and the write
+is tried again.
 """
 
 import hashlib
@@ -78,6 +84,24 @@ def _set_aside(path: Path) -> str | None:
     return kept.name
 
 
+def _write_without_replacing(target: Path, record: dict) -> None:
+    """Set aside whatever is at `target`, then create it exclusively with `record`; a file that
+    appears in between is set aside in its turn. The names set aside go in `set_aside_at_end`."""
+    aside: list[str] = []
+    while True:
+        found = _set_aside(target)
+        if found is not None:
+            aside.append(found)
+        if aside:
+            record["set_aside_at_end"] = list(aside)
+        try:
+            with open(target, "x", encoding="utf-8") as stream:
+                stream.write(json.dumps(record, indent=2) + "\n")
+            return
+        except FileExistsError:
+            continue
+
+
 def recorded(
     name: str,
     argv: list[str],
@@ -110,7 +134,7 @@ def recorded(
     )
     record["output_sha256"] = output_hash(result)
     record["result"] = result
-    (folder / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    _write_without_replacing(folder / f"{name}.json", record)
     if failure is not None:
         raise failure
     return record
