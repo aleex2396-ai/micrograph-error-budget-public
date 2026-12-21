@@ -18,11 +18,10 @@ from torch import nn
 from torch.nn import functional as F
 
 from errorbudget import cracks, paths
-from errorbudget.crops import _file_hash
 from errorbudget.degrade import coarsen, coarsen_mask
 from errorbudget.paths import check_retrained, model_name
 from errorbudget.place import particle_level
-from errorbudget.record import _stamp, place_without_replacing, recorded
+from errorbudget.record import _stamp, move_to_reserved_name, recorded, write_and_place
 
 NO_CARD = "no graphics card found; training on the processor would take days"
 ENCODER = "resnet50.a1_in1k"
@@ -323,11 +322,7 @@ def _set_weights_aside(weights: Path) -> None:
         return
     described = weights.with_suffix(".json")
     stamp = _stamp(described if described.exists() else weights)
-    kept, count = weights.with_name(f"{weights.stem}.{stamp}.pt"), 1
-    while kept.exists():
-        count += 1
-        kept = weights.with_name(f"{weights.stem}.{stamp}-{count}.pt")
-    weights.rename(kept)
+    move_to_reserved_name(weights, f"{weights.stem}.{stamp}", ".pt")
 
 
 def run(held_out: str, steps: int, batch: int, seed: int, pixel_nm: float | None = None) -> dict:
@@ -351,11 +346,14 @@ def run(held_out: str, steps: int, batch: int, seed: int, pixel_nm: float | None
 
     def work() -> dict:
         net, about = train(held_out, steps, batch, seed, pixel_nm=pixel_nm)
-        partial = weights.with_name(weights.name + ".partial")
-        torch.save(net.state_dict(), partial)
-        # weights that appeared while this run trained are set aside too, never replaced
-        place_without_replacing(partial, weights, lambda: _set_weights_aside(weights))
-        return {**about, "weights": {"file": weights.name, "sha256": _file_hash(weights)}}
+        # weights that appeared while this run trained are set aside too, never replaced; the
+        # hash is of the bytes this run wrote, taken before they are placed
+        digest = write_and_place(
+            weights,
+            lambda partial: torch.save(net.state_dict(), partial),
+            lambda: _set_weights_aside(weights),
+        )
+        return {**about, "weights": {"file": weights.name, "sha256": digest}}
 
     _set_weights_aside(weights)
     return recorded(name, command, work, out)["result"]
