@@ -476,6 +476,7 @@ def test_4_the_phrases_the_demo_is_judged_by_are_in_the_demos_code_and_the_pages
     from errorbudget import demo
 
     source = Path(demo.__file__).read_text(encoding="utf-8")
+    assert len(fresh_clone.DEMO_SAYS) == 8
     for _, words, _ in fresh_clone.DEMO_SAYS:
         assert words in source, words
     page = README.read_text(encoding="utf-8")
@@ -560,6 +561,8 @@ def test_5_with_the_file_the_times_are_printed_with_the_machine_the_date_and_the
         "`0123456789ab`",
         "A Stand-in 9000, 32 GB of memory, graphics card: A Card, 8188 MiB",
         "download time depends on the connection",
+        "`uv sync` used the packages already in uv's cache on this machine; a first install "
+        "downloads them.",
         "`results/fresh-clone.json`",
     ):
         assert text in note, text

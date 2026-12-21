@@ -447,7 +447,8 @@ def time_blocks(timing: dict | None) -> dict[str, str]:
         f"The times are of one fresh clone in an empty folder, made by `errorbudget "
         f"fresh-clone-timing` on {_date(timing)} at commit `{commit}`, on {_machine(timing)}; "
         "no step uses the graphics card. Another machine will differ, and a download time "
-        f"depends on the connection. They are in `results/{TIMING_FILE}`."
+        "depends on the connection. `uv sync` used the packages already in uv's cache on this "
+        f"machine; a first install downloads them. They are in `results/{TIMING_FILE}`."
     )
     clone, sync, check, demo = (_step(timing, n) for n in fresh_clone.LEVEL_ONE)
     counts = check["counts"]
