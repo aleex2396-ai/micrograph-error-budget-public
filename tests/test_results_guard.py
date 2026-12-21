@@ -12,6 +12,7 @@ writer that used to do so has a test that points `paths.RESULTS` at a temporary 
 
 import ast
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -420,8 +421,7 @@ def test_the_detection_report_goes_where_the_package_results_folder_points(monke
     written = tmp_path / "results" / "detect-initial.json"
     assert [p.name for p in (tmp_path / "results").iterdir()] == ["detect-initial.json"]
     assert report == {"section": "initial", "seed": 3, "rates": {}}
-    text = written.read_text(encoding="utf-8")  # line ends as the platform writes them
-    assert text == '{\n  "section": "initial",\n  "seed": 3,\n  "rates": {}\n}'  # no final newline
+    assert json.loads(written.read_text(encoding="utf-8"))["result"] == report  # a record now
 
 
 class StandInNet:
@@ -471,10 +471,8 @@ def test_the_realism_files_go_where_the_package_results_folder_points(monkeypatc
         "realism-initial.json",
         "realism-initial.npz",
     ]
-    text = (home / "realism-initial.json").read_text(encoding="utf-8")
-    start = '{\n  "runs": 7,\n  "told_apart": {\n    "no_blur": {\n      "drawn": 40,'
-    assert text.startswith(start)
-    assert not text.endswith("\n")  # as before: no newline at the end
+    found = json.loads((home / "realism-initial.json").read_text(encoding="utf-8"))  # a record now
+    assert found["result"]["runs"] == 7 and found["result"]["told_apart"]["no_blur"]["drawn"] == 40
     assert report["initial"]["runs"] == 7
     kept = np.load(home / "realism-initial.npz")
     assert sorted(kept.files) == sorted(f"{k}_{n}" for k, d in sets.items() for n in d)

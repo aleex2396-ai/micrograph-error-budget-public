@@ -28,6 +28,7 @@ improved by looking at the sections "initial" and "cycled" only; "stored" was ru
 
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -47,6 +48,7 @@ from errorbudget.place import (
     room_around,
     rooted_crack,
 )
+from errorbudget.record import _stamp, place_without_replacing, recorded
 
 HALF = 24
 SMALL = 10
@@ -230,39 +232,71 @@ def classify(real: dict, drawn: dict, seeds: int = 3) -> np.ndarray:
     return score
 
 
+def _test(section: str, seed: int, folder: Path) -> dict:
+    """One section's test: what is told apart, as the record's result; the squares it was shown
+    are written beside it, as `realism-<section>.npz`."""
+    sets, about = collect(section, seed)
+    about["told_apart"] = {}
+    for name in ("no_blur", "copied", "new"):
+        drawn = sets[name]
+        real = sets["real" if name == "new" else "real_small"]
+        score = classify(real, drawn)
+        truth = np.r_[np.zeros(len(real["x"]), bool), np.ones(len(drawn["x"]), bool)]
+        kind = np.r_[real["kind"], drawn["kind"]]
+        rng = np.random.default_rng(0)
+        draws = [rng.integers(len(score), size=len(score)) for _ in range(500)]
+        spread = np.percentile([auc(score[i], truth[i]) for i in draws], [2.5, 97.5])
+        about["told_apart"][name] = {
+            "drawn": len(drawn["x"]),
+            "auc": auc(score, truth),
+            "auc_95": spread.tolist(),
+            "auc_by_kind": {
+                k: auc(score[kind == k], truth[kind == k])
+                for k in cracks.CLASSES
+                if min((truth & (kind == k)).sum(), (~truth & (kind == k)).sum()) >= 20
+            },
+        }
+        print(section, name, json.dumps(about["told_apart"][name]), flush=True)
+    partial = folder / f"realism-{section}.npz.partial"
+    with open(partial, "wb") as stream:
+        np.savez_compressed(
+            stream, **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()}
+        )
+    # squares that appeared while this run worked are set aside too, never replaced
+    place_without_replacing(
+        partial, folder / f"realism-{section}.npz", lambda: _set_squares_aside(section, folder)
+    )
+    return about
+
+
+def _set_squares_aside(section: str, folder: Path) -> None:
+    """Move the squares of an earlier run of the section to a name of its own, with the time stamp
+    its record is set aside under (`record.recorded`), so that the two stay together."""
+    squares = folder / f"realism-{section}.npz"
+    if not squares.exists():
+        return
+    first = folder / f"realism-{section}.json"
+    stamp = _stamp(first if first.exists() else squares)
+    kept, count = squares.with_name(f"realism-{section}.{stamp}.npz"), 1
+    while kept.exists():
+        count += 1
+        kept = squares.with_name(f"realism-{section}.{stamp}-{count}.npz")
+    squares.rename(kept)
+
+
 def run(sections: list[str], seed: int = 0) -> dict:
-    """The whole test; writes results/realism-<section>.json and the squares."""
+    """The whole test. Each section's result is written through the recorder (`record.recorded`)
+    as `results/realism-<section>.json`, and its squares as `realism-<section>.npz`; an earlier
+    file of either name is set aside, not replaced. A section that fails leaves its record, with
+    exit code 1 and no result, and the failure is raised."""
     folder = paths.RESULTS  # looked up now, when the files are written
     folder.mkdir(parents=True, exist_ok=True)
+    command = ["errorbudget", "realism", *sections]
     report = {}
     for section in sections:
-        sets, about = collect(section, seed)
-        about["told_apart"] = {}
-        for name in ("no_blur", "copied", "new"):
-            drawn = sets[name]
-            real = sets["real" if name == "new" else "real_small"]
-            score = classify(real, drawn)
-            truth = np.r_[np.zeros(len(real["x"]), bool), np.ones(len(drawn["x"]), bool)]
-            kind = np.r_[real["kind"], drawn["kind"]]
-            rng = np.random.default_rng(0)
-            draws = [rng.integers(len(score), size=len(score)) for _ in range(500)]
-            spread = np.percentile([auc(score[i], truth[i]) for i in draws], [2.5, 97.5])
-            about["told_apart"][name] = {
-                "drawn": len(drawn["x"]),
-                "auc": auc(score, truth),
-                "auc_95": spread.tolist(),
-                "auc_by_kind": {
-                    k: auc(score[kind == k], truth[kind == k])
-                    for k in cracks.CLASSES
-                    if min((truth & (kind == k)).sum(), (~truth & (kind == k)).sum()) >= 20
-                },
-            }
-            print(section, name, json.dumps(about["told_apart"][name]), flush=True)
-        report[section] = about
-        text = json.dumps(about, indent=2)
-        (folder / f"realism-{section}.json").write_text(text, encoding="utf-8")
-        np.savez_compressed(
-            folder / f"realism-{section}.npz",
-            **{f"{k}_{n}": v for k, d in sets.items() for n, v in d.items()},
+        _set_squares_aside(section, folder)
+        done = recorded(
+            f"realism-{section}", command, lambda s=section: _test(s, seed, folder), folder
         )
+        report[section] = done["result"]
     return report

@@ -28,10 +28,11 @@ from errorbudget.detection import (  # noqa: F401  (WIDTHS and found_share were 
 from errorbudget.paths import model_file
 from errorbudget.place import match_look, particle_level, place
 from errorbudget.realism import stands_alone
+from errorbudget.record import recorded
 from errorbudget.train import UNet, predict
 
 
-def run(section: str, seed: int = 0) -> dict:
+def _read(section: str, seed: int) -> dict:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = UNet(pretrained=False).to(device)
     net.load_state_dict(torch.load(model_file(section, seed), device))
@@ -51,7 +52,19 @@ def run(section: str, seed: int = 0) -> dict:
             near = {name: near_to(marked(image)) for name, (_, image) in crack.drawn.items()}
             for name, share in shares(crack, plain, near).items():
                 rows.append((name, crack.kind, crack.gap, share))
-    report = {"section": section, "seed": seed, "rates": rates(rows)}
-    (paths.RESULTS / f"detect-{section}.json").write_text(json.dumps(report, indent=2), "utf-8")
-    print(json.dumps(report, indent=1))
-    return report
+    return {"section": section, "seed": seed, "rates": rates(rows)}
+
+
+def run(section: str, seed: int = 0) -> dict:
+    """Read the section with the model that never saw it; write `detect-<section>.json` through
+    the recorder (`record.recorded`) and return the report, which is the record's result. A run
+    that fails still leaves its record, with exit code 1 and no result."""
+    folder = paths.RESULTS  # looked up now, when the file is written
+    done = recorded(
+        f"detect-{section}",
+        ["errorbudget", "detect", section],
+        lambda: _read(section, seed),
+        folder,
+    )
+    print(json.dumps(done["result"], indent=1))
+    return done["result"]
