@@ -608,6 +608,13 @@ def hand_made():
                 },
             },
             "verdicts": {"open": rows},
+            "reproduces": {
+                "recorded_file": "section-verdicts-k0-log-t-initial-cycled-stored.json",
+                "recorded_output_sha256": "0" * 64,
+                "same": True,
+                "sentence": "reproduces the recorded verdicts",
+                "differences": [],
+            },
         },
     }
 
@@ -660,6 +667,40 @@ def test_7_a_file_of_another_command_or_an_unfinished_run_is_refused(tmp_path, m
     bad.write_text(json.dumps(other), encoding="utf-8")
     assert cli.main(["shifted-tables", str(bad)]) == 1
     assert "not the result of shifted-verdicts" in capsys.readouterr().err
+
+
+def test_7_a_file_that_did_not_reproduce_the_recorded_verdicts_is_refused(
+    tmp_path, monkeypatch, capsys
+):
+    world.build(tmp_path, monkeypatch)
+    good = hand_made()
+    assert good["result"]["reproduces"]["same"] is True
+    assert shifted.markdown(good) == EXPECTED
+    bad = hand_made()
+    bad["result"]["reproduces"] = {
+        "recorded_file": "section-verdicts-k0-log-t-initial-cycled-stored.json",
+        "recorded_output_sha256": "0" * 64,
+        "same": False,
+        "sentence": "does not reproduce the recorded verdicts",
+        "differences": ["row 2: the ratio is 1.25 but was recorded as 1.5"],
+    }
+    with pytest.raises(ValueError, match="did not reproduce the recorded verdicts") as refusal:
+        shifted.markdown(bad)
+    assert "row 2: the ratio is 1.25 but was recorded as 1.5" in str(refusal.value)
+    source = tmp_path / "unreproduced.json"
+    source.write_text(json.dumps(bad), encoding="utf-8")
+    out = tmp_path / "tables.md"
+    assert cli.main(["shifted-tables", str(source), "--out", str(out)]) == 1
+    err = capsys.readouterr().err
+    assert "did not reproduce the recorded verdicts" in err
+    assert "row 2: the ratio is 1.25 but was recorded as 1.5" in err
+    assert not out.exists()
+    assert cli.main(["shifted-tables", str(source)]) == 1
+    assert capsys.readouterr().out == ""
+    unsaid = hand_made()
+    del unsaid["result"]["reproduces"]
+    with pytest.raises(ValueError, match="did not reproduce the recorded verdicts"):
+        shifted.markdown(unsaid)
 
 
 # ---- 8. nothing here reads a real label, map or model --------------------------------------------
