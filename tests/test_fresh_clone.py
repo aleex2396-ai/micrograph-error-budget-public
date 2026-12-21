@@ -568,7 +568,9 @@ def test_5_with_the_file_the_times_are_printed_with_the_machine_the_date_and_the
         assert text in note, text
     assert blocks["time second level"] == "**Time:** not yet timed."
     assert "not yet timed" not in first + note
-    assert "does not run any step" in blocks["time third level"]
+    assert blocks["time third level"] == (
+        "**Time:** not timed: `errorbudget fresh-clone-timing` does not run any step of this level."
+    )
 
 
 def test_5_with_level_two_its_times_are_printed_and_the_download_is_said_to_depend_on_the_line():

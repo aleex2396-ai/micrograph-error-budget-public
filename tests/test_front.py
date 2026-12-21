@@ -570,6 +570,10 @@ def test_1c_the_figure_caption_says_plotted_and_what_a_real_difference_on_the_ri
         "Left: from the first of the 2000 draws, as [the plan](docs/analysis-plan.md) fixed" in text
     )
     assert "Right: how many" in text
+    # the tolerance of the answers is said as the ratio the answer asks about, either way
+    answer = front.answer_block(built_files())
+    assert f"over {front.KEY} times the other's" in answer
+    assert f"give each answer at 20% (over {front.KEY} times either way; a real difference" in text
 
 
 def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_page():
@@ -578,14 +582,19 @@ def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_pa
         "The dataset's paper reports no robust difference in late grain-boundary cracking "
         "between the stored cathode and the initial one, yet at the faster discharge the stored "
         "cell delivered almost nothing. This project's own comparison of the two sections "
-        "([`docs/verdict.md`](docs/verdict.md)), at the tolerance of the answer above, finds more "
-        "cracking inside grains (in-grain cracks) in the stored section at two of the four crop "
-        "counts tried and cannot tell at the other two; for the other crack classes it cannot "
-        "tell."
+        "([`docs/verdict.md`](docs/verdict.md)), from the first of the repeated picks and at the "
+        "tolerance of the answer above, finds more cracking inside grains (in-grain cracks) in "
+        "the stored section at two of the four crop counts tried and cannot tell at the other "
+        "two; for the other crack classes it cannot tell."
     ) in text
     assert "matches a fresh one" not in text and "cracks look fine" not in text
     assert "The stored cell is the warning: cracks reported fine, yet it failed." in text
-    assert "initial, stored" in (ROOT / "docs" / "verdict.md").read_text(encoding="utf-8")
+    verdicts = (ROOT / "docs" / "verdict.md").read_text(encoding="utf-8")
+    assert "initial, stored" in verdicts
+    # the verdicts quoted are those of the page's first table, the first draw
+    assert verdicts.index("### The verdicts, from the first draw") < verdicts.index(
+        "<!-- table: verdicts between sections, over the repeats -->"
+    )
     data = (ROOT / "docs" / "data.md").read_text(encoding="utf-8")
     assert "open: a grain-boundary crack with a visible gap | intergranular_late" in data
 
