@@ -117,7 +117,7 @@ uv run errorbudget demo --data
 
 **Runs:** not run by the demo. Each step is one command, listed with what it reads and writes in [`docs/commands.md`](docs/commands.md). Training the models: `uv run errorbudget train stored` and the other sections. The readings at coarser pixels and under the conditions: `uv run errorbudget coarsen-read` and `uv run errorbudget read-conditions`. The draws on the published labels: `uv run errorbudget label-draws`. The cell simulations: `uv run errorbudget cell-score`.
 
-**Prints:** results files under `results/`, which are not in the repository. From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the cell table, the prediction table and the figure of this page.
+**Prints:** results files under `results/`, which are not in the repository. Each is written through the recorder, except the data checks' `data-checks*.json`, with the commit, the command, the start, the end, the exit code and a hash of the result; `train`, `detect` and `realism` write theirs that way too, and a file made before they did is read as before and listed as unrecorded ([`docs/checks.md`](docs/checks.md)). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the cell table, the prediction table and the figure of this page.
 
 **Time:** not yet timed for any step.
 

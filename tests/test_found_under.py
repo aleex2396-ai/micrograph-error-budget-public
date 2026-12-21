@@ -931,6 +931,8 @@ def test_detect_run_gives_the_same_rates_as_the_reading_at_full_sharpness(monkey
     assert report["rates"] == detection.rates(old_detect_rows("initial", 3, dark_lines))
     assert detect.found_share is detection.found_share and detect.WIDTHS == detection.WIDTHS
     assert (tmp_path / "results" / "detect-initial.json").is_file()
+    written = json.loads((tmp_path / "results" / "detect-initial.json").read_text("utf-8"))
+    assert written["result"] == report and written["exit_code"] == 0  # the same figures, recorded
 
 
 # ---------------------------------------------------------------- the tables
