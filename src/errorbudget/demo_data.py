@@ -17,7 +17,8 @@ that makes the table of the page that shows it.
   budget's own table (`result.table`) holds it, and the number of blocks (`budget._plural`). The
   line is shown as recorded and fixed; the page does not change it.
 
-The stored section is never read: the readings and the budgets are taken for the initial and the
+Nothing of the stored section is used: its entries in the two shared files are dropped and
+`budget-stored.json` is never opened; the readings and the budgets are taken for the initial and the
 cycled section only, the verdicts of the stored section are left out, and the output is refused if
 the word "stored" is in it. The file is written as JSON (`render`) and, beside it, as the same
 text assigned to one name (`render_script`), because a page opened from a file cannot fetch a JSON

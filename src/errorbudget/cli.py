@@ -594,8 +594,9 @@ def main(argv: list[str] | None = None) -> int:
         "demo-data",
         help="write the table the demo page (docs/demo/index.html) looks its rows up in, as JSON "
         "and beside it as a script, from coarsen-read.json, the k 0 file of section-verdicts, "
-        "budget-initial.json and budget-cycled.json; the stored section is never read; runs no "
-        "model and no simulation; writes nothing into the results folder",
+        "budget-initial.json and budget-cycled.json; nothing of the stored section is used "
+        "(its entries in the two shared files are dropped; budget-stored.json is never opened); "
+        "runs no model and no simulation; writes nothing into the results folder",
     )
     demo_data.add_argument(
         "--out",
