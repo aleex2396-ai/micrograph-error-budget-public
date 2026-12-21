@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+import multiprocessing
 import re
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -162,6 +164,59 @@ def test_another_names_files_are_left_alone(tmp_path):
     assert set_aside_names(tmp_path, "other") == []
 
 
+def test_two_overlapping_runs_of_one_name_both_keep_their_result(tmp_path):
+    """The second run starts and ends while the first is still running, so neither saw a file at
+    its start; the one that ends later must not replace the finished result of the other."""
+    inner = {}
+
+    def outer_work():
+        inner["record"] = recorded("demo", ["inner"], lambda: {"who": "inner"}, results=tmp_path)
+        inner["bytes"] = (tmp_path / "demo.json").read_bytes()
+        return {"who": "outer"}
+
+    outer = recorded("demo", ["outer"], outer_work, results=tmp_path)
+    assert inner["record"]["set_aside"] is None and "set_aside_at_end" not in inner["record"]
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == inner["bytes"]
+    assert json.loads(inner["bytes"])["result"] == {"who": "inner"}
+    assert read(tmp_path, "demo")["result"] == {"who": "outer"}
+    assert outer["set_aside"] is None
+    assert outer["set_aside_at_end"] == [name]
+    assert read(tmp_path, "demo")["set_aside_at_end"] == [name]
+
+
+def test_a_file_that_appears_between_the_second_look_and_the_write_is_kept(tmp_path, monkeypatch):
+    """The second look finds nothing; a file appears right after it. The write must not replace
+    it: it is set aside and named, and the write is tried again."""
+    real, calls = record._set_aside, []
+
+    def looking(path):
+        calls.append(path)
+        found = real(path)
+        if len(calls) == 2:  # the look just before the final write
+            path.write_bytes(b"appeared after the look")
+        return found
+
+    monkeypatch.setattr(record, "_set_aside", looking)
+    made = recorded("demo", ["x"], lambda: {"n": 1}, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert (tmp_path / name).read_bytes() == b"appeared after the look"
+    assert made["set_aside_at_end"] == [name]
+    assert read(tmp_path, "demo")["result"] == {"n": 1}
+
+
+def test_a_run_that_overlaps_nothing_writes_the_fields_it_always_wrote(tmp_path):
+    first = recorded("demo", ["x"], lambda: {"n": 1}, results=tmp_path)
+    assert set(first) == FIELDS | {"set_aside"} and first["set_aside"] is None
+    kept = (tmp_path / "demo.json").read_bytes()
+    second = recorded("demo", ["x"], lambda: {"n": 2}, results=tmp_path)
+    (name,) = set_aside_names(tmp_path)
+    assert set(second) == FIELDS | {"set_aside"}
+    assert second["set_aside"] == name  # the file found at the start, as before
+    assert (tmp_path / name).read_bytes() == kept
+    assert set(read(tmp_path, "demo")) == set(second)
+
+
 def git_head(folder, **env):
     """What Git itself says HEAD is for a folder, or None where Git finds no checkout."""
     try:
@@ -196,3 +251,71 @@ def test_the_commit_is_unknown_where_git_finds_no_checkout(tmp_path, monkeypatch
     assert git_head(here) is None  # Git itself finds nothing from this folder
     recorded("demo", ["x"], lambda: {}, results=tmp_path)
     assert read(tmp_path, "demo")["commit"] == "unknown"
+
+
+def _end_at(folder: str, who: int, deadline: float) -> None:
+    """One run in its own process: it waits until `deadline`, so that all end at once."""
+    record._commit = lambda: "a" * 40
+    record._uncommitted = lambda: False
+
+    def work():
+        while time.time() < deadline:
+            time.sleep(0.001)
+        return {"who": who, "pad": list(range(200000))}  # a few milliseconds to write
+
+    recorded("demo", [str(who)], work, results=Path(folder))
+
+
+def test_runs_of_one_name_in_their_own_processes_that_end_at_once_all_keep_their_result(tmp_path):
+    # On Windows a file still being written by one process cannot be moved by another; before the
+    # retry, one of two such runs raised and its result was lost in every trial.
+    runs = 3
+    deadline = time.time() + 6.0
+    context = multiprocessing.get_context("spawn")
+    started = [
+        context.Process(target=_end_at, args=(str(tmp_path), who, deadline)) for who in range(runs)
+    ]
+    for process in started:
+        process.start()
+    for process in started:
+        process.join(60)
+    assert [process.exitcode for process in started] == [0] * runs
+    found = sorted(
+        json.loads(p.read_text(encoding="utf-8"))["result"]["who"] for p in tmp_path.iterdir()
+    )
+    assert found == list(range(runs))
+
+
+def test_a_folder_that_refuses_every_write_raises_and_does_not_retry_forever(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "TRIES", 3)
+    monkeypatch.setattr(record, "PAUSE_SECONDS", 0.0)
+    calls = []
+    real_open = open
+
+    def refuse(path, mode="r", *args, **kwargs):
+        if "x" in mode:
+            calls.append(path)
+            raise PermissionError("refused")
+        return real_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", refuse)
+    with pytest.raises(PermissionError):
+        recorded("demo", ["demo"], lambda: {"x": 1}, results=tmp_path)
+    assert len(calls) == 3
+
+
+def test_a_set_aside_at_the_start_that_meets_another_run_is_tried_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "PAUSE_SECONDS", 0.0)
+    (tmp_path / "demo.json").write_text('{"start": "2026-12-20T10:00:00+08:00"}', encoding="utf-8")
+    real, failed = record._set_aside, []
+
+    def busy_once(path):
+        if not failed:
+            failed.append(path)
+            raise PermissionError("still being written by another run")
+        return real(path)
+
+    monkeypatch.setattr(record, "_set_aside", busy_once)
+    made = recorded("demo", ["demo"], lambda: {"x": 1}, results=tmp_path)
+    assert failed and made["set_aside"] == "demo.20261220T100000+0800.json"
+    assert (tmp_path / made["set_aside"]).exists()
