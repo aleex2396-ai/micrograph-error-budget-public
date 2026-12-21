@@ -300,14 +300,13 @@ def test_1b_the_answer_block_gives_the_method_the_case_and_each_answer_in_plain_
     files = built_files()
     text = front.answer_block(files)
     assert text.startswith(choose.METHOD)
+    assert "[the plan](docs/analysis-plan.md)" not in text  # it is in the figure caption
     assert "Does the cycled section hold over 20% more or less crack area per unit area" in text
     assert "With 10 and 11 crops: " in text
-    assert "open cracks (the large cracks), real difference, cycled higher" in text
-    assert "hairline cracks (a narrow class), no difference that matters" in text
-    assert "the first of 2000 repeats, as [the plan]" in text
-    assert (
-        "[the plan](docs/analysis-plan.md)" in text and (ROOT / "docs/analysis-plan.md").is_file()
-    )
+    assert "open cracks (large), real difference, cycled higher" in text
+    assert "hairline cracks (narrow), no difference that matters" in text
+    assert "the first of 2000 repeats" not in text  # that is said under the figure
+    assert (ROOT / "docs/analysis-plan.md").is_file()  # the caption links it
     assert "0 of 4 predictions were met" in text
     assert text.endswith(
         "Every corrected number is corrected towards the dataset's published labels, not towards "
@@ -345,7 +344,7 @@ def test_1b_a_case_with_no_range_says_why_in_words_and_never_in_the_files_shorth
         files["verdicts"]["corrected_totals"][section] = corrected(0.0)
     text = front.answer_block(files)
     assert (
-        "open cracks (the large cracks), cannot tell (the initial section's crops held no "
+        "open cracks (large), cannot tell (the initial section's crops held no "
         "open crack, so no range)"
     ) in text
     assert "at or below zero" not in text
@@ -371,7 +370,7 @@ def test_1b_how_many_crops_settle_each_case_is_the_readouts_own_call():
     )
     got, most = readout.settled(files["verdicts"], "open")
     assert got[0] == (40, 40) and most == 80
-    assert "Enough (one clear answer in at least 80% of repeats)" in text
+    assert "Enough (one clear answer in at least 80% of 2000 repeated picks)" in text
     # later, and never: the number follows the file
     assert "for open cracks, 80 crops of each section" in front.answer_block(
         {
@@ -434,7 +433,10 @@ def lowest_failing(size: str):
     ("pixel", "said"),
     [
         (built_limits.one, "no reading left the 25% band that the [imaging request]"),
-        (lowest_failing("32"), "at 32 nm, the finest size tried, some readings had left the 25%"),
+        (
+            lowest_failing("32"),
+            "at 32 nm, the finest coarser size tried, some readings had left the 25%",
+        ),
         (lowest_failing("90"), "readings stayed in the 25% band that the [imaging request]"),
     ],
 )
@@ -526,7 +528,7 @@ def test_1c_each_term_of_the_prediction_table_is_said_in_plain_words_where_it_fi
     for needle in (
         "cracks drawn into the images, so the true total is known",
         "the share of the image that the drawn cracks cover",
-        "the pixel sizes tried, each 1.41 to 1.42 times coarser than the one before",
+        "the pixel sizes tried, each 1.41 to 1.43 times coarser than the one before",
         "without a voltage hold at the end of charging, some single added resistance lands near "
         "both measured capacities, and with a hold none does",
         "and the corrected range in 95.0% (7600 of 8000)",
@@ -563,7 +565,10 @@ def test_1c_the_figure_caption_says_plotted_and_what_a_real_difference_on_the_ri
     text = front.figure_caption(built_files())
     assert "named and not plotted" in text and "not drawn" not in text
     assert "a real difference counts either section being higher, the two sides together" in text
-    assert "Left: from the first of the 2000 draws" in text and "Right: how many" in text
+    assert (
+        "Left: from the first of the 2000 draws, as [the plan](docs/analysis-plan.md) fixed" in text
+    )
+    assert "Right: how many" in text
 
 
 def test_1c_the_pages_sections_say_what_looked_fine_in_the_words_of_the_paper_page():
@@ -853,3 +858,12 @@ def test_7_the_front_page_code_runs_no_model_simulation_or_scoring_command():
     start = cli_text.index('args.command in ("front-page-text", "front-page-figure")')
     end = cli_text.index('args.command == "cell-timing"', start)
     assert "recorded(" not in cli_text[start:end]
+
+
+def test_1c_the_step_of_the_pixel_grid_is_the_range_the_image_quality_page_gives():
+    files = real_files()
+    table = front.predictions_table(files)
+    assert "each 1.41 to 1.44 times coarser than the one before" in table
+    assert "One step is 1.41 to 1.44 times" in " ".join(
+        (ROOT / "docs" / "image-quality.md").read_text(encoding="utf-8").split()
+    )

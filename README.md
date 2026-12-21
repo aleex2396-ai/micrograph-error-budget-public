@@ -1,13 +1,17 @@
 # micrograph-error-budget
 
-Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (fresh, cycled and stored cells). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks look fine, yet it failed.
+**When is a number measured from electrode images good enough to decide on?**
+
+Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (fresh, cycled, stored). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks look fine, yet it failed.
+
+## The answer
 
 <!-- front: answer -->
-A trained model reads a whole section. A few small crops are picked at random, more often where it sees cracks. Their dataset labels alone give the section's crack total, with a 95% range.
+A model reads a whole section. A few small crops are picked at random, more often where it sees cracks. The dataset's own labels for those crops alone give the section's crack total, with a 95% range.
 
-Does the cycled section hold over 20% more or less crack area per unit area than the initial? With 10 and 11 crops: open cracks (the large cracks), cannot tell (the initial section's crops held no open crack, so no range); hairline cracks (a narrow class), cannot tell. Each answer is the first of 2000 repeats, as [the plan](docs/analysis-plan.md) fixed in advance.
+Does the cycled section hold over 20% more or less crack area per unit area than the initial? With 10 and 11 crops: open cracks (large), cannot tell (the initial section's crops held no open crack, so no range); hairline cracks (narrow), cannot tell.
 
-Enough (one clear answer in at least 80% of repeats): for open cracks, 80 crops of each section; for hairline cracks, no number tried, up to 80. Pixels: at 32 nm, the finest size tried, some readings had left the 25% band that the [imaging request](docs/imaging-request.md) allows around the readings of the sharp images (22.3 nm); coarser pixels are simulated.
+Enough (one clear answer in at least 80% of 2000 repeated picks): for open cracks, 80 crops of each section; for hairline cracks, no number tried, up to 80. Pixels: at 32 nm, the finest coarser size tried, some readings had left the 25% band that the [imaging request](docs/imaging-request.md) allows around the readings of the sharp images (22.3 nm); coarser pixels are simulated.
 
 0 of 4 predictions were met. Every corrected number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end front -->
@@ -15,7 +19,7 @@ Enough (one clear answer in at least 80% of repeats): for open cracks, 80 crops 
 ![Left: ratio of crack totals with its range against the tolerance bands. Right: share of repeated draws giving each answer.](docs/figures/front-page.svg)
 
 <!-- front: figure caption -->
-Left: from the first of the 2000 draws, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not plotted. Right: how many of the 2000 repeated draws give each answer at 20% (a real difference counts either section being higher, the two sides together): open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every corrected number is corrected towards the dataset's published labels, not towards the truth.
+Left: from the first of the 2000 draws, as [the plan](docs/analysis-plan.md) fixed in advance, the ratio of the cycled section's crack total to the initial section's, per unit of area, with its 95% range, against the bands of the tolerances (10%, 20%, 30%, 50%); a case with no range from the first draw is named and not plotted. Right: how many of the 2000 repeated draws give each answer at 20% (a real difference counts either section being higher, the two sides together): open cracks: 4.9% real difference, 0.0% no difference that matters, 95.1% cannot tell; hairline cracks: 2.3% real difference, 0.0% no difference that matters, 97.7% cannot tell. Every corrected number is corrected towards the dataset's published labels, not towards the truth.
 <!-- end front -->
 
 ## The cell that looked fine
@@ -38,7 +42,7 @@ C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same condit
 |  | Predicted | Pass mark | Result | The figure that says why | File, recorded step |
 | --- | --- | --- | --- | --- | --- |
 | Prediction 1 | On drawn cracks (cracks drawn into the images, so the true total is known), the corrected 95% range is honest and the uncorrected one is not | corrected range holds the truth in 92% to 98% of repeats, uncorrected below 80%, at each of three rarities (the share of the image that the drawn cracks cover) | not met | at the share 0.0005 the uncorrected range held the truth in 88.8% of repeats (7101 of 8000) and the corrected range in 95.0% (7604 of 8000) | `results/prediction-1.json`, `p1-score` |
-| Prediction 2 | As pixels get coarser, crack length stays usable after crack area has failed | length's limit at least 2 steps of the pixel grid (the pixel sizes tried, each 1.41 to 1.42 times coarser than the one before) beyond area's, for at least 2 of 3 crack types | not met | 0 of 3 crack types passed | `results/coarsen-read.json`, `coarsen-read-all` |
+| Prediction 2 | As pixels get coarser, crack length stays usable after crack area has failed | length's limit at least 2 steps of the pixel grid (the pixel sizes tried, each 1.41 to 1.44 times coarser than the one before) beyond area's, for at least 2 of 3 crack types | not met | 0 of 3 crack types passed | `results/coarsen-read.json`, `coarsen-read-all` |
 | Prediction 3 | Choosing crops where the model sees cracks beats choosing at random | a narrower range for open cracks in at least 2 of 3 sections | not met | 1 of 3 sections narrower | `results/section-verdicts-k0-log-t-initial-cycled-stored.json`, `p3-verdicts-k0` |
 | Prediction 4 | Whether one added resistance (one extra resistance in series with the whole simulated cell) explains the stored cell depends on how it was charged | without a voltage hold at the end of charging, some single added resistance lands near both measured capacities, and with a hold none does; met only if that holds for at least 15 of 20 simulated cells (they differ in coating loading, an assumption: the paper gives none) under each way of charging (own-rate: each discharge follows a charge at its own current; fixed-c3: both discharges follow a charge at C/3) | not met | 0 of 20 cells under own-rate and 0 of 20 cells under fixed-c3 | `results/cell-score.json`, `p4-cell-score` |
 <!-- end front -->

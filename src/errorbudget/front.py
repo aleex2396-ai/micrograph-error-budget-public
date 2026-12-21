@@ -41,7 +41,6 @@ from pathlib import Path
 from errorbudget import (
     choose,
     coarse_reading,
-    degrade,
     fresh_clone,
     limits,
     paths,
@@ -245,6 +244,7 @@ def predictions(files: dict) -> list[dict]:
     p3 = files["verdicts"]["prediction_3"]
     p4 = files["cell score"]["score"]
     types = len(p2[p2["scored_by"]]["types"])
+    steps = _step_words(files["coarsen"])
     rows = [
         {
             "number": 1,
@@ -265,7 +265,7 @@ def predictions(files: dict) -> list[dict]:
             ),
             "mark": (
                 f"length's limit at least {coarse_reading.STEPS_APART} steps of the pixel "
-                f"grid (the pixel sizes tried, each {_step_words()} the one before) beyond area's, "
+                f"grid (the pixel sizes tried, each {steps} the one before) beyond area's, "
                 f"for at least {coarse_reading.TYPES_NEEDED} of {types} crack types"
             ),
             "met": bool(p2["prediction_met"]),
@@ -309,11 +309,16 @@ def predictions(files: dict) -> list[dict]:
     return rows
 
 
-def _step_words() -> str:
-    """How much coarser each pixel size tried is than the one before, worked out from the sizes
-    tried (`degrade.PIXEL_NM`): the ratios of neighbouring sizes, smallest to largest."""
-    sizes = list(degrade.PIXEL_NM)
-    ratios = [b / a for a, b in zip(sizes, sizes[1:], strict=False)]
+def _step_words(reading: dict) -> str:
+    """How much coarser each step of the pixel grid is than the one before, from the recorded
+    reading: the grid starts at each section's sharp pixel size (`nm_per_px`) and goes through the
+    sizes tried (`pixel_nm`); the ratios of neighbours, smallest to largest, as
+    `docs/image-quality.md` gives them ("1.41 to 1.44 times")."""
+    sizes = [float(p) for p in reading["pixel_nm"]]
+    starts = [float(v["nm_per_px"]) for v in reading["sections"].values()]
+    ratios = [b / a for a, b in zip(sizes, sizes[1:], strict=False)] + [
+        sizes[0] / a for a in starts
+    ]
     low, high = _rounded(min(ratios), 2), _rounded(max(ratios), 2)
     return f"{low} to {high} times coarser than" if low != high else f"{low} times coarser than"
 
@@ -463,7 +468,7 @@ def pixel_limit_text(entry: dict, sharp: str) -> str:
     band = band_percent()
     if mine.status == limits.BELOW:
         return (
-            f"Pixels: at {strengths[0]:g} nm, the finest size tried, some readings had "
+            f"Pixels: at {strengths[0]:g} nm, the finest coarser size tried, some readings had "
             f"left the {band} band that {request} allows around the readings of the sharp images "
             f"({sharp} nm); coarser pixels are simulated."
         )
@@ -482,7 +487,7 @@ def pixel_limit_text(entry: dict, sharp: str) -> str:
     return f"Pixels: {request} sets no pixel-size limit (simulated)."
 
 
-CASE_WORDS = {"open": "the large cracks", "hairline": "a narrow class"}
+CASE_WORDS = {"open": "large", "hairline": "narrow"}
 """What each class is, in the words of `docs/readout.md` ("open cracks (the large cracks) and
 hairline cracks (a narrow class ...)")."""
 
@@ -517,9 +522,9 @@ def answer_block(files: dict) -> str:
         choose.METHOD,
         f"Does the {PAIR[1]} section hold over {_tolerance_percent()} more or less crack area per "
         f"unit area than the {PAIR[0]}? With {crops[0]} and {crops[1]} crops: "
-        f"{parts[0]}; {parts[1]}. Each answer is the first of {repeats} repeats, as "
-        f"[the plan]({PLAN_PAGE}) fixed in advance.",
-        f"Enough (one clear answer in at least {_rounded(share * 100, 0)}% of repeats): "
+        f"{parts[0]}; {parts[1]}.",
+        f"Enough (one clear answer in at least {_rounded(share * 100, 0)}% of {repeats} repeated "
+        "picks): "
         f"{'; '.join(_settle_words(files, cls) for cls, _ in CASES)}. "
         + pixel_limit_text(entry_, limits.sharp_nm(found)),
         f"{met_count(rows)} of {len(rows)} predictions were met. "
@@ -542,7 +547,8 @@ def figure_caption(files: dict) -> str:
         )
     bands = ", ".join(_rounded((t - 1) * 100, 0) + "%" for t in files["verdicts"]["tolerances"])
     return (
-        f"Left: from the first of the {entries[0]['over_repeats']['repeats']} draws, the ratio "
+        f"Left: from the first of the {entries[0]['over_repeats']['repeats']} draws, as "
+        f"[the plan]({PLAN_PAGE}) fixed in advance, the ratio "
         f"of the {PAIR[1]} section's crack total to the {PAIR[0]} section's, "
         f"per unit of area, with its 95% range, against the bands of the tolerances ({bands}); "
         "a case with no range from the first draw is named and not plotted. Right: how many of the "
