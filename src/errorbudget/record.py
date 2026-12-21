@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import time
+import uuid
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -82,15 +83,21 @@ def _set_aside(path: Path) -> str | None:
     would not do: on Linux a move onto a name another run took in between replaces that file."""
     if not path.exists():
         return None
-    stem = f"{path.stem}.{_stamp(path)}"
-    kept, count = path.with_name(f"{stem}.json"), 1
+    return move_to_reserved_name(path, f"{path.stem}.{_stamp(path)}", ".json")
+
+
+def move_to_reserved_name(path: Path, stem: str, suffix: str) -> str:
+    """Move `path` to `<stem><suffix>`, or `<stem>-2<suffix>` and so on, onto a name reserved by
+    creating it exclusively, so that a file another run moved there a moment earlier is never
+    replaced; if the move fails the reservation is removed. Returns the name."""
+    kept, count = path.with_name(f"{stem}{suffix}"), 1
     while True:
         try:
             open(kept, "x").close()
             break
         except FileExistsError:
             count += 1
-            kept = path.with_name(f"{stem}-{count}.json")
+            kept = path.with_name(f"{stem}-{count}{suffix}")
     try:
         os.replace(path, kept)  # onto this run's own reserved name only
     except BaseException:
@@ -138,21 +145,33 @@ def _write_without_replacing(target: Path, record: dict) -> None:
             time.sleep(PAUSE_SECONDS)
 
 
-def place_without_replacing(partial: Path, final: Path, set_aside: Callable[[], object]) -> None:
-    """Move a finished file (`partial`) to its name (`final`) without replacing a file there:
-    `set_aside` moves away whatever is at the name, and the move itself fails if a file appears in
-    between, which is then set aside in its turn. For files written beside a record, such as
-    weights or squares."""
-    for tried in range(1, TRIES + 1):
-        set_aside()
-        try:
-            os.link(partial, final)  # fails if the name is taken; never replaces
-            break
-        except (FileExistsError, PermissionError):
-            if tried == TRIES:
-                raise
-            time.sleep(PAUSE_SECONDS)
-    partial.unlink()
+def write_and_place(
+    final: Path, write: Callable[[Path], object], set_aside: Callable[[], object]
+) -> str:
+    """Write a file beside a record, such as weights or squares, without replacing a file at its
+    name; return the SHA-256 of what was written.
+
+    `write` writes to a partial file whose name is this run's own (the process and a random part),
+    so two runs never share it; its hash is taken before it is placed. It is then linked to
+    `final`, which fails if the name is taken and never replaces: `set_aside` moves away whatever
+    is at the name first, and again if a file appears in between. If anything fails, the partial
+    file is removed and nothing is placed."""
+    partial = final.with_name(f"{final.name}.{os.getpid()}-{uuid.uuid4().hex[:8]}.partial")
+    try:
+        write(partial)
+        digest = hashlib.sha256(partial.read_bytes()).hexdigest()
+        for tried in range(1, TRIES + 1):
+            set_aside()
+            try:
+                os.link(partial, final)  # fails if the name is taken; never replaces
+                break
+            except (FileExistsError, PermissionError):
+                if tried == TRIES:
+                    raise
+                time.sleep(PAUSE_SECONDS)
+    finally:
+        partial.unlink(missing_ok=True)
+    return digest
 
 
 def recorded(

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import multiprocessing
+import os
 import re
 import subprocess
 import time
@@ -352,3 +353,74 @@ def test_a_set_aside_that_fails_leaves_no_reserved_name_behind(tmp_path, monkeyp
     with pytest.raises(PermissionError):
         record._set_aside(old)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["demo.json"]
+
+
+def test_a_file_beside_a_record_is_placed_with_the_hash_of_what_this_run_wrote(tmp_path):
+    final, seen = tmp_path / "weights.pt", []
+
+    def write(partial):
+        seen.append(partial.name)
+        partial.write_bytes(b"this run's weights")
+
+    digest = record.write_and_place(final, write, lambda: None)
+    assert final.read_bytes() == b"this run's weights"
+    assert digest == hashlib.sha256(b"this run's weights").hexdigest()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["weights.pt"]  # no partial left
+    final.unlink()
+    record.write_and_place(final, write, lambda: None)
+    assert seen[0] != seen[1]  # each run of one name has a partial name of its own
+    assert str(os.getpid()) in seen[0]
+
+
+def test_the_hash_is_of_what_this_run_wrote_even_if_the_name_changes_hands_at_once(
+    tmp_path, monkeypatch
+):
+    final, real = tmp_path / "weights.pt", os.link
+
+    def link_then_another_run_places_its_own(source, target):
+        real(source, target)
+        (tmp_path / "theirs").write_bytes(b"another run's weights")
+        os.replace(tmp_path / "theirs", target)
+
+    monkeypatch.setattr(record.os, "link", link_then_another_run_places_its_own)
+    digest = record.write_and_place(final, lambda p: p.write_bytes(b"this run's"), lambda: None)
+    assert digest == hashlib.sha256(b"this run's").hexdigest()
+
+
+def test_a_file_that_takes_the_name_while_placing_is_set_aside_and_placing_is_tried_again(
+    tmp_path, monkeypatch
+):
+    final, asides, real = tmp_path / "squares.npz", [], os.link
+
+    def link_after_another(source, target):
+        if not asides[1:]:  # first try: another run's file takes the name just now
+            Path(target).write_bytes(b"another run's squares")
+        return real(source, target)
+
+    def set_aside():
+        asides.append(1)
+        if final.exists():
+            final.rename(tmp_path / "squares.kept.npz")
+
+    monkeypatch.setattr(record.os, "link", link_after_another)
+    record.write_and_place(final, lambda p: p.write_bytes(b"this run's squares"), set_aside)
+    assert len(asides) == 2
+    assert (tmp_path / "squares.kept.npz").read_bytes() == b"another run's squares"
+    assert final.read_bytes() == b"this run's squares"
+
+
+def test_a_write_or_a_placing_that_fails_leaves_no_partial_file(tmp_path, monkeypatch):
+    def broken(partial):
+        partial.write_bytes(b"half")
+        raise MemoryError("the card ran out of memory")
+
+    with pytest.raises(MemoryError):
+        record.write_and_place(tmp_path / "weights.pt", broken, lambda: None)
+    assert list(tmp_path.iterdir()) == []
+    monkeypatch.setattr(record, "TRIES", 2)
+    monkeypatch.setattr(record, "PAUSE_SECONDS", 0)
+    (tmp_path / "weights.pt").write_bytes(b"held by another run")
+    with pytest.raises(FileExistsError):
+        record.write_and_place(tmp_path / "weights.pt", lambda p: p.write_bytes(b"x"), lambda: None)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["weights.pt"]
+    assert (tmp_path / "weights.pt").read_bytes() == b"held by another run"
