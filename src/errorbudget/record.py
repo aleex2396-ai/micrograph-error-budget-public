@@ -18,6 +18,7 @@ import hashlib
 import json
 import re
 import subprocess
+import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -84,12 +85,29 @@ def _set_aside(path: Path) -> str | None:
     return kept.name
 
 
+BUSY = (FileNotFoundError, FileExistsError, PermissionError)
+"""What another run of the same name can cause at the same moment: the file is taken away
+between a look and a move, a set-aside name is taken first, or the file is still open for writing
+(on Windows a file open in another process cannot be moved). Each is tried again."""
+TRIES, PAUSE_SECONDS = 400, 0.05
+
+
+def _set_aside_when_free(path: Path) -> str | None:
+    """`_set_aside`, tried again while another run of one name is moving or writing the file."""
+    for _ in range(TRIES - 1):
+        try:
+            return _set_aside(path)
+        except BUSY:
+            time.sleep(PAUSE_SECONDS)
+    return _set_aside(path)
+
+
 def _write_without_replacing(target: Path, record: dict) -> None:
     """Set aside whatever is at `target`, then create it exclusively with `record`; a file that
     appears in between is set aside in its turn. The names set aside go in `set_aside_at_end`."""
     aside: list[str] = []
     while True:
-        found = _set_aside(target)
+        found = _set_aside_when_free(target)
         if found is not None:
             aside.append(found)
         if aside:
@@ -100,6 +118,8 @@ def _write_without_replacing(target: Path, record: dict) -> None:
             return
         except FileExistsError:
             continue
+        except PermissionError:  # the name is still held by a file being moved away
+            time.sleep(PAUSE_SECONDS)
 
 
 def recorded(
@@ -113,7 +133,7 @@ def recorded(
     not raise has exit code 0 unless `exit_code_of`, given its result, says otherwise."""
     folder = paths.RESULTS if results is None else Path(results)
     folder.mkdir(parents=True, exist_ok=True)
-    kept = _set_aside(folder / f"{name}.json")
+    kept = _set_aside_when_free(folder / f"{name}.json")
     record: dict = {
         "commit": _commit(),
         "uncommitted_changes": _uncommitted(),

@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+import multiprocessing
 import re
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -249,3 +251,36 @@ def test_the_commit_is_unknown_where_git_finds_no_checkout(tmp_path, monkeypatch
     assert git_head(here) is None  # Git itself finds nothing from this folder
     recorded("demo", ["x"], lambda: {}, results=tmp_path)
     assert read(tmp_path, "demo")["commit"] == "unknown"
+
+
+def _end_at(folder: str, who: int, deadline: float) -> None:
+    """One run in its own process: it waits until `deadline`, so that all end at once."""
+    record._commit = lambda: "a" * 40
+    record._uncommitted = lambda: False
+
+    def work():
+        while time.time() < deadline:
+            time.sleep(0.001)
+        return {"who": who, "pad": list(range(200000))}  # a few milliseconds to write
+
+    recorded("demo", [str(who)], work, results=Path(folder))
+
+
+def test_runs_of_one_name_in_their_own_processes_that_end_at_once_all_keep_their_result(tmp_path):
+    # On Windows a file still being written by one process cannot be moved by another; before the
+    # retry, one of two such runs raised and its result was lost in every trial.
+    runs = 3
+    deadline = time.time() + 6.0
+    context = multiprocessing.get_context("spawn")
+    started = [
+        context.Process(target=_end_at, args=(str(tmp_path), who, deadline)) for who in range(runs)
+    ]
+    for process in started:
+        process.start()
+    for process in started:
+        process.join(60)
+    assert [process.exitcode for process in started] == [0] * runs
+    found = sorted(
+        json.loads(p.read_text(encoding="utf-8"))["result"]["who"] for p in tmp_path.iterdir()
+    )
+    assert found == list(range(runs))
