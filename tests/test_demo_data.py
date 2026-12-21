@@ -5,8 +5,8 @@
    and a run that reports a skip has not checked the file. The comparison is tried on built text so
    that it can fail.
 2. On a built set of results files the command gives exactly the hand-made values (written out
-   below, not made by the code under test), and the stored section is never read: its readings, its
-   budget and its verdicts leave no trace and a request that names it is refused.
+   below, not made by the code under test), and nothing of the stored section is used: its
+   readings, its budget and its verdicts leave no trace and a request that names it is refused.
 3. Every figure of the file equals the figure of the page that already shows it (the pages are
    read; no results file is needed).
 
