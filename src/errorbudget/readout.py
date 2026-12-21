@@ -270,8 +270,11 @@ def _corrected(result: dict, chosen: list[dict]) -> str:
 
 
 def _median_note(runs: dict) -> str:
-    """`MEDIAN_NOTE`, and where the largest median width over the published total belongs to the
-    row with the smallest published total, that this is why it is large there (the divisor)."""
+    """`MEDIAN_NOTE`, and a second sentence that says only what the file shows about the row with
+    the largest median width over the published total: whether the range itself (that value times
+    the published total) is the widest in the table, and whether its published total, the
+    divisor, is the smallest. Neither is given as the reason; where the row has neither, nothing
+    is added."""
     rows = [
         (section, name, cell["published_total"], cell["median_width_over_total"])
         for section, part in runs.items()
@@ -281,13 +284,23 @@ def _median_note(runs: dict) -> str:
     numbered = [r for r in rows if isinstance(r[3], int | float)]
     if not numbered:
         return MEDIAN_NOTE
-    section, name, total, _ = max(numbered, key=lambda r: r[3])
-    if total != min(r[2] for r in rows):
-        return MEDIAN_NOTE
-    return (
-        f"{MEDIAN_NOTE} It is largest for {_name(name)} in the {section} section, whose "
-        "published total, the divisor, is the smallest in the table."
-    )
+    section, name, total, over = max(numbered, key=lambda r: r[3])
+    widest = over * total == max(r[3] * r[2] for r in numbered)
+    smallest = total == min(r[2] for r in rows)
+    where = f"It is largest for {_name(name)} in the {section} section"
+    if widest and smallest:
+        return (
+            f"{MEDIAN_NOTE} {where}, where the range itself is the widest in the table and the "
+            "published total, the divisor, is the smallest."
+        )
+    if widest:
+        return f"{MEDIAN_NOTE} {where}, where the range itself is the widest in the table."
+    if smallest:
+        return (
+            f"{MEDIAN_NOTE} {where}, whose published total, the divisor, is the smallest in the "
+            "table."
+        )
+    return MEDIAN_NOTE
 
 
 def _label_next(result: dict) -> str:

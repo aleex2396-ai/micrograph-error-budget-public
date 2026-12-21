@@ -526,8 +526,8 @@ def answer_block(files: dict) -> str:
     entry_ = pixel_limit(files)
     sentences = [
         choose.METHOD,
-        f"Does the {PAIR[1]} section hold over {_tolerance_percent()} more or less crack area per "
-        f"unit area than the {PAIR[0]}? With {crops[0]} and {crops[1]} crops: "
+        f"Is the {PAIR[1]} or the {PAIR[0]} section's crack area per unit area over {KEY} times "
+        f"the other's? With {crops[0]} and {crops[1]} crops: "
         f"{parts[0]}; {parts[1]}.",
         f"Enough (one clear answer in at least {_rounded(share * 100, 0)}% of {repeats} repeated "
         "picks): "

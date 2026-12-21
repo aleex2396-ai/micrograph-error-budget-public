@@ -301,7 +301,8 @@ def test_1b_the_answer_block_gives_the_method_the_case_and_each_answer_in_plain_
     text = front.answer_block(files)
     assert text.startswith(choose.METHOD)
     assert "[the plan](docs/analysis-plan.md)" not in text  # it is in the figure caption
-    assert "Does the cycled section hold over 20% more or less crack area per unit area" in text
+    assert "Is the cycled or the initial section's crack area per unit area over 1.2 times" in text
+    assert "the other's? With 10 and 11 crops: " in text
     assert "With 10 and 11 crops: " in text
     assert "open cracks (large), real difference, cycled higher" in text
     assert "hairline cracks (narrow), no difference that matters" in text
@@ -325,7 +326,7 @@ def test_1b_the_tolerance_and_the_crops_are_read_from_the_file(monkeypatch):
     for v in files["verdicts"]["verdicts"]:
         v["first_repeat"]["answers"]["1.3"] = v["first_repeat"]["answers"]["1.2"]
         v["over_repeats"]["shares"]["1.3"] = v["over_repeats"]["shares"]["1.2"]
-    assert "over 30% more or less" in front.answer_block(files)
+    assert "per unit area over 1.3 times the other's?" in front.answer_block(files)
 
 
 def test_1b_a_case_with_no_range_says_why_in_words_and_never_in_the_files_shorthand():
@@ -911,3 +912,24 @@ def test_1c_the_pages_sentence_on_the_stored_section_is_what_the_verdict_page_ro
     }
     for cls in ("hairline", "open", "all classes"):
         assert set(said[cls].values()) == {"cannot tell"}, cls
+
+
+def test_1c_the_opening_names_the_sections_as_the_answer_does_and_the_page_claims_no_more():
+    text = " ".join(README.read_text(encoding="utf-8").split())
+    assert "three sections (initial, cycled, stored)" in text and "(fresh, cycled" not in text
+    assert "They can test the arithmetic of Prediction 1, not the reading of real" in text
+    assert "They prove the arithmetic" not in text
+    # what `front-page-text` and `front-page-figure` make from the results files
+    run = text[text.index("### Third level") :]
+    assert (
+        "make the answer, the figure's caption, the prediction table, the times and the figure "
+        "of this page. The cell table is made from figures cited from the paper, not from "
+        "results files."
+    ) in run
+    assert set(front.BLOCK_NAMES) == {
+        "answer",
+        "figure caption",
+        "cell table",
+        "four predictions",
+        *front.TIME_BLOCKS,
+    }

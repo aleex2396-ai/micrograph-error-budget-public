@@ -603,25 +603,54 @@ def test_the_notes_under_the_blocks_are_in_the_blocks_and_hold_no_stored_section
     assert "below the first number" in readout.FLIPS_NOTE and "inverted" in readout.FLIPS_NOTE
 
 
-def test_the_note_on_the_median_width_names_the_row_only_where_its_divisor_is_the_smallest():
+def median_note_with(changes):
+    """The note of a built file where the given rows are changed: `(section, class)` to
+    (median width over the total, published total)."""
     record = built()
     runs = record["result"]["corrected_totals"]
-    # the initial section's open cracks: the widest relative to a total that is the smallest
-    one = runs["initial"]["runs"]["10"]["open"]
-    one["median_width_over_total"], one["published_total"] = 30000.0, 500.0
-    text = readout.tables_of(record)["readout, corrected totals"]
+    crops = {"initial": "10", "cycled": "11"}
+    for (section, cls), (over, total) in changes.items():
+        one = runs[section]["runs"][crops[section]][cls]
+        one["median_width_over_total"], one["published_total"] = over, total
+    return readout.tables_of(record)["readout, corrected totals"]
+
+
+WHERE = "It is largest for open cracks in the initial section, where the range itself is"
+
+
+def test_the_note_on_the_median_width_says_what_the_file_shows_of_the_row_with_the_largest_value():
+    # the largest value, the widest range itself and the smallest total: all three
+    text = median_note_with({("initial", "open"): (30000.0, 500.0)})
     assert (
-        "It is largest for open cracks in the initial section, whose published total, the " in text
+        f"{WHERE} the widest in the table and the published total, the divisor, is the smallest."
+        in text
     )
-    assert "divisor, is the smallest in the table." in text
-    # the widest relative to a total that is not the smallest: nothing is said of why
-    one["published_total"] = 1000.0
-    runs["initial"]["runs"]["10"]["hairline"]["published_total"] = 400.0
-    text = readout.tables_of(record)["readout, corrected totals"]
-    assert "It is largest" not in text and readout.MEDIAN_NOTE in text
-    # a width the file gives in words, and none at all, are not numbers
-    one["median_width_over_total"] = "unbounded"
-    assert readout.MEDIAN_NOTE in readout.tables_of(record)["readout, corrected totals"]
+    # the widest range, but not the smallest total (another row has a smaller one)
+    text = median_note_with(
+        {("initial", "open"): (30000.0, 1000.0), ("initial", "hairline"): (1.5, 400.0)}
+    )
+    assert f"{WHERE} the widest in the table." in text and "divisor" not in text.split("\n")[-1]
+    # the smallest total, but another row has the wider range (20000 x 1000 against 30000 x 500)
+    text = median_note_with(
+        {("initial", "open"): (30000.0, 500.0), ("cycled", "open"): (20000.0, 1000.0)}
+    )
+    assert (
+        "It is largest for open cracks in the initial section, whose published total, the "
+        "divisor, is the smallest in the table."
+    ) in text
+    # neither: the plain note alone
+    text = median_note_with(
+        {
+            ("initial", "open"): (30000.0, 1000.0),
+            ("cycled", "open"): (20000.0, 2000.0),
+            ("initial", "hairline"): (1.5, 400.0),
+        }
+    )
+    assert "It is largest" not in text and text.endswith(readout.MEDIAN_NOTE)
+    assert "this is why" not in readout._median_note.__doc__
+    # a width the file gives in words is not a number: no row is named
+    text = median_note_with({("initial", "open"): ("unbounded", 500.0)})
+    assert "It is largest for open cracks in the initial section" not in text
 
 
 def test_the_page_says_why_the_buyer_cannot_read_the_published_totals_and_where_they_are():

@@ -2,14 +2,14 @@
 
 **When is a number measured from electrode images good enough to decide on?**
 
-Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (fresh, cycled, stored). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks reported fine, yet it failed.
+Battery makers photograph the cut face of an electrode (a section) under an electron microscope, let a model mark the cracks, and decide from the total crack area. This project measures how wrong that total can be, on one public dataset of three sections (initial, cycled, stored). Verdicts: a real difference, no difference that matters, or cannot tell. The stored cell is the warning: cracks reported fine, yet it failed.
 
 ## The answer
 
 <!-- front: answer -->
 A model reads a whole section. A few small crops are picked at random, more often where it sees cracks. The dataset's own labels for those crops alone give the section's crack total, with a 95% range.
 
-Does the cycled section hold over 20% more or less crack area per unit area than the initial? With 10 and 11 crops: open cracks (large), cannot tell (the initial section's crops held no open crack, so no range); hairline cracks (narrow), cannot tell.
+Is the cycled or the initial section's crack area per unit area over 1.2 times the other's? With 10 and 11 crops: open cracks (large), cannot tell (the initial section's crops held no open crack, so no range); hairline cracks (narrow), cannot tell.
 
 Enough (one clear answer in at least 80% of 2000 repeated picks): for open cracks, 80 crops of each section; for hairline cracks, no number tried, up to 80. Pixels: at 32 nm, the finest coarser size tried, some readings had left the 25% band that the [imaging request](docs/imaging-request.md) allows around the readings of the sharp images (22.3 nm); coarser pixels are simulated.
 
@@ -53,7 +53,7 @@ C/15 and C/3 are a full discharge in 15 hours and in 3. Fresh is the same condit
 - The published labels are the reference, not the truth.
 - Results hold for the labelled part of the top coating only.
 - One section per condition, and one failed cell.
-- The drawn cracks failed the realism limit set beforehand: a classifier can tell them from real cracks. They prove the arithmetic of Prediction 1, not the reading of real cracks ([`docs/drawn-cracks.md`](docs/drawn-cracks.md)).
+- The drawn cracks failed the realism limit set beforehand: a classifier can tell them from real cracks. They can test the arithmetic of Prediction 1, not the reading of real cracks ([`docs/drawn-cracks.md`](docs/drawn-cracks.md)).
 - The length measurement loses some diagonal cracks; Prediction 2 gives the same verdict with a corrected length (see [`docs/checks.md`](docs/checks.md)).
 
 ## Pages, in the order to read them
@@ -131,7 +131,7 @@ uv run errorbudget demo --data
 
 **Runs:** not run by the demo. Each step is one command, and [`docs/commands.md`](docs/commands.md) gives every command with its arguments and says what it reads and writes. The steps are: training the models (`uv sync --all-groups` brings the training packages), the readings at coarser pixels and under the image conditions, the maps of each model's reading of a section, the draws on the published labels, the verdicts between sections, the error budgets, the scores of the predictions and the cell simulations.
 
-**Prints:** results files under `results/`, which are not in the repository. Each records its commit, command, start, end, exit code and a hash of its result; the details, and the files that do not, are in [`docs/checks.md`](docs/checks.md). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the prediction table and the figure of this page. The cell table is made from figures cited from the paper, not from results files.
+**Prints:** results files under `results/`, which are not in the repository. Each records its commit, command, start, end, exit code and a hash of its result; the details, and the files that do not, are in [`docs/checks.md`](docs/checks.md). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the figure's caption, the prediction table, the times and the figure of this page. The cell table is made from figures cited from the paper, not from results files.
 
 <!-- front: time third level -->
 **Time:** not yet timed for any step.
