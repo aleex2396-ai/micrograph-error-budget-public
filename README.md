@@ -75,7 +75,13 @@ Left: from the first of the 2000 draws, the ratio of the cycled section's crack 
 
 ## How to run
 
-Three levels, each needing more than the one before. The times are measured on a fresh clone with the graphics card idle, by a closing run that has not been made: every time reads "not yet timed".
+Three levels, each needing more than the one before.
+
+<!-- front: times note -->
+The times are measured on a fresh clone in an empty folder, by a closing run that has not been made: every time reads "not yet timed".
+<!-- end front -->
+
+A fresh clone holds the code, the tests and the pages, and none of the images, the trained models or the results files. It can run every test that needs no data and the first level of the demo, and, with the download, check the data and remake the published labels' table at coarser pixels. It cannot remake the models, any model's readings, any draw on the published labels, any verdict or any prediction's score without a graphics card and many hours: every table on these pages was made from results files on one laptop, and is held to them by tests that skip without those files.
 
 ### First level: no data, no graphics card
 
@@ -91,7 +97,9 @@ uv run errorbudget demo
 
 **Prints:** the check passes on a fresh copy, and says how many tests it skipped because they need the images or the results files, which a fresh copy does not have; a run that reports a skip has not checked the page's numbers. `demo` runs the whole chain on an invented example with a known answer, and says so in its first line: a built population of crops for two sections, a few crops drawn with known odds, the corrected total of each section with its range and the known total inside it, the verdict between the two sections at the four tolerances with the tolerances where it flips, the cost table with example costs marked as assumptions, and how often the range held the known total over repeated draws. It writes nothing and ends with exit code `0`.
 
+<!-- front: time first level -->
 **Time:** not yet timed.
+<!-- end front -->
 
 ### Second level: the images downloaded, no graphics card
 
@@ -107,7 +115,9 @@ uv run errorbudget demo --data
 
 **Prints:** the published labels of the initial and the cycled section made coarser against themselves (labels only, no model), as the table "labels against themselves, averaging" of [`docs/image-quality.md`](docs/image-quality.md) for those two sections. Each line ends with `same` where it equals the line made from the recorded files, `DIFFERS` where it does not, and `none` where there is no recorded file, as on a fresh copy. The recorded table for the two sections is in [`docs/commands.md`](docs/commands.md). The stored section is refused. Without the images it ends with exit code `1` and a sentence naming `errorbudget fetch`.
 
+<!-- front: time second level -->
 **Time:** not yet timed.
+<!-- end front -->
 
 ### Third level: a graphics card
 
@@ -117,7 +127,9 @@ uv run errorbudget demo --data
 
 **Prints:** results files under `results/`, which are not in the repository. Each is written through the recorder, except the data checks' `data-checks*.json`, with the commit, the command, the start, the end, the exit code and a hash of the result; `train`, `detect` and `realism` write theirs that way too, and a file made before they did is read as before and listed as unrecorded ([`docs/checks.md`](docs/checks.md)). From them `uv run errorbudget front-page-text` and `uv run errorbudget front-page-figure --out front-page.svg` make the answer, the cell table, the prediction table and the figure of this page.
 
+<!-- front: time third level -->
 **Time:** not yet timed for any step.
+<!-- end front -->
 
 ## Credits
 

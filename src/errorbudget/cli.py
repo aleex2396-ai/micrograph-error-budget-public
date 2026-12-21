@@ -562,6 +562,21 @@ def main(argv: list[str] | None = None) -> int:
         "--out", help="write to this file, which must lie outside the results folder, not print"
     )
     commands.add_parser("cell-timing", help="time a cell model at two discharge rates")
+    fresh = commands.add_parser(
+        "fresh-clone-timing",
+        help="clone the repository at an address into an empty folder and time, in that folder, "
+        "git clone, uv sync, the one check and level 1 of the demo (and with --level-2 the "
+        "download, the data checks and the demo on the data; never level 3); writes "
+        "fresh-clone.json through the recorder and nothing else outside the folder; exit code 0 "
+        "only if every step ended well",
+    )
+    fresh.add_argument("address", help="the repository's address (a URL or a path)")
+    fresh.add_argument("folder", help="an empty folder outside this project's folder")
+    fresh.add_argument(
+        "--level-2",
+        action="store_true",
+        help="also run level 2: errorbudget fetch (1.2 GB), check and demo --data",
+    )
     cell_tables = commands.add_parser(
         "cell-tables",
         help="write the tables of Prediction 4 as Markdown, from cell-score.json; counts the rows "
@@ -1431,6 +1446,18 @@ def main(argv: list[str] | None = None) -> int:
         done = recorded("cell-timing", ["errorbudget", "cell-timing"], timing)
         for line in done["result"]["runs"]:
             print(line)
+    elif args.command == "fresh-clone-timing":
+        from pathlib import Path
+
+        from errorbudget import fresh_clone
+
+        try:
+            done = fresh_clone.run(args.address, Path(args.folder), level_2=args.level_2)
+        except (OSError, ValueError) as refused:
+            print(refused, file=sys.stderr)
+            return 1
+        print(fresh_clone.summary(done["result"]))
+        return done["exit_code"]
     elif args.command == "cell-score":
         from errorbudget import cell
         from errorbudget.record import recorded

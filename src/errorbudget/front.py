@@ -1,7 +1,8 @@
 """The blocks of the front page (`README.md`) and its one figure, made from the recorded files.
 
-`errorbudget front-page-text` reads five results files and prints four blocks, each between a
-comment with its name and one that ends it, so that no figure of the front page is typed by hand:
+`errorbudget front-page-text` reads four results files and, if it is there, a fifth (the timing of
+a fresh clone), and prints the blocks, each between a comment with its name and one that ends it,
+so that no figure of the front page is typed by hand:
 
 - `answer`: what the project found for the question, for the pair and the two classes of the
   readout, and how many of the four predictions were met;
@@ -9,7 +10,11 @@ comment with its name and one that ends it, so that no figure of the front page 
   reports them. These are the only figures that are not read from a results file: they are typed
   once, in `PAPER_CELLS`, each with its place in the paper;
 - `figure caption`: what the figure shows, with its figures;
-- `four predictions`: one row for each prediction.
+- `four predictions`: one row for each prediction;
+- `times note`, `time first level`, `time second level` and `time third level`: the times of the
+  "How to run" section, printed from `fresh-clone.json` (`errorbudget fresh-clone-timing`) with
+  the machine and the date they were measured on, and "not yet timed" where that file is not
+  there. It is the one results file the page does not need: a page without it is still whole.
 
 `errorbudget front-page-figure --out <file>` draws the figure as SVG. Both are pure functions of
 the files read (`read_files`): the same files and the same locked packages give the same bytes
@@ -26,9 +31,10 @@ is run.
 import io
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 
-from errorbudget import choose, coarse_reading, paths, verdict
+from errorbudget import choose, coarse_reading, fresh_clone, paths, verdict
 from errorbudget.coarse_reading import _rounded, _table
 from errorbudget.record import output_hash
 
@@ -52,7 +58,10 @@ STEPS = {
     "cell score": "p4-cell-score",
 }
 """The recorded step of each score (`docs/analysis-plan.md`, "Notes after the tag")."""
-BLOCK_NAMES = ("answer", "cell table", "figure caption", "four predictions")
+TIME_BLOCKS = ("times note", "time first level", "time second level", "time third level")
+BLOCK_NAMES = ("answer", "cell table", "figure caption", "four predictions", *TIME_BLOCKS)
+TIMING_FILE = f"{fresh_clone.NAME}.json"
+NOT_YET = "not yet timed"
 FIGURE_NAME = "front-page.svg"
 FIGURE_SALT = "errorbudget-front-page"
 
@@ -114,8 +123,19 @@ def _finished(record: dict, name: str) -> dict:
     return result
 
 
+def read_timing(folder=None) -> dict | None:
+    """The `result` of `fresh-clone.json`, or None where the file is not there; refused, like
+    the others, if it records a run that did not finish (a step that failed, or one cut short) or
+    was changed after it was written."""
+    path = Path(paths.RESULTS if folder is None else folder) / TIMING_FILE
+    if not path.is_file():
+        return None
+    return _finished(json.loads(path.read_text(encoding="utf-8")), TIMING_FILE)
+
+
 def read_files(folder=None) -> dict:
-    """The `result` of each of the four files (`FILE_NAMES`), by the keys of `FILE_NAMES`.
+    """The `result` of each of the four files (`FILE_NAMES`), by the keys of `FILE_NAMES`, and
+    under "timing" that of the timing file, None where it is not there.
 
     The files of Prediction 1 and of Prediction 4 are read as their own commands read them; each
     of the four is refused if it records a run that did not finish or was changed after it was
@@ -127,6 +147,7 @@ def read_files(folder=None) -> dict:
         if not path.is_file():
             raise FileNotFoundError(f"no results file {name} in {where}")
         found[key] = _finished(json.loads(path.read_text(encoding="utf-8")), name)
+    found["timing"] = read_timing(where)
     return found
 
 
@@ -360,13 +381,109 @@ def figure_caption(files: dict) -> str:
     )
 
 
+# ---------------------------------------------------------------- the times
+
+
+MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+
+def _date(timing: dict) -> str:
+    when = datetime.fromisoformat(timing["steps"][0]["start"])
+    return f"{when.day} {MONTHS[when.month - 1]} {when.year}"
+
+
+def _seconds(value: float) -> str:
+    return f"{value:.1f} s" if value < 10 else f"{value:.0f} s"
+
+
+def _machine(timing: dict) -> str:
+    one = timing["machine"]
+    memory = one["memory_bytes"]
+    cards = one["graphics_cards"]
+    return (
+        f"{one['processor']}, "
+        f"{'memory not read' if memory is None else f'{round(memory / 2**30)} GB of memory'}, "
+        + ("graphics card: " + "; ".join(cards) if cards else "no graphics card found")
+    )
+
+
+def _step(timing: dict, name: str) -> dict | None:
+    return next((one for one in timing["steps"] if one["name"] == name), None)
+
+
+def _ended(one: dict) -> str:
+    return f"exit code {one['exit_code']}"
+
+
+def time_blocks(timing: dict | None) -> dict[str, str]:
+    """The four blocks of the times (`TIME_BLOCKS`), from the timing file's result; each says
+    "not yet timed" where there is no file, and the second level too where the file is of a run
+    without the flag for it."""
+    if timing is None:
+        return {
+            "times note": (
+                "The times are measured on a fresh clone in an empty folder, by a closing run "
+                f'that has not been made: every time reads "{NOT_YET}".'
+            ),
+            "time first level": f"**Time:** {NOT_YET}.",
+            "time second level": f"**Time:** {NOT_YET}.",
+            "time third level": f"**Time:** {NOT_YET} for any step.",
+        }
+    commit = (timing["commit"] or "")[:12]
+    note = (
+        f"The times are of one fresh clone in an empty folder, made by `errorbudget "
+        f"fresh-clone-timing` on {_date(timing)} at commit `{commit}`, on {_machine(timing)}; "
+        "no step uses the graphics card. Another machine will differ, and a download time "
+        f"depends on the connection. They are in `results/{TIMING_FILE}`."
+    )
+    clone, sync, check, demo = (_step(timing, n) for n in fresh_clone.LEVEL_ONE)
+    counts = check["counts"]
+    first = (
+        f"**Time:** `git clone` {_seconds(clone['seconds'])}; `uv sync` "
+        f"{_seconds(sync['seconds'])}; the one check {_seconds(check['seconds'])} "
+        f"({counts['passed']} tests passed, {counts['skipped']} skipped, {_ended(check)}); "
+        f"`demo` {_seconds(demo['seconds'])} ({_ended(demo)}; its output is what this page says "
+        "it prints)."
+    )
+    fetch, data, shown = (_step(timing, n) for n in fresh_clone.LEVEL_TWO)
+    if timing["level_2"] and fetch and data and shown:
+        second = (
+            f"**Time:** `fetch` {_seconds(fetch['seconds'])} (this depends on the connection); "
+            f"`check` {_seconds(data['seconds'])} ({_ended(data)}); `demo --data` "
+            f"{_seconds(shown['seconds'])} ({_ended(shown)})."
+        )
+    else:
+        second = f"**Time:** {NOT_YET}."
+    third = "**Time:** not timed: the closing run does not run any step of this level."
+    return {
+        "times note": note,
+        "time first level": first,
+        "time second level": second,
+        "time third level": third,
+    }
+
+
 def blocks(files: dict) -> dict[str, str]:
-    """The four blocks of the front page, by name (`BLOCK_NAMES`)."""
+    """The blocks of the front page, by name (`BLOCK_NAMES`)."""
     made = {
         "answer": answer_text(files),
         "cell table": cell_table() + "\n\n" + cell_caption(),
         "figure caption": figure_caption(files),
         "four predictions": predictions_table(files),
+        **time_blocks(files.get("timing")),
     }
     return {name: made[name] for name in BLOCK_NAMES}
 
